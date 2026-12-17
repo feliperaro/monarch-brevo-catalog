@@ -1,6 +1,7 @@
 const PLACEHOLDER = /^<[^<>]+>$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i;
-const ID_KEY = /^(id|uuid|[a-z]+Id|[a-z]+_id)$/i;
+/** id, ID, uuid, contactId, list_id, _id … but not words that merely end in "id" (paid, valid). Case-sensitive on purpose. */
+const ID_KEY = /^(_?id|ID|Id|uuid|UUID|[a-z][a-zA-Z0-9]*(Id|ID|Uuid)|[a-zA-Z][a-zA-Z0-9]*_(id|uuid))$/;
 
 /** Strings a later read could only contain if the write happened: emails, mc-test- data, free text (has a space) or long values. Enum-like words never count. */
 function needles(v: unknown, out: string[] = []): string[] {
@@ -29,17 +30,18 @@ export type WriteEvidence = { params: unknown; resource: string; responseBody?: 
 export type ReadEvidence = { body: unknown; resource: string; params?: unknown };
 
 /**
- * A write is verified by a later successful read when either
- * - the read returns an id the write's own response returned (any resource), or
- * - the read is on the same resource and returns a distinctive value the write sent, which the read did not itself ask for.
+ * A write is verified by a later successful read of the same resource that either
+ * - returns an id the write's own response returned, or
+ * - returns a distinctive value the write sent, which the read did not itself ask for.
+ * Other resources never count: small ids like 3 recur across resources (contact 3, list 3).
  */
 export function isVerifiedBy(w: WriteEvidence, r: ReadEvidence): boolean {
+  if (w.resource.toLowerCase() !== r.resource.toLowerCase()) return false;
   const created = ids(w.responseBody);
   if (created.size) {
     const seen = typeof r.body === "string" ? null : ids(r.body);
     for (const id of created) if (seen ? seen.has(id) : new RegExp(`\\b${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(String(r.body))) return true;
   }
-  if (w.resource.toLowerCase() !== r.resource.toLowerCase()) return false;
   const asked = text(r.params);
   const hay = text(r.body);
   return needles(w.params).some((n) => hay.includes(n) && !asked.includes(n));

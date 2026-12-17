@@ -43,6 +43,14 @@ export class Vault {
     await this.queuePersist();
   }
 
+  /** Delete every entry whose ref matches; one write. */
+  async deleteWhere(match: (ref: string) => boolean): Promise<number> {
+    const refs = Object.keys(this.map).filter(match);
+    for (const r of refs) delete this.map[r];
+    if (refs.length) await this.queuePersist();
+    return refs.length;
+  }
+
   /** All secret values: used by redaction and the secret scan. */
   values(): string[] {
     return Object.entries(this.map).filter(([k]) => !NOT_SECRET.test(k)).map(([, v]) => v);

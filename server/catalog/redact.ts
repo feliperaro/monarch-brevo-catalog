@@ -57,6 +57,11 @@ const newCtx = (known: string[]): Ctx => ({ known: [...new Set(known)].sort((a, 
 
 export const isSensitiveKey = (k: string) => SENSITIVE_KEY.test(k);
 
+/** True when the string holds a known secret, a token pattern or a real (non-example) email. */
+export function containsSecret(s: string, knownSecrets: string[]): boolean {
+  return scrubString(s, newCtx(knownSecrets)) !== s;
+}
+
 /** Scrub known secrets, token patterns and real emails from every string, without key-based redaction (keeps a replay template usable). */
 export function scrubStrings<T>(v: T, knownSecrets: string[]): T {
   const ctx = newCtx(knownSecrets);

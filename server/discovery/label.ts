@@ -35,6 +35,7 @@ const trunc = (v: unknown, n = 2000) => {
   return s && s.length > n ? s.slice(0, n) + "…" : s;
 };
 
+/** Label one endpoint. Null means "not a business action" (or a refusal); API and parse errors throw, so the caller can tell them apart. */
 export async function labelCluster(c: Cluster, candidates: Action[], client: LlmClient): Promise<Label | null> {
   const samples = c.samples.slice(-2).map((s) => ({
     url: redactUrl(s.url, []),
@@ -48,20 +49,26 @@ export async function labelCluster(c: Cluster, candidates: Action[], client: Llm
     return { id: a.id, operationId: b?.source.type === "openapi" ? b.source.operationId : undefined, method: b?.method, path: b?.pathTemplate, summary: a.name };
   });
   const user = JSON.stringify({ endpoint: `${c.method} ${c.origin}${c.pathTemplate}`, queryKeys: c.queryKeys, pages, samples, publicCandidates: cands }, null, 1);
-  try {
-    const res = await client.messages.parse({
-      model: model(),
-      max_tokens: 4000,
-      system: SYSTEM,
-      output_config: { effort: "low", format: zodOutputFormat(LabelSchema) },
-      messages: [{ role: "user", content: user }],
-    });
-    if (res.stop_reason === "refusal" || !res.parsed_output) return null;
-    const label = LabelSchema.parse(res.parsed_output);
-    return label.isBusinessAction ? label : null;
-  } catch {
-    return null;
-  }
+  const res = await client.messages.parse({
+    model: model(),
+    max_tokens: 4000,
+    system: SYSTEM,
+    output_config: { effort: "low", format: zodOutputFormat(LabelSchema) },
+    messages: [{ role: "user", content: user }],
+  });
+  if (res.stop_reason === "refusal") return null;
+  if (!res.parsed_output) throw new Error(`no structured label (stop_reason ${res.stop_reason})`);
+  const label = LabelSchema.parse(res.parsed_output);
+  return label.isBusinessAction ? label : null;
+}
+
+/** A sample that was null says nothing about the field's type: drop "null"-only types (recursively) so real values validate. */
+function loosenNulls(s: JSONSchema7): JSONSchema7 {
+  const out: JSONSchema7 = { ...s };
+  if (out.type === "null") delete out.type;
+  if (out.properties) out.properties = Object.fromEntries(Object.entries(out.properties).map(([k, v]) => [k, typeof v === "object" ? loosenNulls(v) : v]));
+  if (out.items && typeof out.items === "object" && !Array.isArray(out.items)) out.items = loosenNulls(out.items);
+  return out;
 }
 
 function schemaAt(root: JSONSchema7 | undefined, pointer: string): JSONSchema7 | undefined {
@@ -113,7 +120,7 @@ export function clusterToAction(c: Cluster, label: Label, ctx: { product: string
   for (const p of label.params) {
     if (p.in === "path" && !c.pathTemplate.includes("{id}")) continue;
     const inferred = p.in === "body" ? schemaAt(c.bodySchema, p.pointer) : undefined;
-    const base: JSONSchema7 = inferred ? { ...inferred } : { type: p.in === "path" ? ["string", "integer"] as any : "string" };
+    const base: JSONSchema7 = inferred ? loosenNulls(inferred) : { type: p.in === "path" ? ["string", "integer"] as any : "string" };
     delete (base as any).required;
     properties[p.name] = { ...base, ...(p.description ? { description: p.description } : {}) };
     if (p.required) required.push(p.name);

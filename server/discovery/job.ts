@@ -2,15 +2,15 @@ import { randomUUID, createHash } from "node:crypto";
 import type { Action, Binding, Capture, Visibility } from "../catalog/schema";
 import type { CatalogStore } from "../catalog/store";
 import { CatalogIndex } from "../catalog/search";
-import { expandSecrets, redactExchange, scrubStrings } from "../catalog/redact";
+import { containsSecret, expandSecrets, redactExchange, scrubStrings } from "../catalog/redact";
 import type { Vault } from "../vault";
 import type { LlmClient } from "../llm";
 import { loadStorageState, refs, type StorageState } from "../connect/session";
 import { findOpenApiSpecs, openApiToActions, type OpenAPIDoc } from "./openapi";
 import { crawl, startGuidedRecording } from "./crawler";
 import { clusterExchanges, parsedRequestBody, parsedResponseBody, type Cluster, type RawExchange } from "./normalize";
-import { bodySecretRecipes, headerRecipes } from "./authRecipe";
-import { clusterToAction, labelCluster, mapLimit } from "./label";
+import { bodySecretRecipes, headerRecipes, urlSecretRecipes } from "./authRecipe";
+import { clusterToAction, labelCluster, mapLimit, type Label } from "./label";
 
 export type DiscoveryEvent =
   | { type: "phase"; phase: "public" | "crawl" | "record" | "normalize" | "label" | "save" }
@@ -77,7 +77,7 @@ function words(c: Cluster): string {
   return `${fromPath} ${fromPages}`.replace(/[^a-zA-Z]+/g, " ").trim();
 }
 
-/** Everything of a private binding that came from a capture and lands in catalog.json goes through the same scrub as captures. */
+/** Safety net: everything of a private binding that lands in catalog.json goes through the same scrub as captures. Recipes have already moved the session values out, so this should change nothing. */
 function scrubBinding(b: Binding, known: string[]): Binding {
   if (b.kind !== "private") return b;
   return {
@@ -89,6 +89,9 @@ function scrubBinding(b: Binding, known: string[]): Binding {
   };
 }
 
+/** The endpoint key stored in the catalog: as captured, or a hash when the URL itself holds a session value or a real email. */
+const storedKey = (key: string, known: string[]) => (containsSecret(key, known) ? `sha1:${createHash("sha1").update(key).digest("hex").slice(0, 16)}` : key);
+
 /** normalize → label → save for a batch of recorded exchanges. */
 async function processExchanges(job: DiscoveryJob, exchanges: RawExchange[], ss: StorageState, appOrigin: string, deps: Deps): Promise<void> {
   job.emit({ type: "phase", phase: "normalize" });
@@ -97,46 +100,86 @@ async function processExchanges(job: DiscoveryJob, exchanges: RawExchange[], ss:
   check(job);
 
   job.emit({ type: "phase", phase: "label" });
+  /** Session values (cookies, localStorage, keys): any captured constant holding one is replayed from a recipe, not stored. */
+  const sessionKnown = expandSecrets(deps.vault.values());
   const catalog = await deps.store.load();
   const index = new CatalogIndex(catalog.actions);
   const byOperationId = new Map<string, Action>();
   const byCaptureKey = new Map<string, Action>();
+  /** action id → the endpoint (captureKey) its private binding replays; an action's private binding belongs to one endpoint */
+  const owner = new Map<string, string>();
   for (const a of catalog.actions) for (const b of a.bindings) {
     if (b.source.type === "openapi") byOperationId.set(b.source.operationId, a);
     if (b.captureKey) byCaptureKey.set(b.captureKey, a);
+    if (b.kind === "private") owner.set(a.id, b.captureKey ?? "");
   }
+  /** An id this endpoint may use: its own, or one no action has and no other endpoint claimed in this run. */
+  const freeId = (base: string, key: string) => {
+    const free = (id: string) => owner.get(id) === key || (!owner.has(id) && !index.get(id));
+    if (free(base)) return base;
+    for (let n = 1; ; n++) { const id = n === 1 ? `${base}App` : `${base}App${n}`; if (free(id)) return id; }
+  };
 
   const results: { action: Action; captures: Capture[] }[] = [];
   let done = 0;
+  let failures = 0;
+  let firstError = "";
   await mapLimit(clusters, 4, async (c) => {
     check(job);
+    const key = storedKey(c.key, sessionKnown);
     const candidates = index.search(words(c), { visibility: "public", limit: 5 });
-    const label = await labelCluster(c, candidates, deps.client);
+    let label: Label | null;
+    try {
+      label = await labelCluster(c, candidates, deps.client);
+    } catch (e) {
+      failures++;
+      firstError ||= (e as Error).message;
+      job.emit({ type: "progress", phase: "label", done: ++done, total: clusters.length, message: `${c.method} ${c.pathTemplate} → labelling failed: ${(e as Error).message}` });
+      return;
+    }
     done++;
     job.emit({ type: "progress", phase: "label", done, total: clusters.length, message: label ? `${c.method} ${c.pathTemplate} → ${label.name}` : `${c.method} ${c.pathTemplate} → skipped (not a business action)` });
     if (!label) return;
-    const { recipes, vaultValues } = headerRecipes(c.samples, ss, job.product);
-    for (const [ref, v] of Object.entries(vaultValues)) await deps.vault.set(ref, v);
-    const captures = c.samples.slice(-3).map((s, i) => captureFrom(s, c.key, i));
+
+    // Decide the action id and claim it before any await, so concurrent clusters never share one.
     let publicMatch = label.sameAsOperationId ? byOperationId.get(label.sameAsOperationId) : undefined;
-    const existing = byCaptureKey.get(c.key);
+    const existing = byCaptureKey.get(key);
     if (existing) {
       // Same endpoint seen before: keep its action id (and its replay history) whatever the new label says.
       label.id = existing.id;
       publicMatch = existing.bindings.some((b) => b.kind === "public") ? existing : undefined;
-    } else if (!publicMatch && index.get(label.id)?.bindings.some((b) => b.kind === "public")) label.id = `${label.id}App`;
-    const action = clusterToAction(c, label, { product: job.product, captureIds: captures.map((x) => x.id), recipes, publicMatch });
+    } else {
+      // A public action whose private binding replays another endpoint keeps it; this endpoint becomes its own action.
+      if (publicMatch && owner.has(publicMatch.id) && owner.get(publicMatch.id) !== key) publicMatch = undefined;
+      if (!publicMatch) label.id = freeId(label.id, key);
+    }
+    owner.set(publicMatch?.id ?? label.id, key);
+
+    const headers = headerRecipes(c.samples, ss, job.product, key, sessionKnown);
+    const known = [...sessionKnown, ...Object.values(headers.vaultValues).filter((v) => v.length >= 6)];
+    const captures = c.samples.slice(-3).map((s, i) => captureFrom(s, c.key, i));
+    const action = clusterToAction(c, label, { product: job.product, captureIds: captures.map((x) => x.id), recipes: headers.recipes, publicMatch });
     const priv = action.bindings.find((b) => b.kind === "private")!;
+    priv.captureKey = key;
+    const vaulted: Record<string, string> = { ...headers.vaultValues };
     if (priv.bodyTemplate !== undefined) {
-      const sec = bodySecretRecipes(priv.bodyTemplate, ss, job.product, c.key);
-      for (const [ref, v] of Object.entries(sec.vaultValues)) await deps.vault.set(ref, v);
+      const sec = bodySecretRecipes(priv.bodyTemplate, ss, job.product, key, known);
+      Object.assign(vaulted, sec.vaultValues);
       priv.bodyTemplate = sec.template;
       if (sec.bodySecrets.length) priv.bodySecrets = sec.bodySecrets;
     }
+    const url = urlSecretRecipes(priv, c.samples.at(-1)?.url, ss, job.product, key, known);
+    Object.assign(vaulted, url.vaultValues);
+    priv.pathTemplate = url.pathTemplate;
+    if (url.queryTemplate) priv.queryTemplate = url.queryTemplate; else delete priv.queryTemplate;
+    if (url.urlSecrets.length) priv.urlSecrets = url.urlSecrets;
+    for (const [ref, v] of Object.entries(vaulted)) await deps.vault.set(ref, v);
     results.push({ action, captures });
     job.emit({ type: "action", id: action.id, name: action.name, visibility: action.visibility });
   });
   check(job);
+  if (failures && failures === clusters.length) throw new Error(`Labelling failed for every endpoint (${failures}): ${firstError}. Check the Claude credentials and model, then run discovery again.`);
+  if (failures) job.emit({ type: "log", level: "warn", message: `${failures} of ${clusters.length} endpoints could not be labelled and were left out: ${firstError}` });
 
   job.emit({ type: "phase", phase: "save" });
   const known = expandSecrets(deps.vault.values());

@@ -28,6 +28,11 @@ export function isApiExchange(e: RawExchange, appOrigin: string): boolean {
   return true;
 }
 
+/** decodeURIComponent that leaves malformed input (e.g. "caf%E9") as it is instead of throwing. */
+export function safeDecode(s: string): string {
+  try { return decodeURIComponent(s); } catch { return s; }
+}
+
 const ID_SEGMENT = [
   /^\d+$/,
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
@@ -37,7 +42,7 @@ const ID_SEGMENT = [
 
 export function templatizePath(path: string): string {
   const segs = path.split("/").filter((s, i, a) => s !== "" || i === 0 || i < a.length - 1);
-  const out = segs.map((s) => (s && ID_SEGMENT.some((re) => re.test(decodeURIComponent(s))) ? "{id}" : s)).join("/");
+  const out = segs.map((s) => (s && ID_SEGMENT.some((re) => re.test(safeDecode(s))) ? "{id}" : s)).join("/");
   return out.length > 1 ? out.replace(/\/$/, "") : out || "/";
 }
 

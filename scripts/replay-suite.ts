@@ -52,6 +52,7 @@ for (const [i, a] of selected.entries()) {
   await runAgentTurn(chat, prompt, {
     client, index, store,
     exec: (x, p, prefer) => executeAction(x, p, { vault, product, prefer }),
+    secrets: () => vault.values(),
     approve: async () => false,
     emit: (e) => { if (e.type === "text") answer = e.text; if (e.type === "error") answer = `error: ${e.message}`; },
   });

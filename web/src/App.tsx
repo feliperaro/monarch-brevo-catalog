@@ -35,10 +35,11 @@ export function App() {
           </div>
         )}
       </header>
+      {/* Every page stays mounted (hidden when inactive): a running recording keeps its Stop button, a chat keeps its transcript. */}
       <main>
-        {tab === "connect" && <Connect productUrl={productUrl} setProductUrl={setProductUrl} product={product} setProduct={setProduct} status={status} refresh={refresh} />}
-        {tab === "catalog" && product && <CatalogPage product={product} productUrl={productUrl} status={status} />}
-        {tab === "chat" && product && <Chat product={product} status={status} />}
+        <div hidden={tab !== "connect"}><Connect productUrl={productUrl} setProductUrl={setProductUrl} product={product} setProduct={setProduct} status={status} refresh={refresh} /></div>
+        {product && <div hidden={tab !== "catalog"}><CatalogPage key={product} product={product} productUrl={productUrl} status={status} active={tab === "catalog"} /></div>}
+        {product && <div hidden={tab !== "chat"}><Chat key={product} product={product} status={status} /></div>}
       </main>
     </div>
   );

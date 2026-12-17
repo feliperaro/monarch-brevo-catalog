@@ -43,7 +43,7 @@ async function discoveryDeps(exchanges: RawExchange[], labels: Label[]) {
 }
 
 describe("1 · captured body fields never reach catalog.json", () => {
-  test("csrf token in body becomes a recipe, real emails are masked, replay re-injects the token", async () => {
+  test("csrf token and real emails in the body become recipes; replay re-injects both", async () => {
     const body = JSON.stringify({ name: "Seg", owner: "felipe.real@gmail.com", meta: { csrfToken: "SECRETCSRF123456" } });
     const { dir, vault, store, deps } = await discoveryDeps([ex({ method: "POST", url: origin + "/api/segments", requestBody: body })], [lbl()]);
     const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps);
@@ -52,9 +52,10 @@ describe("1 · captured body fields never reach catalog.json", () => {
     expect(raw).not.toContain("SECRETCSRF123456");
     expect(raw).not.toContain("felipe.real@gmail.com");
     const b = (await store.load()).actions.find((a) => a.id === "segments.create")!.bindings[0];
-    expect(b.bodySecrets).toEqual([{ pointer: "/meta/csrfToken", source: { kind: "vault", ref: expect.stringMatching(/^brevo:sessionBody:/) } }]);
+    expect(b.bodySecrets).toContainEqual({ pointer: "/meta/csrfToken", source: { kind: "vault", ref: expect.stringMatching(/^brevo:sessionBody:/) } });
     const { init } = buildRequest(b, { name: "New" }, { storageState, vault });
     expect(JSON.parse(init.body as string).meta.csrfToken).toBe("SECRETCSRF123456");
+    expect(JSON.parse(init.body as string).owner).toBe("felipe.real@gmail.com");
   });
 });
 
@@ -92,8 +93,8 @@ describe("4 · verification needs distinctive evidence", () => {
     expect(isVerifiedBy({ params: { name: "mc-test-vip" }, resource: "segments" }, { body: [{ name: "mc-test-vip" }], resource: "segments" })).toBe(true);
     expect(isVerifiedBy({ params: { email: "eduardo@example.com" }, resource: "contacts" }, { body: { q: "eduardo@example.com" }, resource: "smtp" })).toBe(false);
   });
-  test("an id returned by the write verifies a read of any resource", () => {
-    expect(isVerifiedBy({ params: { name: "draft" }, responseBody: { id: 9876 }, resource: "emailCampaigns" }, { body: { campaigns: [{ id: 9876 }] }, resource: "campaigns" })).toBe(true);
+  test("an id returned by the write verifies a read of the same resource", () => {
+    expect(isVerifiedBy({ params: { name: "draft" }, responseBody: { id: 9876 }, resource: "emailCampaigns" }, { body: { campaigns: [{ id: 9876 }] }, resource: "emailCampaigns" })).toBe(true);
   });
 });
 

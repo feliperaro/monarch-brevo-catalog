@@ -4,13 +4,20 @@ import type { Vault } from "../vault";
 
 export type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
 
+const h12 = (s: string) => createHash("sha1").update(s).digest("hex").slice(0, 12);
+
 export const refs = {
   storageState: (p: string) => `${p}:storageState`,
   appOrigin: (p: string) => `${p}:appOrigin`,
-  /** A secret body field of one captured endpoint (e.g. a CSRF token sent in JSON). */
-  sessionBody: (p: string, captureKey: string, pointer: string) => `${p}:sessionBody:${createHash("sha1").update(`${captureKey} ${pointer}`).digest("hex").slice(0, 12)}`,
   apiKey: (p: string) => `${p}:apiKey`,
-  sessionHeader: (p: string, name: string) => `${p}:sessionHeader:${name.toLowerCase()}`,
+  /** A secret header of one captured endpoint (two backends can send different tokens under the same header name). */
+  sessionHeader: (p: string, captureKey: string, name: string) => `${p}:sessionHeader:${name.toLowerCase()}:${h12(captureKey)}`,
+  /** A secret body field of one captured endpoint (e.g. a CSRF token sent in JSON). */
+  sessionBody: (p: string, captureKey: string, pointer: string) => `${p}:sessionBody:${h12(`${captureKey} ${pointer}`)}`,
+  /** A session value in one captured endpoint's path or query. */
+  sessionUrl: (p: string, captureKey: string, where: string) => `${p}:sessionUrl:${h12(`${captureKey} ${where}`)}`,
+  /** Prefix of every entry above: all of them come from the web session and go when it is forgotten. */
+  sessionPrefix: (p: string) => `${p}:session`,
 };
 
 /** Builds the Cookie header a browser would send for this URL. */

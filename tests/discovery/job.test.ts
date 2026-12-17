@@ -65,7 +65,10 @@ test("full run emits phases in order and saves public, private and both actions 
 test("header-recipe secrets go to the vault, never to the catalog", async () => {
   const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps);
   await finished(job);
-  expect(vault.get("brevo:sessionHeader:x-app-token")).toBe("Zx9vQ2LmN8pR4tY7wK1s");
+  const seg = (await store.load()).actions.find((a) => a.bindings.some((b) => b.pathTemplate === "/api/segments"))!.bindings.find((b) => b.kind === "private")!;
+  const rec = seg.auth.type === "session" ? seg.auth.headers.find((h) => h.name === "x-app-token")! : undefined;
+  expect(rec?.source.kind).toBe("vault");
+  expect(vault.get((rec!.source as { ref: string }).ref)).toBe("Zx9vQ2LmN8pR4tY7wK1s");
   expect(readFileSync(join(dir, "catalog", "catalog.json"), "utf8")).not.toContain("Zx9vQ2LmN8pR4tY7wK1s");
 });
 

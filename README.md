@@ -63,7 +63,7 @@ npm run dev            # API on 127.0.0.1:5174, UI on http://127.0.0.1:5173
 - `catalog/<product>/captures/*.json`: the redacted request/response behind each private binding.
 - `catalog/<product>/replays/*.json`: one file per agent call: params, redacted request, response, and `verifiedBy`.
 - `ref` values name entries in the encrypted vault, never the secrets themselves. Session header recipes say where a header comes from at replay time: `static`, a `cookie` (double-submit CSRF), or a `vault` value.
-- Private bindings may also carry `queryTemplate` (query constants the app always sends) and `bodySecrets` (body fields such as a CSRF token, rebuilt from a cookie or the vault at replay time; the template never holds them).
+- Private bindings may also carry `queryTemplate` (query constants the app always sends), `bodySecrets` (body fields such as a CSRF token, or any constant holding a session value or real email) and `urlSecrets` (the same for a path segment `{_sN}` or a query key). Secrets are rebuilt from a cookie or the vault at replay time; the templates never hold them. Vault entries are per endpoint, and **Forget** on the web session removes all of them.
 - `captureKey` ties a private binding to its endpoint, so re-running discovery updates the same action.
 - `replay.byBinding` gives the status per binding, so a "both" action shows whether its private binding was replayed.
 
@@ -94,7 +94,7 @@ Nothing under `server/` is Brevo-specific: the product id, spec location, login 
 ## Tests
 
 ```bash
-npm test               # vitest: 99 tests (unit + a Playwright crawl against a local fixture site)
+npm test               # vitest: 117 tests (unit + a Playwright crawl against a local fixture site)
 npm run typecheck
 ```
 

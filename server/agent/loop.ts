@@ -3,9 +3,9 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { Action, ReplayRun } from "../catalog/schema";
 import type { CatalogIndex } from "../catalog/search";
 import type { CatalogStore } from "../catalog/store";
-import { redactValue } from "../catalog/redact";
+import { expandSecrets, redactValue } from "../catalog/redact";
 import type { ExecResult } from "../exec/executor";
-import { MAX_RESULT_CHARS } from "../exec/executor";
+import { MAX_RESULT_CHARS, truncate } from "../exec/executor";
 import { model, type LlmClient } from "../llm";
 import { TOOLS, describeTool, searchTool } from "./tools";
 import { systemPrompt } from "./prompt";
@@ -34,6 +34,8 @@ export type AgentDeps = {
   exec: (a: Action, p: Record<string, unknown>, prefer?: "public" | "private") => Promise<ExecResult>;
   approve: (req: { id: string; action: Action; params: unknown }) => Promise<boolean>;
   emit: (e: AgentEvent) => void;
+  /** vault values (raw): replay files are scrubbed with them and the cookie / localStorage values inside the session */
+  secrets?: () => string[];
 };
 
 const MAX_ITERATIONS = 25;
@@ -78,9 +80,18 @@ async function runTool(chat: ChatState, block: Anthropic.Beta.Messages.BetaToolU
   }
 
   const r = await deps.exec(action, params, input.binding);
+  // Never reached the product (bad params, nothing connected): tell the model, but it is not a replay of the action.
+  if (r.error?.code === "VALIDATION" || r.error?.code === "NOT_CONNECTED") {
+    const result = { ok: false, status: r.status, binding: r.binding, error: r.error };
+    deps.emit({ type: "tool_result", id: block.id, result, isError: true });
+    return { type: "tool_result", tool_use_id: block.id, content: clip(result), is_error: true };
+  }
+  const known = expandSecrets(deps.secrets?.() ?? []);
+  // Redact by key on the whole body first, then cut: cutting first would turn it into a string with nothing left to redact by key.
+  const storedBody = truncate(redactValue(r.rawBody !== undefined ? r.rawBody : r.body, known)).body;
   const run: ReplayRun = {
     runId: randomUUID(), chatId: chat.id, at: new Date().toISOString(), actionId: action.id, binding: r.binding, freshAgent: true,
-    params: redactValue(params, []), request: r.request, response: { status: r.status, body: redactValue(r.body, []) }, ok: r.ok,
+    params: redactValue(params, known), request: r.request, response: { status: r.status, body: storedBody }, ok: r.ok,
   };
   chat.runs.push(run);
   await deps.store.saveReplay(run);

@@ -1,12 +1,13 @@
-import type { BodySecret, HeaderRecipe } from "../catalog/schema";
-import { isSensitiveKey } from "../catalog/redact";
+import type { BodySecret, HeaderRecipe, ParamMapping, UrlSecret, ValueSource } from "../catalog/schema";
+import { containsSecret, isSensitiveKey } from "../catalog/redact";
 import type { StorageState } from "../connect/session";
 import { refs } from "../connect/session";
-import type { RawExchange } from "./normalize";
+import { safeDecode, type RawExchange } from "./normalize";
 
 /** Headers the HTTP client manages itself or that only describe the browser. */
 const DROP = /^(cookie|host|content-length|user-agent|accept-encoding|accept-language|connection|origin|referer|priority|pragma|cache-control|dnt|te|upgrade-insecure-requests)$|^sec-|^:/i;
 const SECRETISH_NAME = /token|csrf|xsrf|auth|session|signature|nonce|key/i;
+const PLACEHOLDER = /^<[^<>]+>$/;
 
 function looksSecret(v: string): boolean {
   if (v.length < 20) return false;
@@ -14,28 +15,39 @@ function looksSecret(v: string): boolean {
   return classes >= 2 && !/\s/.test(v) && !/^(application|text|multipart)\//.test(v);
 }
 
+/** The session cookie a captured value mirrors (double-submit CSRF and similar), if any. */
+function mirroredCookie(ss: StorageState, v: string) {
+  return v.length >= 6 ? ss.cookies.find((c) => c.value === v || safeDecode(c.value) === v) : undefined;
+}
+
+/** Read the value from its cookie at replay time when it mirrors one; otherwise keep it in the vault under `ref`. */
+function sourceFor(v: string, ss: StorageState, ref: string, vaultValues: Record<string, string>): ValueSource {
+  const cookie = mirroredCookie(ss, v);
+  if (cookie) return { kind: "cookie", cookie: cookie.name };
+  vaultValues[ref] = v;
+  return { kind: "vault", ref };
+}
+
 /**
  * Learn how to rebuild a captured request's headers at replay time:
  * - cookie: value equals a session cookie (double-submit CSRF) → read the cookie at replay
- * - vault: secret-looking value not derivable from cookies → stored encrypted, injected at replay
+ * - vault: secret-looking value, or one that holds a session value / real email → stored encrypted, injected at replay
  * - static: everything else (accept, content-type, app version headers)
+ * Vault refs are per endpoint (captureKey), so two backends' tokens under one header name never overwrite each other.
  */
-export function headerRecipes(samples: RawExchange[], ss: StorageState, product: string): { recipes: HeaderRecipe[]; vaultValues: Record<string, string> } {
+export function headerRecipes(samples: RawExchange[], ss: StorageState, product: string, captureKey: string, known: string[]): { recipes: HeaderRecipe[]; vaultValues: Record<string, string> } {
   const latest = new Map<string, string>();
   for (const s of samples) for (const [k, v] of Object.entries(s.requestHeaders)) latest.set(k.toLowerCase(), v);
   const recipes: HeaderRecipe[] = [];
   const vaultValues: Record<string, string> = {};
   for (const [name, value] of latest) {
     if (DROP.test(name)) continue;
-    const cookie = ss.cookies.find((c) => c.value === value || (value.length >= 8 && decodeURIComponent(c.value) === value));
-    if (cookie && value.length >= 6) recipes.push({ name, source: { kind: "cookie", cookie: cookie.name } });
-    else if (SECRETISH_NAME.test(name) || looksSecret(value)) {
-      const ref = refs.sessionHeader(product, name);
-      vaultValues[ref] = value;
-      recipes.push({ name, source: { kind: "vault", ref } });
+    if (mirroredCookie(ss, value) || SECRETISH_NAME.test(name) || looksSecret(value) || containsSecret(value, known)) {
+      recipes.push({ name, source: sourceFor(value, ss, refs.sessionHeader(product, captureKey, name), vaultValues) });
     } else recipes.push({ name, source: { kind: "static", value } });
   }
-  const origin = samples[0] ? new URL(samples[0].pageUrl).origin : undefined;
+  let origin: string | undefined;
+  try { origin = samples[0] ? new URL(samples[0].pageUrl).origin : undefined; } catch { /* no page url */ }
   if (origin) {
     recipes.push({ name: "origin", source: { kind: "static", value: origin } });
     recipes.push({ name: "referer", source: { kind: "static", value: origin + "/" } });
@@ -43,35 +55,67 @@ export function headerRecipes(samples: RawExchange[], ss: StorageState, product:
   return { recipes, vaultValues };
 }
 
-const PLACEHOLDER = /^<[^<>]+>$/;
 const escPtr = (k: string) => k.replace(/~/g, "~0").replace(/\//g, "~1");
 
 /**
- * Move secret string fields (csrfToken, nonce, sessionId…) out of a captured body template.
- * Each becomes a recipe: a cookie when the value mirrors one, otherwise a vault entry. The template keeps none of them.
+ * Move session-derived string fields out of a captured body template: secret keys (csrfToken, nonce, sessionId…)
+ * and any value holding a session value or a real email. Each becomes a recipe: a cookie when the value mirrors one,
+ * otherwise a vault entry. The template keeps none of them (array items become null and are filled at replay).
  */
-export function bodySecretRecipes(template: unknown, ss: StorageState, product: string, captureKey: string): { template: unknown; bodySecrets: BodySecret[]; vaultValues: Record<string, string> } {
+export function bodySecretRecipes(template: unknown, ss: StorageState, product: string, captureKey: string, known: string[]): { template: unknown; bodySecrets: BodySecret[]; vaultValues: Record<string, string> } {
   const out = structuredClone(template);
   const bodySecrets: BodySecret[] = [];
   const vaultValues: Record<string, string> = {};
+  const secret = (k: string | null, v: unknown): v is string =>
+    typeof v === "string" && v !== "" && !PLACEHOLDER.test(v) && ((k !== null && isSensitiveKey(k)) || containsSecret(v, known));
+  const take = (ptr: string, v: string) => bodySecrets.push({ pointer: ptr, source: sourceFor(v, ss, refs.sessionBody(product, captureKey, ptr), vaultValues) });
   const visit = (node: unknown, path: string) => {
-    if (Array.isArray(node)) node.forEach((x, i) => visit(x, `${path}/${i}`));
-    else if (node && typeof node === "object") {
+    if (Array.isArray(node)) {
+      node.forEach((x, i) => {
+        const ptr = `${path}/${i}`;
+        if (secret(null, x)) { take(ptr, x); node[i] = null; } else visit(x, ptr);
+      });
+    } else if (node && typeof node === "object") {
       for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
         const ptr = `${path}/${escPtr(k)}`;
-        if (isSensitiveKey(k) && typeof v === "string" && v && !PLACEHOLDER.test(v)) {
-          const cookie = v.length >= 6 ? ss.cookies.find((c) => c.value === v || decodeURIComponent(c.value) === v) : undefined;
-          if (cookie) bodySecrets.push({ pointer: ptr, source: { kind: "cookie", cookie: cookie.name } });
-          else {
-            const ref = refs.sessionBody(product, captureKey, ptr);
-            vaultValues[ref] = v;
-            bodySecrets.push({ pointer: ptr, source: { kind: "vault", ref } });
-          }
-          delete (node as Record<string, unknown>)[k];
-        } else visit(v, ptr);
+        if (secret(k, v)) { take(ptr, v); delete (node as Record<string, unknown>)[k]; } else visit(v, ptr);
       }
     }
   };
   visit(out, "");
   return { template: out, bodySecrets, vaultValues };
+}
+
+/**
+ * Same for the URL: path segments that hold a session value or real email become `{_sN}` placeholders, and query
+ * constants under a secret key or holding such a value leave the query template. Both are rebuilt at replay.
+ */
+export function urlSecretRecipes(
+  b: { pathTemplate: string; queryTemplate?: Record<string, string>; params: ParamMapping[] },
+  latestUrl: string | undefined, ss: StorageState, product: string, captureKey: string, known: string[],
+): { pathTemplate: string; queryTemplate?: Record<string, string>; urlSecrets: UrlSecret[]; vaultValues: Record<string, string> } {
+  const urlSecrets: UrlSecret[] = [];
+  const vaultValues: Record<string, string> = {};
+  let n = 0;
+  const pathTemplate = b.pathTemplate.split("/").map((seg) => {
+    if (!seg || /^\{[^}]+\}$/.test(seg)) return seg;
+    const v = safeDecode(seg);
+    if (!containsSecret(v, known)) return seg;
+    const key = `_s${++n}`;
+    urlSecrets.push({ in: "path", key, source: sourceFor(v, ss, refs.sessionUrl(product, captureKey, `path:${key}`), vaultValues) });
+    return `{${key}}`;
+  }).join("/");
+
+  const queryTemplate = { ...(b.queryTemplate ?? {}) };
+  const mapped = new Set(b.params.filter((p) => p.in === "query").map((p) => p.pointer));
+  let search: URLSearchParams | undefined;
+  try { search = latestUrl ? new URL(latestUrl).searchParams : undefined; } catch { /* unparsable */ }
+  for (const [k, v] of search ?? []) {
+    if (mapped.has(k) || !v || urlSecrets.some((s) => s.in === "query" && s.key === k)) continue;
+    if (isSensitiveKey(k) || containsSecret(v, known)) {
+      delete queryTemplate[k];
+      urlSecrets.push({ in: "query", key: k, source: sourceFor(v, ss, refs.sessionUrl(product, captureKey, `query:${k}`), vaultValues) });
+    }
+  }
+  return { pathTemplate, ...(Object.keys(queryTemplate).length ? { queryTemplate } : {}), urlSecrets, vaultValues };
 }

@@ -134,7 +134,8 @@ export function createApp(deps: AppDeps) {
   app.post("/api/connect/forget", async (c) => {
     const { product, what } = await c.req.json<{ product: string; what: "apiKey" | "session" }>();
     if (what === "apiKey") await deps.vault.delete(refs.apiKey(product));
-    else { await deps.vault.delete(refs.storageState(product)); await deps.vault.delete(refs.appOrigin(product)); }
+    // The session and everything captured from it: header, body and URL secrets would otherwise be replayed for the next account.
+    else await deps.vault.deleteWhere((r) => r === refs.storageState(product) || r === refs.appOrigin(product) || r.startsWith(refs.sessionPrefix(product)));
     return c.json({ ok: true });
   });
 
@@ -222,6 +223,7 @@ export function createApp(deps: AppDeps) {
       await runAgentTurn(chat, text, {
         client: deps.client!, index, store, emit,
         exec: (a, p, prefer) => executeAction(a, p, { vault: deps.vault, product: chat.product, prefer, fetch: deps.fetch }),
+        secrets: () => deps.vault.values(),
         approve: ({ id }) => new Promise<boolean>((resolve) => {
           entry.approvals.set(id, resolve);
           setTimeout(() => { if (entry.approvals.delete(id)) resolve(false); }, 5 * 60_000);

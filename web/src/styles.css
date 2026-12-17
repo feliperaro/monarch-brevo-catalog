@@ -66,3 +66,4 @@ pre { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 8px; ov
 .sample { text-align: left; background: var(--card); }
 .composer { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; }
 .rep + .rep { margin-left: 6px; }
+[hidden] { display: none !important; }

@@ -10,7 +10,7 @@ const clusters = clusterExchanges(exchanges, appOrigin);
 const segCluster = clusters.find((c) => c.pathTemplate === "/api/segments")!;
 const listCluster = clusters.find((c) => c.pathTemplate === "/api/lists/{id}")!;
 const dupCluster = clusters.find((c) => c.pathTemplate === "/v2/campaigns/{id}/duplicate")!;
-const { recipes } = headerRecipes(segCluster.samples, storageState, "brevo");
+const { recipes } = headerRecipes(segCluster.samples, storageState, "brevo", segCluster.key, []);
 const ctx = { product: "brevo", captureIds: ["cap1", "cap2"], recipes };
 
 const segLabel: Label = {
@@ -77,9 +77,9 @@ test("labelCluster sends redacted samples and public candidates, never headers",
   expect(calls[0].model).toBeTruthy();
 });
 
-test("labelCluster returns null for non-business endpoints, refusals and errors", async () => {
+test("labelCluster returns null for non-business endpoints and refusals, and throws on API errors", async () => {
   expect(await labelCluster(segCluster, [], fakeParse({ ...segLabel, isBusinessAction: false }).client)).toBeNull();
   expect(await labelCluster(segCluster, [], fakeParse(segLabel, "refusal").client)).toBeNull();
   const broken = { beta: { messages: {} }, messages: { parse: async () => { throw new Error("529 overloaded"); } } } as unknown as LlmClient;
-  expect(await labelCluster(segCluster, [], broken)).toBeNull();
+  await expect(labelCluster(segCluster, [], broken)).rejects.toThrow(/529/);
 });

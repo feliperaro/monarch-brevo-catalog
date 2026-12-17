@@ -1,12 +1,19 @@
 import { Ajv } from "ajv";
 import addFormatsImport from "ajv-formats";
-import type { Action, Binding, ReplayRun } from "../catalog/schema";
+import type { Action, Binding, ReplayRun, ValueSource } from "../catalog/schema";
 import type { Vault } from "../vault";
 import { cookieHeaderFor, type StorageState } from "../connect/session";
 import { expandSecrets, redactHeaders, redactUrl, redactValue } from "../catalog/redact";
 
 export type ExecError = { code: "VALIDATION" | "SESSION_EXPIRED" | "AUTH" | "HTTP" | "NETWORK" | "NOT_CONNECTED"; message: string; details?: unknown };
-export type ExecResult = { ok: boolean; status: number; binding: "public" | "private"; request: ReplayRun["request"]; body: unknown; truncated: boolean; error?: ExecError };
+export type ExecResult = {
+  ok: boolean; status: number; binding: "public" | "private"; request: ReplayRun["request"];
+  /** what the model sees: the parsed body, cut to MAX_RESULT_CHARS */
+  body: unknown; truncated: boolean;
+  /** the parsed body before cutting, so a replay file can be redacted by key before it is cut; never sent to the model */
+  rawBody?: unknown;
+  error?: ExecError;
+};
 
 export const MAX_RESULT_CHARS = 20_000;
 const TIMEOUT_MS = 30_000;
@@ -58,6 +65,10 @@ function cookieValue(ss: StorageState | undefined, name: string, url: string): s
   return pair?.slice(name.length + 1);
 }
 
+function resolve(source: ValueSource, creds: { storageState?: StorageState; vault: Vault }, url: string): string | undefined {
+  return source.kind === "static" ? source.value : source.kind === "cookie" ? cookieValue(creds.storageState, source.cookie, url) : creds.vault.get(source.ref);
+}
+
 /** Build a fetch request for a binding. Pure apart from reading credentials. */
 export function buildRequest(b: Binding, params: Record<string, unknown>, creds: { apiKey?: string; storageState?: StorageState; vault: Vault }): { url: string; init: RequestInit; body?: unknown } {
   let path = b.pathTemplate;
@@ -70,6 +81,12 @@ export function buildRequest(b: Binding, params: Record<string, unknown>, creds:
     else if (m.in === "query") { query.delete(m.pointer); (Array.isArray(v) ? v : [v]).forEach((x) => query.append(m.pointer, typeof x === "object" ? JSON.stringify(x) : String(x))); }
     else body = setAt(body ?? {}, m.pointer, v);
   }
+  // Session values captured in the path or query are rebuilt from the session, never stored in the catalog.
+  if (b.auth.type === "session") for (const s of b.urlSecrets ?? []) {
+    const v = resolve(s.source, creds, `${b.baseUrl}${path}`);
+    if (v === undefined) continue;
+    if (s.in === "path") path = path.replace(`{${s.key}}`, encodeURIComponent(v)); else query.set(s.key, v);
+  }
   if (body !== undefined) body = dropPlaceholders(body);
   const qs = query.toString();
   const url = `${b.baseUrl.replace(/\/$/, "")}${path}${qs ? (path.includes("?") ? "&" : "?") + qs : ""}`;
@@ -80,14 +97,14 @@ export function buildRequest(b: Binding, params: Record<string, unknown>, creds:
     headers.set("accept", "application/json");
   } else {
     for (const r of b.auth.headers) {
-      const v = r.source.kind === "static" ? r.source.value : r.source.kind === "cookie" ? cookieValue(creds.storageState, r.source.cookie, url) : creds.vault.get(r.source.ref);
+      const v = resolve(r.source, creds, url);
       if (v !== undefined) headers.set(r.name, v);
     }
     const cookie = creds.storageState ? cookieHeaderFor(creds.storageState, url) : "";
     if (cookie) headers.set("cookie", cookie);
     // Secret body fields (CSRF tokens…) are rebuilt from the session, never stored in the catalog.
     for (const s of b.bodySecrets ?? []) {
-      const v = s.source.kind === "static" ? s.source.value : s.source.kind === "cookie" ? cookieValue(creds.storageState, s.source.cookie, url) : creds.vault.get(s.source.ref);
+      const v = resolve(s.source, creds, url);
       if (v !== undefined) body = setAt(body ?? {}, s.pointer, v);
     }
   }
@@ -106,7 +123,8 @@ export function buildRequest(b: Binding, params: Record<string, unknown>, creds:
   return { url, init: { method: b.method, headers, body: payload, redirect: "manual" }, body };
 }
 
-function truncate(body: unknown): { body: unknown; truncated: boolean } {
+/** Cut a body to MAX_RESULT_CHARS (as a string). Redact by key before calling this on anything that gets stored. */
+export function truncate(body: unknown): { body: unknown; truncated: boolean } {
   const s = typeof body === "string" ? body : JSON.stringify(body);
   if (!s || s.length <= MAX_RESULT_CHARS) return { body, truncated: false };
   return { body: s.slice(0, MAX_RESULT_CHARS) + "…[truncated]", truncated: true };
@@ -151,8 +169,9 @@ export async function executeAction(
   const text = await res.text().catch(() => "");
   let parsed: unknown = text;
   if (/json/i.test(ct) || /^\s*[[{]/.test(text)) { try { parsed = JSON.parse(text); } catch { /* keep text */ } }
-  const { body, truncated } = truncate(text === "" ? null : parsed);
-  const out = { ...base, status: res.status, request, body, truncated };
+  const rawBody = text === "" ? null : parsed;
+  const { body, truncated } = truncate(rawBody);
+  const out = { ...base, status: res.status, request, body, truncated, rawBody };
 
   if (b.kind === "private") {
     const loc = res.headers.get("location") ?? "";
@@ -161,7 +180,7 @@ export async function executeAction(
       try { const u = new URL(loc, url); toLogin = (deps.loginHosts ?? []).includes(u.hostname) || LOGIN_PATH.test(u.hostname + u.pathname); } catch { /* ignore */ }
     }
     if (res.status === 401 || res.status === 403 || toLogin || (res.ok && /text\/html/i.test(ct))) {
-      return { ...out, ok: false, body: null, error: { code: "SESSION_EXPIRED", message: "The signed-in session is no longer valid (the app answered with a login page or 401/403). Reconnect the web session on the Connect page, then retry." } };
+      return { ...out, ok: false, body: null, rawBody: null, error: { code: "SESSION_EXPIRED", message: "The signed-in session is no longer valid (the app answered with a login page or 401/403). Reconnect the web session on the Connect page, then retry." } };
     }
   } else if (res.status === 401 || res.status === 403) {
     const serverMsg = typeof parsed === "object" && parsed ? (parsed as any).message ?? JSON.stringify(parsed) : String(text).slice(0, 300);

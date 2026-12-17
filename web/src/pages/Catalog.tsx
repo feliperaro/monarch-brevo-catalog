@@ -4,7 +4,7 @@ import { api, jobEvents, type Catalog, type Capture, type DiscoveryEvent, type R
 type Action = Catalog["actions"][number];
 const PHASES = ["public", "crawl", "record", "normalize", "label", "save"] as const;
 
-export function CatalogPage({ product, productUrl, status }: { product: string; productUrl: string; status: Status | null }) {
+export function CatalogPage({ product, productUrl, status, active = true }: { product: string; productUrl: string; status: Status | null; active?: boolean }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [events, setEvents] = useState<DiscoveryEvent[]>([]);
   const [jobId, setJobId] = useState<string | null>(null);
@@ -19,6 +19,8 @@ export function CatalogPage({ product, productUrl, status }: { product: string; 
 
   const load = async () => setCatalog(await api.catalog(product));
   useEffect(() => { load(); return () => stopRef.current(); }, [product]);
+  // Coming back to this tab (e.g. after a chat replayed actions): show fresh replay status.
+  useEffect(() => { if (active) load().catch(() => undefined); }, [active]);
 
   const follow = (id: string) => {
     setEvents([]); setJobId(id);

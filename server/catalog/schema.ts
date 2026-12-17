@@ -11,7 +11,7 @@ export const ParamMappingSchema = z.object({
   pointer: z.string(),
 });
 
-const ValueSourceSchema = z.discriminatedUnion("kind", [
+export const ValueSourceSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("static"), value: z.string() }),
   z.object({ kind: z.literal("cookie"), cookie: z.string() }),
   z.object({ kind: z.literal("vault"), ref: z.string() }),
@@ -20,6 +20,8 @@ const ValueSourceSchema = z.discriminatedUnion("kind", [
 export const HeaderRecipeSchema = z.object({ name: z.string(), source: ValueSourceSchema });
 /** A secret body field (CSRF token, nonce…) rebuilt at replay time instead of being stored in the catalog. */
 export const BodySecretSchema = z.object({ pointer: z.string(), source: ValueSourceSchema });
+/** A session value in the URL: a path placeholder `{key}` or a query key, rebuilt at replay time. */
+export const UrlSecretSchema = z.object({ in: z.enum(["path", "query"]), key: z.string(), source: ValueSourceSchema });
 
 const JsonSchemaZ = z.custom<JSONSchema7>((v) => typeof v === "object" && v !== null);
 
@@ -37,6 +39,7 @@ export const BindingSchema = z.object({
   params: z.array(ParamMappingSchema),
   bodyTemplate: z.unknown().optional(),
   bodySecrets: z.array(BodySecretSchema).optional(),
+  urlSecrets: z.array(UrlSecretSchema).optional(),
   /** Query constants the app always sends (mapped params override them). */
   queryTemplate: z.record(z.string(), z.string()).optional(),
   /** Stable id of the captured endpoint (method + origin + path template), so re-discovery reuses the action. */
@@ -99,6 +102,8 @@ export type Verb = z.infer<typeof VerbSchema>;
 export type ParamMapping = z.infer<typeof ParamMappingSchema>;
 export type HeaderRecipe = z.infer<typeof HeaderRecipeSchema>;
 export type BodySecret = z.infer<typeof BodySecretSchema>;
+export type UrlSecret = z.infer<typeof UrlSecretSchema>;
+export type ValueSource = z.infer<typeof ValueSourceSchema>;
 export type Binding = z.infer<typeof BindingSchema>;
 export type ReplayRef = z.infer<typeof ReplayRefSchema>;
 export type Action = z.infer<typeof ActionSchema>;
