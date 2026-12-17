@@ -1,0 +1,46 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Mini", "version": "3" },
+  "servers": [{ "url": "https://api.brevo.com/v3" }],
+  "components": {
+    "securitySchemes": { "api-key": { "type": "apiKey", "in": "header", "name": "api-key", "description": "Pass the key as `api-key`." } },
+    "schemas": {
+      "Base": { "type": "object", "properties": { "email": { "type": "string", "format": "email", "description": "Email of the contact" } }, "required": ["email"] },
+      "CreateContact": { "allOf": [{ "$ref": "#/components/schemas/Base" }, { "type": "object", "properties": { "listIds": { "type": "array", "items": { "type": "integer" } }, "child": { "$ref": "#/components/schemas/Node" } } }] },
+      "Node": { "type": "object", "properties": { "next": { "$ref": "#/components/schemas/Node" } } },
+      "AddToList": { "oneOf": [{ "description": "Reference to AddToList0" }, { "description": "Reference to AddToList1" }] }
+    }
+  },
+  "security": [{ "api-key": [] }],
+  "paths": {
+    "/contacts": {
+      "post": {
+        "operationId": "createContact", "summary": "Create a contact", "tags": ["contacts"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateContact" } } } }
+      }
+    },
+    "/contacts/lists/{listId}/contacts/add": {
+      "post": {
+        "operationId": "addContactToList", "summary": "Add existing contacts to a list", "tags": ["contacts"],
+        "parameters": [{ "name": "listId", "in": "path", "required": true, "description": "Id of the list", "schema": { "type": "integer" } }],
+        "requestBody": { "description": "Emails addresses OR IDs of the contacts", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AddToList" } } } }
+      }
+    },
+    "/contacts/lists": {
+      "get": {
+        "operationId": "contacts_getLists", "summary": "Get all the lists", "tags": ["contacts"],
+        "parameters": [{ "name": "limit", "in": "query", "schema": { "type": "integer", "maximum": 50 } }]
+      }
+    },
+    "/smtp/email": {
+      "post": {
+        "operationId": "sendTransacEmail", "summary": "Send a transactional email", "tags": ["transactional emails"],
+        "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "subject": { "type": "string" } } } } } }
+      }
+    },
+    "/contacts/{identifier}": {
+      "delete": { "operationId": "deleteContact", "summary": "Delete a contact", "tags": ["contacts"],
+        "parameters": [{ "name": "identifier", "in": "path", "required": true, "schema": { "type": "string" } }] }
+    }
+  }
+}
