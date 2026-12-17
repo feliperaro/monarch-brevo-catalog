@@ -1,0 +1,144 @@
+import { randomUUID } from "node:crypto";
+import type Anthropic from "@anthropic-ai/sdk";
+import type { Action, ReplayRun } from "../catalog/schema";
+import type { CatalogIndex } from "../catalog/search";
+import type { CatalogStore } from "../catalog/store";
+import { redactValue } from "../catalog/redact";
+import type { ExecResult } from "../exec/executor";
+import { MAX_RESULT_CHARS } from "../exec/executor";
+import { model, type LlmClient } from "../llm";
+import { TOOLS, describeTool, searchTool } from "./tools";
+import { systemPrompt } from "./prompt";
+import { isVerifiedBy } from "./verify";
+
+type BetaMessageParam = Anthropic.Beta.Messages.BetaMessageParam;
+type ToolResult = Anthropic.Beta.Messages.BetaToolResultBlockParam;
+
+export type ChatState = {
+  id: string; product: string; createdAt: string; messages: BetaMessageParam[]; runs: ReplayRun[];
+  /** in-memory only: unredacted params of successful writes, for verification */
+  writes: { runId: string; actionId: string; params: unknown }[];
+};
+
+export type AgentEvent =
+  | { type: "text"; text: string }
+  | { type: "tool_call"; id: string; name: string; input: unknown }
+  | { type: "tool_result"; id: string; result: unknown; isError: boolean; runId?: string }
+  | { type: "approval_required"; id: string; actionId: string; name: string; params: unknown }
+  | { type: "verified"; writeRunId: string; readRunId: string; writeActionId: string; readActionId: string }
+  | { type: "done" }
+  | { type: "error"; message: string };
+
+export type AgentDeps = {
+  client: LlmClient; index: CatalogIndex; store: CatalogStore;
+  exec: (a: Action, p: Record<string, unknown>, prefer?: "public" | "private") => Promise<ExecResult>;
+  approve: (req: { id: string; action: Action; params: unknown }) => Promise<boolean>;
+  emit: (e: AgentEvent) => void;
+};
+
+const MAX_ITERATIONS = 25;
+const NEEDS_APPROVAL = new Set(["delete", "send"]);
+
+export function newChat(product: string): ChatState {
+  return { id: randomUUID(), product, createdAt: new Date().toISOString(), messages: [], runs: [], writes: [] };
+}
+
+function clip(v: unknown): string {
+  const s = JSON.stringify(v);
+  return s.length > MAX_RESULT_CHARS + 2000 ? s.slice(0, MAX_RESULT_CHARS) + "…[truncated]" : s;
+}
+
+async function runTool(chat: ChatState, block: Anthropic.Beta.Messages.BetaToolUseBlock, deps: AgentDeps): Promise<ToolResult> {
+  const input = (block.input ?? {}) as Record<string, any>;
+  const err = (message: string): ToolResult => {
+    deps.emit({ type: "tool_result", id: block.id, result: { error: message }, isError: true });
+    return { type: "tool_result", tool_use_id: block.id, content: clip({ error: message }), is_error: true };
+  };
+
+  if (block.name === "search_catalog") {
+    const result = searchTool(deps.index, input);
+    deps.emit({ type: "tool_result", id: block.id, result, isError: false });
+    return { type: "tool_result", tool_use_id: block.id, content: clip(result) };
+  }
+  if (block.name !== "describe_action" && block.name !== "execute_action") return err(`Unknown tool ${block.name}`);
+
+  const action = deps.index.get(String(input.action_id ?? ""));
+  if (!action) return err(`Unknown action_id "${input.action_id}". Call search_catalog to find valid ids.`);
+
+  if (block.name === "describe_action") {
+    const result = describeTool(action);
+    deps.emit({ type: "tool_result", id: block.id, result, isError: false });
+    return { type: "tool_result", tool_use_id: block.id, content: clip(result) };
+  }
+
+  const params = (input.params && typeof input.params === "object" ? input.params : {}) as Record<string, unknown>;
+  if (NEEDS_APPROVAL.has(action.verb)) {
+    deps.emit({ type: "approval_required", id: block.id, actionId: action.id, name: action.name, params });
+    if (!(await deps.approve({ id: block.id, action, params }))) return err("The user declined this action. Do not retry it; ask what they want instead.");
+  }
+
+  const r = await deps.exec(action, params, input.binding);
+  const run: ReplayRun = {
+    runId: randomUUID(), chatId: chat.id, at: new Date().toISOString(), actionId: action.id, binding: r.binding, freshAgent: true,
+    params: redactValue(params, []), request: r.request, response: { status: r.status, body: redactValue(r.body, []) }, ok: r.ok,
+  };
+  chat.runs.push(run);
+  await deps.store.saveReplay(run);
+  const readOk = r.ok && action.verb === "read";
+  await deps.store.recordReplay(action.id, { runId: run.runId, at: run.at, ok: r.ok, freshAgent: true, verified: readOk });
+
+  if (r.ok && action.verb !== "read") chat.writes.push({ runId: run.runId, actionId: action.id, params });
+  if (readOk) {
+    for (const w of chat.writes) {
+      const wr = chat.runs.find((x) => x.runId === w.runId)!;
+      if (wr.verifiedBy || !isVerifiedBy(w.params, r.body)) continue;
+      wr.verifiedBy = { runId: run.runId, actionId: action.id };
+      await deps.store.saveReplay(wr);
+      await deps.store.recordReplay(w.actionId, { runId: wr.runId, at: wr.at, ok: true, freshAgent: true, verified: true });
+      deps.emit({ type: "verified", writeRunId: wr.runId, readRunId: run.runId, writeActionId: w.actionId, readActionId: action.id });
+    }
+  }
+
+  const result = { runId: run.runId, ok: r.ok, status: r.status, binding: r.binding, ...(r.error ? { error: r.error } : {}), body: r.body, ...(r.truncated ? { truncated: true } : {}) };
+  deps.emit({ type: "tool_result", id: block.id, result, isError: !r.ok, runId: run.runId });
+  return { type: "tool_result", tool_use_id: block.id, content: clip(result), ...(r.ok ? {} : { is_error: true }) };
+}
+
+/** One user turn: loops model ↔ tools until the model ends its turn. */
+export async function runAgentTurn(chat: ChatState, userText: string, deps: AgentDeps): Promise<void> {
+  chat.messages.push({ role: "user", content: userText });
+  const counts = { public: 0, private: 0, both: 0 };
+  for (const a of deps.index.actions) counts[a.visibility]++;
+  const system = systemPrompt(chat.product, counts);
+  try {
+    for (let i = 0; i < MAX_ITERATIONS; i++) {
+      const res = await deps.client.beta.messages.create({
+        model: model(), max_tokens: 16000, system, tools: TOOLS, messages: chat.messages,
+        betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+        output_config: { effort: "medium" }, cache_control: { type: "ephemeral" },
+      });
+      if (res.stop_reason === "refusal") {
+        deps.emit({ type: "error", message: "The model declined this request." });
+        return;
+      }
+      chat.messages.push({ role: "assistant", content: res.content as any });
+      for (const b of res.content) if (b.type === "text" && b.text.trim()) deps.emit({ type: "text", text: b.text });
+      if (res.stop_reason === "pause_turn") continue;
+      const uses = res.content.filter((b): b is Anthropic.Beta.Messages.BetaToolUseBlock => b.type === "tool_use");
+      if (res.stop_reason !== "tool_use" || uses.length === 0) {
+        if (res.stop_reason === "max_tokens") deps.emit({ type: "error", message: "The reply hit the token limit." });
+        deps.emit({ type: "done" });
+        return;
+      }
+      const results: ToolResult[] = [];
+      for (const u of uses) {
+        deps.emit({ type: "tool_call", id: u.id, name: u.name, input: u.input });
+        results.push(await runTool(chat, u, deps));
+      }
+      chat.messages.push({ role: "user", content: results });
+    }
+    deps.emit({ type: "error", message: `Stopped after ${MAX_ITERATIONS} steps.` });
+  } catch (e) {
+    deps.emit({ type: "error", message: (e as Error).message });
+  }
+}
