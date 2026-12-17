@@ -5,7 +5,7 @@ import type { CatalogIndex } from "../catalog/search";
 import type { CatalogStore } from "../catalog/store";
 import { expandSecrets, redactValue } from "../catalog/redact";
 import type { ExecResult } from "../exec/executor";
-import { MAX_RESULT_CHARS, truncate } from "../exec/executor";
+import { MAX_RESULT_CHARS, pickBinding, truncate } from "../exec/executor";
 import { model, type LlmClient } from "../llm";
 import { TOOLS, describeTool, searchTool } from "./tools";
 import { systemPrompt } from "./prompt";
@@ -45,6 +45,21 @@ export function newChat(product: string): ChatState {
   return { id: randomUUID(), product, createdAt: new Date().toISOString(), messages: [], runs: [], writes: [] };
 }
 
+/** For runs that must not change anything (the replay suite without --writes): only read actions reach the product. */
+export function readsOnly(exec: AgentDeps["exec"]): AgentDeps["exec"] {
+  return async (a, p, prefer) => {
+    const b = pickBinding(a, prefer);
+    if (a.verb === "read" && b.method !== "DELETE") return exec(a, p, prefer);
+    return {
+      ok: false, status: 0, binding: b.kind, request: { method: b.method, url: `${b.baseUrl}${b.pathTemplate}`, headers: {} }, body: null, truncated: false,
+      error: { code: "BLOCKED", message: `This run is reads-only, so ${a.id} (${a.verb}) was not run. Use read actions only; if an input can't be found with reads, say so.` },
+    };
+  };
+}
+
+/** Codes for calls that never reached the product: reported to the model, not recorded as replays. */
+const NOT_A_REPLAY = new Set(["VALIDATION", "NOT_CONNECTED", "BLOCKED"]);
+
 function clip(v: unknown): string {
   const s = JSON.stringify(v);
   return s.length > MAX_RESULT_CHARS + 2000 ? s.slice(0, MAX_RESULT_CHARS) + "…[truncated]" : s;
@@ -74,14 +89,16 @@ async function runTool(chat: ChatState, block: Anthropic.Beta.Messages.BetaToolU
   }
 
   const params = (input.params && typeof input.params === "object" ? input.params : {}) as Record<string, unknown>;
-  if (NEEDS_APPROVAL.has(action.verb)) {
+  // The label can be wrong (private verbs come from Claude): a DELETE request, or an action whose verb is unclear, also asks first.
+  const willRun = pickBinding(action, input.binding);
+  if (NEEDS_APPROVAL.has(action.verb) || action.verb === "other" || willRun.method === "DELETE") {
     deps.emit({ type: "approval_required", id: block.id, actionId: action.id, name: action.name, params });
     if (!(await deps.approve({ id: block.id, action, params }))) return err("The user declined this action. Do not retry it; ask what they want instead.");
   }
 
   const r = await deps.exec(action, params, input.binding);
   // Never reached the product (bad params, nothing connected): tell the model, but it is not a replay of the action.
-  if (r.error?.code === "VALIDATION" || r.error?.code === "NOT_CONNECTED") {
+  if (r.error && NOT_A_REPLAY.has(r.error.code)) {
     const result = { ok: false, status: r.status, binding: r.binding, error: r.error };
     deps.emit({ type: "tool_result", id: block.id, result, isError: true });
     return { type: "tool_result", tool_use_id: block.id, content: clip(result), is_error: true };
@@ -98,7 +115,7 @@ async function runTool(chat: ChatState, block: Anthropic.Beta.Messages.BetaToolU
   const readOk = r.ok && action.verb === "read";
   await deps.store.recordReplay(action.id, { runId: run.runId, at: run.at, ok: r.ok, freshAgent: true, verified: readOk, binding: r.binding });
 
-  if (r.ok && action.verb !== "read") chat.writes.push({ runId: run.runId, actionId: action.id, resource: action.resource, params, responseBody: r.body });
+  if (r.ok && action.verb !== "read") chat.writes.push({ runId: run.runId, actionId: action.id, resource: action.resource, params, responseBody: r.rawBody !== undefined ? r.rawBody : r.body });
   if (readOk) {
     for (const w of chat.writes) {
       const wr = chat.runs.find((x) => x.runId === w.runId)!;

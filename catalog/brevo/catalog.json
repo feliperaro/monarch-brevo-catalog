@@ -1,6 +1,6 @@
 {
   "product": "brevo",
-  "generatedAt": "2026-12-17T21:08:29.886Z",
+  "generatedAt": "2026-12-17T23:41:33.060Z",
   "actions": [
     {
       "id": "account.getAccount",
@@ -3708,7 +3708,7 @@
       "name": "Link and Unlink company with contact and deal",
       "description": "Link or unlink contacts and deals with a specific company in a single request. You can simultaneously link new contacts/deals and unlink existing ones by providing the respective ID arrays in the request body.",
       "resource": "companies",
-      "verb": "update",
+      "verb": "delete",
       "tags": [
         "companies"
       ],
@@ -6454,7 +6454,7 @@
       "name": "Delete a contact from a list",
       "description": "Delete a contact from a list",
       "resource": "contacts",
-      "verb": "create",
+      "verb": "delete",
       "tags": [
         "contacts"
       ],
@@ -8262,7 +8262,7 @@
       "name": "Delete multiple object records (up to 1000) asynchronously",
       "description": "Use this endpoint to delete multiple object records of the same object-type in one request. The request is accepted and processed asynchronously. You can track the status of the deletion process using the returned **processId**. **Limitations:** - Each request can contain up to **1000** object record identifiers - Either `ids` or `ext_ids` must be provided, but **not both** in the same request - Deletion of Brevo standard object records is not supported via this endpoint - If more records must be deleted, send multiple batch requests",
       "resource": "objects",
-      "verb": "create",
+      "verb": "delete",
       "tags": [
         "customObjects"
       ],
@@ -9268,7 +9268,7 @@
       "name": "Link and Unlink a deal with contacts and companies",
       "description": "Link or unlink contacts and companies with a specific deal in a single request. You can simultaneously link new contacts/companies and unlink existing ones by providing the respective ID arrays in the request body.",
       "resource": "crm",
-      "verb": "update",
+      "verb": "delete",
       "tags": [
         "deals"
       ],
@@ -17138,7 +17138,7 @@
       "name": "Delete sub-account from group",
       "description": "This endpoint allows you to remove a sub-organization from a group.",
       "resource": "corporate",
-      "verb": "update",
+      "verb": "delete",
       "tags": [
         "masterAccount"
       ],
@@ -25311,7 +25311,7 @@
       "name": "Delete hardbounces",
       "description": "Delete hardbounces. To use carefully (e.g. in case of temporary ISP failures)",
       "resource": "smtp",
-      "verb": "create",
+      "verb": "delete",
       "tags": [
         "transactionalEmails"
       ],

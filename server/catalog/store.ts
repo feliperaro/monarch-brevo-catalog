@@ -1,6 +1,6 @@
-import { mkdir, open, readFile, readdir, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, readdir, stat, unlink } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { randomBytes } from "node:crypto";
+import { retrying, sleep, TRANSIENT, writeAtomic } from "../fsutil";
 import { join } from "node:path";
 import {
   type Action, type Binding, type Capture, type Catalog, type ReplayRef, type ReplayRun,
@@ -8,26 +8,6 @@ import {
 } from "./schema";
 
 const safeId = (id: string) => id.replace(/[^a-zA-Z0-9._-]/g, "_");
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-/** Windows refuses a rename or open for a moment while another handle is on the file. */
-const TRANSIENT = new Set(["EPERM", "EBUSY", "EACCES"]);
-
-async function retrying<T>(fn: () => Promise<T>): Promise<T> {
-  for (let i = 0; ; i++) {
-    try { return await fn(); } catch (e) {
-      if (i >= 25 || !TRANSIENT.has((e as NodeJS.ErrnoException).code ?? "")) throw e;
-      await sleep(5 + i * 4);
-    }
-  }
-}
-
-/** Write to a temp file, then rename over the target: a reader sees the old file or the new one, never half of one. */
-async function writeAtomic(file: string, text: string): Promise<void> {
-  const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
-  await writeFile(tmp, text);
-  try { await retrying(() => rename(tmp, file)); } catch (e) { await unlink(tmp).catch(() => undefined); throw e; }
-}
-
 const STALE_LOCK_MS = 30_000;
 /** Cross-process lock (the server and `npm run replay:suite` both write catalog.json): an exclusive lock file. */
 async function withFileLock<T>(lock: string, fn: () => Promise<T>): Promise<T> {

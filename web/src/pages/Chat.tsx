@@ -40,7 +40,7 @@ export function Chat({ product, status }: { product: string; status: Status | nu
   });
 
   const send = async (t = text) => {
-    if (!chatId || !t.trim()) return;
+    if (busy || !chatId || !t.trim()) return; // Enter while a turn runs must not start a second one
     setText(""); setBusy(true);
     setItems((xs) => [...xs, { kind: "user", text: t }]);
     try { await sendChat(chatId, t, onEvent); } finally { setBusy(false); }

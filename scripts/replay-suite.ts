@@ -4,7 +4,8 @@
  *
  *   npm run replay:suite -- --product brevo [--visibility private|public|both] [--limit 40] [--writes] [--actions id1,id2] [--binding private]
  *
- * Reads only by default. --writes adds create/update actions (test data prefixed "mc-test-"). Deletes and sends are always declined.
+ * Reads only by default (enforced: any non-read call is refused before it reaches the product). --writes adds create/update
+ * actions (test data prefixed "mc-test-"). Deletes, sends and "other" actions are always declined.
  */
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -14,7 +15,7 @@ import { CatalogStore } from "../server/catalog/store";
 import { CatalogIndex } from "../server/catalog/search";
 import { createClient } from "../server/llm";
 import { executeAction } from "../server/exec/executor";
-import { newChat, runAgentTurn } from "../server/agent/loop";
+import { newChat, readsOnly, runAgentTurn } from "../server/agent/loop";
 import type { Action, ReplayRun } from "../server/catalog/schema";
 
 loadEnv();
@@ -51,7 +52,8 @@ for (const [i, a] of selected.entries()) {
     `Finish with one line: "RESULT: ok" or "RESULT: failed - <reason>".`;
   await runAgentTurn(chat, prompt, {
     client, index, store,
-    exec: (x, p, prefer) => executeAction(x, p, { vault, product, prefer }),
+    // Without --writes nothing but reads reaches Brevo, whatever the agent decides to call along the way.
+    exec: writes ? (x, p, prefer) => executeAction(x, p, { vault, product, prefer }) : readsOnly((x, p, prefer) => executeAction(x, p, { vault, product, prefer })),
     secrets: () => vault.values(),
     approve: async () => false,
     emit: (e) => { if (e.type === "text") answer = e.text; if (e.type === "error") answer = `error: ${e.message}`; },

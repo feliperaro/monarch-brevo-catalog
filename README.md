@@ -30,12 +30,12 @@ npm run dev            # API on 127.0.0.1:5174, UI on http://127.0.0.1:5173
    - **API key (public actions):** in Brevo, go to *Settings → SMTP & API → API Keys → Generate a new API key*, then paste it in the card. It is checked with a parameter-free read call, then stored **encrypted** in `data/vault.enc` (AES-256-GCM, key = `APP_SECRET`). The UI never gets it back. If Brevo answers "unrecognised IP address", approve your IP under *Security → Authorised IPs*.
    - **Web session (private actions):** click **Open login window**, sign in yourself (2FA and captchas are fine), wait for the dashboard, then click **I'm signed in**. Cookies and localStorage are stored encrypted in the same vault.
 2. **Catalog:** click **Run discovery** for the public spec, a read-only crawl and Claude labelling, and follow the phases and live log. Then click **● Record a flow**, do a few real tasks in the window that opens (create a list, create a segment, duplicate a campaign draft, rename a template, change a setting), and click **■ Stop**. Filter by visibility (public / private / both) and replay status. Click an action to see its bindings, input schema, **captures** (redacted request/response) and **replay runs**.
-3. **Chat:** click **New chat (fresh agent)** and ask in plain language. For example: *"Create a contact for Eduardo (eduardo@example.com) and add him to the Newsletter list."* Tool cards show every request and response. A green "verified" chip appears when a write is confirmed by a later read. Deletes and sends wait for your approval.
+3. **Chat:** click **New chat (fresh agent)** and ask in plain language. For example: *"Create a contact for Eduardo (eduardo@example.com) and add him to the Newsletter list."* Tool cards show every request and response. A green "verified" chip appears when a write is confirmed by a later read. Deletes and sends wait for your approval, and so does any HTTP DELETE request or action whose verb is "other" (a private action's verb comes from Claude's label, so the request method is checked too). Public operations that delete through POST (`deleteHardbounces`, `.../remove`) are catalogued as deletes.
 
 ## Proving it end to end
 
 - **Fresh agent + private action:** after discovery, open a new chat and ask for a private-only action (filter the catalog by `private`). The agent calls `execute_action` with `binding: "private"`, which is an HTTP request built from the capture, then verifies with a read. Check the result in the Brevo UI too.
-- **Replay suite:** `npm run replay:suite -- --product brevo --visibility private --writes` runs every selected action in its own fresh chat and writes `catalog/brevo/REPLAY_REPORT.md`, with links to each replay run and its captures. Without `--writes` it runs reads only. Deletes and sends are always declined.
+- **Replay suite:** `npm run replay:suite -- --product brevo --visibility private --writes` runs every selected action in its own fresh chat and writes `catalog/brevo/REPLAY_REPORT.md`, with links to each replay run and its captures. Without `--writes` it runs reads only, enforced: any non-read call the agent makes is refused before it reaches Brevo. Deletes, sends and "other" actions are always declined.
 - **Local API only:** the server listens on 127.0.0.1. It refuses other Host names (DNS rebinding), cross-site Origins and non-JSON POST bodies.
 - **No secrets in the repo:** `npm run check:secrets` scans `catalog/` for generic key and token patterns **and** for the actual values in your local vault. Run it before committing.
 
@@ -63,7 +63,7 @@ npm run dev            # API on 127.0.0.1:5174, UI on http://127.0.0.1:5173
 - `catalog/<product>/captures/*.json`: the redacted request/response behind each private binding.
 - `catalog/<product>/replays/*.json`: one file per agent call: params, redacted request, response, and `verifiedBy`.
 - `ref` values name entries in the encrypted vault, never the secrets themselves. Session header recipes say where a header comes from at replay time: `static`, a `cookie` (double-submit CSRF), or a `vault` value.
-- Private bindings may also carry `queryTemplate` (query constants the app always sends), `bodySecrets` (body fields such as a CSRF token, or any constant holding a session value or real email) and `urlSecrets` (the same for a path segment `{_sN}` or a query key). Secrets are rebuilt from a cookie or the vault at replay time; the templates never hold them. Vault entries are per endpoint, and **Forget** on the web session removes all of them.
+- Private bindings may also carry `queryTemplate` (query constants the app always sends), `bodySecrets` (body fields such as a CSRF token, or any constant holding a session value or real email) and `urlSecrets` (the same for a path segment `{_sN}` or a query key). Secrets are rebuilt at replay time from a cookie, a localStorage item of the stored session (e.g. a bearer token, so a new login fixes it) or the vault; the templates never hold them. Vault entries are per endpoint, and **Forget** on the web session removes all of them.
 - `captureKey` ties a private binding to its endpoint, so re-running discovery updates the same action.
 - `replay.byBinding` gives the status per binding, so a "both" action shows whether its private binding was replayed.
 
@@ -94,7 +94,7 @@ Nothing under `server/` is Brevo-specific: the product id, spec location, login 
 ## Tests
 
 ```bash
-npm test               # vitest: 117 tests (unit + a Playwright crawl against a local fixture site)
+npm test               # vitest: 129 tests (unit + a Playwright crawl against a local fixture site)
 npm run typecheck
 ```
 

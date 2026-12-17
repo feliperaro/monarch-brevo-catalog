@@ -42,7 +42,7 @@ export const getJob = (id: string) => jobs.get(id);
 
 type Deps = {
   vault: Vault; store: CatalogStore; client: LlmClient;
-  crawlFn?: typeof crawl;
+  crawlFn?: (opts: Parameters<typeof crawl>[0]) => Promise<StorageState | undefined | void>;
   recordFn?: typeof startGuidedRecording;
   findSpecs?: (url: string) => Promise<{ urls: string[]; specs: OpenAPIDoc[] } | null>;
   maxPages?: number;
@@ -130,7 +130,7 @@ async function processExchanges(job: DiscoveryJob, exchanges: RawExchange[], ss:
     const candidates = index.search(words(c), { visibility: "public", limit: 5 });
     let label: Label | null;
     try {
-      label = await labelCluster(c, candidates, deps.client);
+      label = await labelCluster(c, candidates, deps.client, sessionKnown);
     } catch (e) {
       failures++;
       firstError ||= (e as Error).message;
@@ -217,13 +217,16 @@ export function startDiscovery(opts: { product: string; productUrl: string; mode
       if (!ss || !appOrigin) job.emit({ type: "log", level: "warn", message: "Web session not connected: skipping private discovery. Connect it on the Connect page." });
       else {
         job.emit({ type: "phase", phase: "crawl" });
-        await (deps.crawlFn ?? crawl)({
+        const crawled = await (deps.crawlFn ?? crawl)({
           startUrl: appOrigin + "/", storageState: ss, maxPages: opts.maxPages ?? deps.maxPages ?? 60, headless: true, signal: job.signal,
           onPage: (url, n) => job.emit({ type: "progress", phase: "crawl", done: n, total: opts.maxPages ?? deps.maxPages ?? 60, message: url.split("?")[0] }),
           onExchange: (e) => exchanges.push(e),
         });
         check(job);
-        await processExchanges(job, exchanges, ss, appOrigin, deps);
+        // Keep what the app set during the crawl (rotated CSRF cookie, refreshed session): recipes match it and replays send it.
+        const fresh = crawled ?? ss;
+        if (crawled) await deps.vault.set(refs.storageState(opts.product), JSON.stringify(crawled));
+        await processExchanges(job, exchanges, fresh, appOrigin, deps);
         await finish(job, deps.store, exchanges.length);
         return;
       }

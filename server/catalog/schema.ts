@@ -15,6 +15,8 @@ export const ValueSourceSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("static"), value: z.string() }),
   z.object({ kind: z.literal("cookie"), cookie: z.string() }),
   z.object({ kind: z.literal("vault"), ref: z.string() }),
+  /** A value the app keeps in localStorage (often a bearer token), read from the stored session at replay; `prefix` e.g. "Bearer ". */
+  z.object({ kind: z.literal("localStorage"), origin: z.string(), key: z.string(), prefix: z.string().optional() }),
 ]);
 
 export const HeaderRecipeSchema = z.object({ name: z.string(), source: ValueSourceSchema });

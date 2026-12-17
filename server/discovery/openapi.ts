@@ -49,6 +49,8 @@ function verbFor(method: string, path: string, summary: string): Verb {
   const m = method.toUpperCase();
   if (m === "GET") return "read";
   if (m === "DELETE") return "delete";
+  // Many APIs delete through POST (/smtp/deleteHardbounces, /batch/delete, /contacts/remove): the wording decides, so they need approval.
+  if (/delete|remove|unlink|purge/i.test(`${path} ${summary}`)) return "delete";
   if (m === "PUT" || m === "PATCH") return "update";
   if (/\bsend\b|\/send(\b|\/|$)|sendNow|\/email$/i.test(`${path} ${summary}`) && /send/i.test(`${path} ${summary}`)) return "send";
   return "create";

@@ -3,7 +3,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { JSONSchema7 } from "json-schema";
 import type { Action, Binding, HeaderRecipe, ParamMapping } from "../catalog/schema";
 import { refs } from "../connect/session";
-import { isSensitiveKey, redactUrl, redactValue } from "../catalog/redact";
+import { isSensitiveKey, redactUrl, redactValue, scrubStrings } from "../catalog/redact";
 import { model, type LlmClient } from "../llm";
 import { parsedRequestBody, parsedResponseBody, type Cluster } from "./normalize";
 
@@ -36,19 +36,20 @@ const trunc = (v: unknown, n = 2000) => {
 };
 
 /** Label one endpoint. Null means "not a business action" (or a refusal); API and parse errors throw, so the caller can tell them apart. */
-export async function labelCluster(c: Cluster, candidates: Action[], client: LlmClient): Promise<Label | null> {
+/** `known` = the session's values (cookies, localStorage, keys): redacted from everything sent to the model. */
+export async function labelCluster(c: Cluster, candidates: Action[], client: LlmClient, known: string[] = []): Promise<Label | null> {
   const samples = c.samples.slice(-2).map((s) => ({
-    url: redactUrl(s.url, []),
+    url: redactUrl(s.url, known),
     status: s.status,
-    requestBody: trunc(redactValue(parsedRequestBody(s), [])),
-    responseBody: trunc(redactValue(parsedResponseBody(s), [])),
+    requestBody: trunc(redactValue(parsedRequestBody(s), known)),
+    responseBody: trunc(redactValue(parsedResponseBody(s), known)),
   }));
-  const pages = [...new Set(c.samples.map((s) => redactUrl(s.pageUrl, [])))].slice(0, 3);
+  const pages = [...new Set(c.samples.map((s) => redactUrl(s.pageUrl, known)))].slice(0, 3);
   const cands = candidates.slice(0, 5).map((a) => {
     const b = a.bindings.find((x) => x.kind === "public");
     return { id: a.id, operationId: b?.source.type === "openapi" ? b.source.operationId : undefined, method: b?.method, path: b?.pathTemplate, summary: a.name };
   });
-  const user = JSON.stringify({ endpoint: `${c.method} ${c.origin}${c.pathTemplate}`, queryKeys: c.queryKeys, pages, samples, publicCandidates: cands }, null, 1);
+  const user = JSON.stringify({ endpoint: scrubStrings(`${c.method} ${c.origin}${c.pathTemplate}`, known), queryKeys: c.queryKeys, pages, samples, publicCandidates: cands }, null, 1);
   const res = await client.messages.parse({
     model: model(),
     max_tokens: 4000,

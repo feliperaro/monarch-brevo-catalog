@@ -54,7 +54,7 @@ const NO_LLM = "Claude is not configured: set ANTHROPIC_API_KEY in .env (or run 
 
 export function createApp(deps: AppDeps) {
   const app = new Hono();
-  const chats = new Map<string, { chat: ChatState; approvals: Map<string, (ok: boolean) => void> }>();
+  const chats = new Map<string, { chat: ChatState; approvals: Map<string, (ok: boolean) => void>; busy?: boolean }>();
   const recordings = new Map<string, () => Promise<void>>();
   /** Jobs started through this app (injected starters in tests don't use the module registry). */
   const lastJobs = new Map<string, DiscoveryJob>();
@@ -213,24 +213,37 @@ export function createApp(deps: AppDeps) {
     const entry = chats.get(c.req.param("id"));
     if (!entry) return c.json({ error: "unknown chat" }, 404);
     if (!deps.client) return c.json({ error: NO_LLM }, 400);
-    const { text } = await c.req.json<{ text: string }>();
-    const { chat } = entry;
-    const store = storeFor(chat.product);
-    const index = new CatalogIndex((await store.load()).actions);
-    return streamSSE(c, async (stream) => {
-      let chain = Promise.resolve();
-      const emit = (e: AgentEvent) => { chain = chain.then(() => stream.writeSSE({ data: JSON.stringify(e) })); };
-      await runAgentTurn(chat, text, {
-        client: deps.client!, index, store, emit,
-        exec: (a, p, prefer) => executeAction(a, p, { vault: deps.vault, product: chat.product, prefer, fetch: deps.fetch }),
-        secrets: () => deps.vault.values(),
-        approve: ({ id }) => new Promise<boolean>((resolve) => {
-          entry.approvals.set(id, resolve);
-          setTimeout(() => { if (entry.approvals.delete(id)) resolve(false); }, 5 * 60_000);
-        }),
+    // One turn at a time per chat: a second turn would interleave with the first in chat.messages and break its tool_use / tool_result pairs.
+    if (entry.busy) return c.json({ error: "This chat is still answering the previous message. Wait for it to finish." }, 409);
+    entry.busy = true;
+    let streaming = false;
+    try {
+      const { text } = await c.req.json<{ text: string }>();
+      const { chat } = entry;
+      const store = storeFor(chat.product);
+      const index = new CatalogIndex((await store.load()).actions);
+      streaming = true;
+      return streamSSE(c, async (stream) => {
+        try {
+          let chain = Promise.resolve();
+          const emit = (e: AgentEvent) => { chain = chain.then(() => stream.writeSSE({ data: JSON.stringify(e) })); };
+          await runAgentTurn(chat, text, {
+            client: deps.client!, index, store, emit,
+            exec: (a, p, prefer) => executeAction(a, p, { vault: deps.vault, product: chat.product, prefer, fetch: deps.fetch }),
+            secrets: () => deps.vault.values(),
+            approve: ({ id }) => new Promise<boolean>((resolve) => {
+              entry.approvals.set(id, resolve);
+              setTimeout(() => { if (entry.approvals.delete(id)) resolve(false); }, 5 * 60_000);
+            }),
+          });
+          await chain;
+        } finally {
+          entry.busy = false;
+        }
       });
-      await chain;
-    });
+    } finally {
+      if (!streaming) entry.busy = false;
+    }
   });
   app.post("/api/chats/:id/approvals/:toolId", async (c) => {
     const entry = chats.get(c.req.param("id"));

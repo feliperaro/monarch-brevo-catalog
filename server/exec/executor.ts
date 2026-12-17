@@ -5,7 +5,7 @@ import type { Vault } from "../vault";
 import { cookieHeaderFor, type StorageState } from "../connect/session";
 import { expandSecrets, redactHeaders, redactUrl, redactValue } from "../catalog/redact";
 
-export type ExecError = { code: "VALIDATION" | "SESSION_EXPIRED" | "AUTH" | "HTTP" | "NETWORK" | "NOT_CONNECTED"; message: string; details?: unknown };
+export type ExecError = { code: "VALIDATION" | "SESSION_EXPIRED" | "AUTH" | "HTTP" | "NETWORK" | "NOT_CONNECTED" | "BLOCKED"; message: string; details?: unknown };
 export type ExecResult = {
   ok: boolean; status: number; binding: "public" | "private"; request: ReplayRun["request"];
   /** what the model sees: the parsed body, cut to MAX_RESULT_CHARS */
@@ -62,11 +62,25 @@ function dropPlaceholders(v: unknown): unknown {
 
 function cookieValue(ss: StorageState | undefined, name: string, url: string): string | undefined {
   const pair = (ss ? cookieHeaderFor(ss, url) : "").split("; ").find((p) => p.startsWith(`${name}=`));
-  return pair?.slice(name.length + 1);
+  if (pair) return pair.slice(name.length + 1);
+  // The app's own script can read a cookie of its host and send it as a header to another host (app.x.com → api.x.com).
+  const now = Date.now() / 1000;
+  return ss?.cookies.find((c) => c.name === name && !(c.expires > 0 && c.expires < now))?.value;
+}
+
+function localStorageValue(ss: StorageState | undefined, s: { origin: string; key: string; prefix?: string }): string | undefined {
+  const item = (o?: StorageState["origins"][number]) => o?.localStorage?.find((x) => x.name === s.key);
+  const it = item(ss?.origins?.find((o) => o.origin === s.origin)) ?? ss?.origins?.map(item).find(Boolean);
+  return it ? (s.prefix ?? "") + it.value : undefined;
 }
 
 function resolve(source: ValueSource, creds: { storageState?: StorageState; vault: Vault }, url: string): string | undefined {
-  return source.kind === "static" ? source.value : source.kind === "cookie" ? cookieValue(creds.storageState, source.cookie, url) : creds.vault.get(source.ref);
+  switch (source.kind) {
+    case "static": return source.value;
+    case "cookie": return cookieValue(creds.storageState, source.cookie, url);
+    case "localStorage": return localStorageValue(creds.storageState, source);
+    case "vault": return creds.vault.get(source.ref);
+  }
 }
 
 /** Build a fetch request for a binding. Pure apart from reading credentials. */
@@ -180,7 +194,7 @@ export async function executeAction(
       try { const u = new URL(loc, url); toLogin = (deps.loginHosts ?? []).includes(u.hostname) || LOGIN_PATH.test(u.hostname + u.pathname); } catch { /* ignore */ }
     }
     if (res.status === 401 || res.status === 403 || toLogin || (res.ok && /text\/html/i.test(ct))) {
-      return { ...out, ok: false, body: null, rawBody: null, error: { code: "SESSION_EXPIRED", message: "The signed-in session is no longer valid (the app answered with a login page or 401/403). Reconnect the web session on the Connect page, then retry." } };
+      return { ...out, ok: false, body: null, rawBody: null, error: { code: "SESSION_EXPIRED", message: "The signed-in session is no longer valid (the app answered with a login page or 401/403). Reconnect the web session on the Connect page, then retry. If it still fails after reconnecting, run discovery again on the Catalog page so this request's tokens are captured again." } };
     }
   } else if (res.status === 401 || res.status === 403) {
     const serverMsg = typeof parsed === "object" && parsed ? (parsed as any).message ?? JSON.stringify(parsed) : String(text).slice(0, 300);

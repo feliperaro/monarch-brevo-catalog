@@ -6,9 +6,14 @@ import type { RawExchange } from "./normalize";
 /** Links a read-only crawler must never follow. */
 export const DENY = /logout|log-out|signout|sign-out|disconnect|delete|remove|unsubscribe|cancel|deactivate|billing|upgrade|checkout|payment|invoice/i;
 
-async function linksOn(page: Page, origin: string): Promise<string[]> {
-  const hrefs = await page.$$eval("a[href], [data-href], [routerlink]", (els) =>
-    els.map((e) => e.getAttribute("href") ?? e.getAttribute("data-href") ?? e.getAttribute("routerlink") ?? ""));
+export async function linksOn(page: Page, origin: string): Promise<string[]> {
+  let hrefs: string[];
+  try {
+    hrefs = await page.$$eval("a[href], [data-href], [routerlink]", (els) =>
+      els.map((e) => e.getAttribute("href") ?? e.getAttribute("data-href") ?? e.getAttribute("routerlink") ?? ""));
+  } catch {
+    return []; // the page navigated away while we read it (SPA redirect): skip its links, keep crawling
+  }
   const out: string[] = [];
   for (const h of hrefs) {
     if (!h || h.startsWith("javascript:") || h.startsWith("mailto:") || h.startsWith("tel:")) continue;
@@ -21,12 +26,15 @@ async function linksOn(page: Page, origin: string): Promise<string[]> {
   return out;
 }
 
-/** Read-only breadth-first crawl of the signed-in app: navigates only, never clicks buttons or submits forms. */
+/**
+ * Read-only breadth-first crawl of the signed-in app: navigates only, never clicks buttons or submits forms.
+ * Returns the browser's session at the end (cookies the app rotated during the crawl, such as a CSRF token).
+ */
 export async function crawl(opts: {
   startUrl: string; storageState: StorageState; maxPages: number; headless: boolean;
   onPage: (url: string, n: number) => void; onExchange: (e: RawExchange) => void; signal?: AbortSignal;
-}): Promise<void> {
-  if (opts.signal?.aborted) return;
+}): Promise<StorageState | undefined> {
+  if (opts.signal?.aborted) return undefined;
   const browser = await chromium.launch({ headless: opts.headless });
   try {
     const context = await browser.newContext({ storageState: opts.storageState, viewport: { width: 1366, height: 900 } });
@@ -53,6 +61,7 @@ export async function crawl(opts: {
     }
     await page.waitForTimeout(500);
     detach();
+    return await context.storageState().catch(() => undefined);
   } finally {
     await browser.close();
   }

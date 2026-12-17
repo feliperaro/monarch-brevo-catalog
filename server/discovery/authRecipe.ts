@@ -20,10 +20,23 @@ function mirroredCookie(ss: StorageState, v: string) {
   return v.length >= 6 ? ss.cookies.find((c) => c.value === v || safeDecode(c.value) === v) : undefined;
 }
 
-/** Read the value from its cookie at replay time when it mirrors one; otherwise keep it in the vault under `ref`. */
+/** The localStorage item a captured value mirrors, as is or after a short scheme prefix ("Bearer <token>"). */
+function mirroredLocalStorage(ss: StorageState, v: string): ValueSource | undefined {
+  for (const o of ss.origins ?? []) for (const it of o.localStorage ?? []) {
+    if (typeof it.value !== "string" || it.value.length < 8) continue;
+    if (v === it.value) return { kind: "localStorage", origin: o.origin, key: it.name };
+    const prefix = v.slice(0, v.length - it.value.length);
+    if (v.endsWith(it.value) && /^[A-Za-z]{2,12} $/.test(prefix)) return { kind: "localStorage", origin: o.origin, key: it.name, prefix };
+  }
+  return undefined;
+}
+
+/** Read the value from the session at replay time when it mirrors a cookie or a localStorage item; otherwise keep it in the vault under `ref`. */
 function sourceFor(v: string, ss: StorageState, ref: string, vaultValues: Record<string, string>): ValueSource {
   const cookie = mirroredCookie(ss, v);
   if (cookie) return { kind: "cookie", cookie: cookie.name };
+  const ls = mirroredLocalStorage(ss, v);
+  if (ls) return ls;
   vaultValues[ref] = v;
   return { kind: "vault", ref };
 }
@@ -31,6 +44,7 @@ function sourceFor(v: string, ss: StorageState, ref: string, vaultValues: Record
 /**
  * Learn how to rebuild a captured request's headers at replay time:
  * - cookie: value equals a session cookie (double-submit CSRF) → read the cookie at replay
+ * - localStorage: value equals a localStorage item, maybe after "Bearer " → read it from the stored session at replay
  * - vault: secret-looking value, or one that holds a session value / real email → stored encrypted, injected at replay
  * - static: everything else (accept, content-type, app version headers)
  * Vault refs are per endpoint (captureKey), so two backends' tokens under one header name never overwrite each other.
@@ -42,7 +56,7 @@ export function headerRecipes(samples: RawExchange[], ss: StorageState, product:
   const vaultValues: Record<string, string> = {};
   for (const [name, value] of latest) {
     if (DROP.test(name)) continue;
-    if (mirroredCookie(ss, value) || SECRETISH_NAME.test(name) || looksSecret(value) || containsSecret(value, known)) {
+    if (mirroredCookie(ss, value) || mirroredLocalStorage(ss, value) || SECRETISH_NAME.test(name) || looksSecret(value) || containsSecret(value, known)) {
       recipes.push({ name, source: sourceFor(value, ss, refs.sessionHeader(product, captureKey, name), vaultValues) });
     } else recipes.push({ name, source: { kind: "static", value } });
   }
