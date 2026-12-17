@@ -47,7 +47,7 @@ export async function labelCluster(c: Cluster, candidates: Action[], client: Llm
   const pages = [...new Set(c.samples.map((s) => redactUrl(s.pageUrl, known)))].slice(0, 3);
   const cands = candidates.slice(0, 5).map((a) => {
     const b = a.bindings.find((x) => x.kind === "public");
-    return { id: a.id, operationId: b?.source.type === "openapi" ? b.source.operationId : undefined, method: b?.method, path: b?.pathTemplate, summary: a.name };
+    return { id: a.id, operationId: b && b.source.type !== "capture" ? b.source.operationId : undefined, method: b?.method, path: b?.pathTemplate, summary: a.name };
   });
   const user = JSON.stringify({ endpoint: scrubStrings(`${c.method} ${c.origin}${c.pathTemplate}`, known), queryKeys: c.queryKeys, pages, samples, publicCandidates: cands }, null, 1);
   const res = await client.messages.parse({

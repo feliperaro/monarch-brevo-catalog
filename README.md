@@ -4,7 +4,7 @@ Give it a product URL (built and tested on **Brevo**). It:
 
 1. **Connect:** finds how you can authenticate (API key / OAuth from the public OpenAPI spec, plus the web login page and its options) and walks you through connecting **your own** account.
 2. **Catalog:** discovers business actions:
-   - **public:** every operation in the product's published OpenAPI spec (Brevo: 14 specs, 315 operations)
+   - **public:** every operation in the product's published OpenAPI spec (Brevo: 14 specs, 315 operations), plus what its published Postman collection documents and the specs leave out (Brevo: 21 more, mostly the Reseller API), for 336 public actions
    - **private:** requests the signed-in web app makes that the public API doesn't document. They come from a read-only crawl of the app, plus a guided "record a flow" mode where you do real tasks in a browser window. Captured requests are templated, grouped, and labelled by Claude as business actions.
    - **both:** a captured request that Claude matched to the documented operation with the same effect
 3. **Chat:** a fresh Claude agent per chat finds and runs actions through three catalog tools. Private actions run as **plain HTTP** with your session's cookies and the header recipe learned from the capture. Nothing clicks through the UI at execution time. Each call is saved as replay evidence, and writes are verified by a later read.
@@ -35,6 +35,7 @@ npm run dev            # API on 127.0.0.1:5174, UI on http://127.0.0.1:5173
 ## Proving it end to end
 
 - **Fresh agent + private action:** after discovery, open a new chat and ask for a private-only action (filter the catalog by `private`). The agent calls `execute_action` with `binding: "private"`, which is an HTTP request built from the capture, then verifies with a read. Check the result in the Brevo UI too.
+- **Postman collection:** `npm run import:postman -- --product brevo --file "<collection .json>"` adds the operations a product's Postman collection documents but its OpenAPI specs don't. The specs stay the source of truth: an operation they already have (same method and path) is skipped, and re-running replaces earlier imports. Requests are sent to the specs' API base and key header (a collection's own `baseUrl` is often a Postman mock). Entries that contradict themselves (a DELETE with no id, a GET named "Create…") and requests to another API with its own credential are skipped. `catalog/<product>/POSTMAN_IMPORT.md` lists what was added and what was skipped, and why.
 - **Replay suite:** `npm run replay:suite -- --product brevo --visibility private --writes` runs every selected action in its own fresh chat and writes `catalog/brevo/REPLAY_REPORT.md`, with links to each replay run and its captures. Without `--writes` it runs reads only, enforced: any non-read call the agent makes is refused before it reaches Brevo. Deletes, sends and "other" actions are always declined.
 - **Local API only:** the server listens on 127.0.0.1. It refuses other Host names (DNS rebinding), cross-site Origins and non-JSON POST bodies.
 - **No secrets in the repo:** `npm run check:secrets` scans `catalog/` for generic key and token patterns **and** for the actual values in your local vault. Run it before committing.
@@ -94,12 +95,13 @@ Nothing under `server/` is Brevo-specific: the product id, spec location, login 
 ## Tests
 
 ```bash
-npm test               # vitest: 129 tests (unit + a Playwright crawl against a local fixture site)
+npm test               # vitest: 138 tests (unit + a Playwright crawl against a local fixture site)
 npm run typecheck
 ```
 
 ## Known gaps / next steps
 
+- Brevo's tracker API (`in-automate.brevo.com`: identify, track event/page/link) is in the Postman collection but not in the catalog: it takes a separate "ma-key" that the Connect page does not collect. Postman-only actions have no documented required fields (a collection shows examples, not a schema), so the agent learns them from `VALIDATION`/HTTP 400 answers.
 - **Writes only come from recording.** The crawler only navigates. Private create/update/delete actions come from the guided recording. Next: an LLM explorer that opens "create" forms and submits them with `mc-test-` data in a sandbox account.
 - **Endpoints that were never triggered are missed.** Mining the SPA's JavaScript bundles for API path strings would list endpoints that were never triggered. They would show as "uncaptured candidates" and need a capture before they count.
 - **Session lifetime:** expired sessions are detected (`SESSION_EXPIRED`) but not refreshed automatically. Reconnect on the Connect page.

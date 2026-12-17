@@ -45,7 +45,7 @@ function resolveSchema(doc: OpenAPIDoc, s: any, depth = 0, seen: string[] = []):
   return out;
 }
 
-function verbFor(method: string, path: string, summary: string): Verb {
+export function verbFor(method: string, path: string, summary: string): Verb {
   const m = method.toUpperCase();
   if (m === "GET") return "read";
   if (m === "DELETE") return "delete";

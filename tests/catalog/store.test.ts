@@ -54,3 +54,15 @@ test("captures and replays round-trip", async () => {
   expect(await store.getCapture("cap1")).toEqual(cap);
   expect(await store.getCapture("nope")).toBeUndefined();
 });
+
+test("removeActions deletes the given ids and keeps the rest", async () => {
+  const { mkdtempSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { CatalogStore } = await import("../../server/catalog/store");
+  const { action } = await import("../fixtures/actions");
+  const s = new CatalogStore(mkdtempSync(join(tmpdir(), "rm-")), "brevo");
+  await s.upsertActions([action({ id: "a" }), action({ id: "b" }), action({ id: "c" })]);
+  await s.removeActions(["a", "c", "missing"]);
+  expect((await s.load()).actions.map((x) => x.id)).toEqual(["b"]);
+});

@@ -82,6 +82,18 @@ export class CatalogStore {
     });
   }
 
+  /** Remove actions by id (e.g. earlier imports that a re-import no longer produces). */
+  removeActions(ids: string[]): Promise<void> {
+    const drop = new Set(ids);
+    return this.locked(async () => {
+      const c = await this.load();
+      const kept = c.actions.filter((a) => !drop.has(a.id));
+      if (kept.length === c.actions.length) return;
+      c.actions = kept;
+      await this.save(c);
+    });
+  }
+
   recordReplay(actionId: string, ref: ReplayRef): Promise<void> {
     return this.locked(async () => {
       const c = await this.load();

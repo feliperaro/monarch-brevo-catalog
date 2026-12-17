@@ -51,7 +51,7 @@ export function describeTool(a: Action) {
     description: a.description,
     bindings: a.bindings.map((b) => ({
       kind: b.kind, method: b.method, url: `${b.baseUrl}${b.pathTemplate}`, auth: b.auth.type, inputSchema: b.inputSchema,
-      ...(b.source.type === "capture" ? { captureIds: b.source.captureIds } : { operationId: b.source.operationId }),
+      ...(b.source.type === "capture" ? { captureIds: b.source.captureIds } : { operationId: b.source.operationId, source: b.source.type }),
     })),
     replay: a.replay.status,
   };

@@ -109,7 +109,7 @@ async function processExchanges(job: DiscoveryJob, exchanges: RawExchange[], ss:
   /** action id → the endpoint (captureKey) its private binding replays; an action's private binding belongs to one endpoint */
   const owner = new Map<string, string>();
   for (const a of catalog.actions) for (const b of a.bindings) {
-    if (b.source.type === "openapi") byOperationId.set(b.source.operationId, a);
+    if (b.source.type !== "capture") byOperationId.set(b.source.operationId, a);
     if (b.captureKey) byCaptureKey.set(b.captureKey, a);
     if (b.kind === "private") owner.set(a.id, b.captureKey ?? "");
   }

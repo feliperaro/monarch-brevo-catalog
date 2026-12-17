@@ -48,6 +48,8 @@ export const BindingSchema = z.object({
   captureKey: z.string().optional(),
   source: z.discriminatedUnion("type", [
     z.object({ type: z.literal("openapi"), operationId: z.string(), docsUrl: z.string().optional() }),
+    /** From a Postman collection the product publishes: operations its OpenAPI specs leave out. */
+    z.object({ type: z.literal("postman"), operationId: z.string(), collection: z.string(), folder: z.string() }),
     z.object({ type: z.literal("capture"), captureIds: z.array(z.string()) }),
   ]),
 });

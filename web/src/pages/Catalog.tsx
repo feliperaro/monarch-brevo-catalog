@@ -129,7 +129,7 @@ function Detail({ product, a, onClose }: { product: string; a: Action; onClose: 
           <h4>{b.kind === "public" ? "Public API" : "Private web-app request"}</h4>
           <p className="mono small">{b.method} {b.baseUrl}{b.pathTemplate}</p>
           <p className="muted small">auth: {b.auth.type === "apiKey" ? `API key header ${b.auth.header}` : `signed-in session (${b.auth.headers.length} header recipes)`} ·{" "}
-            {b.source.type === "openapi" ? `docs: operation ${b.source.operationId}` : `captured ${b.source.captureIds.length}×`}</p>
+            {b.source.type === "openapi" ? `docs: operation ${b.source.operationId}` : b.source.type === "postman" ? `Postman collection "${b.source.collection}" · ${b.source.folder}` : `captured ${b.source.captureIds.length}×`}</p>
           {b.source.type === "capture" && <div className="row wrap">{b.source.captureIds.map((id) => <button key={id} className="small" onClick={async () => setShown({ title: `Capture ${id}`, data: await api.capture(product, id) })}>capture {id.slice(-6)}</button>)}</div>}
           <details><summary>input schema</summary><pre>{JSON.stringify(b.inputSchema, null, 2)}</pre></details>
         </div>

@@ -1,6 +1,6 @@
 {
   "product": "brevo",
-  "generatedAt": "2026-12-17T23:41:33.060Z",
+  "generatedAt": "2026-12-17T23:53:43.951Z",
   "actions": [
     {
       "id": "account.getAccount",
@@ -7159,6 +7159,106 @@
           "source": {
             "type": "openapi",
             "operationId": "contacts_updateList"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "contacts.updateMultipleContacts",
+      "name": "Update multiple contacts",
+      "description": "This endpoint is being deprecated soon, please use api.brevo.com/v3/contacts/import instead",
+      "resource": "contacts",
+      "verb": "create",
+      "tags": [
+        "postman",
+        "Contact Management / Contacts"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "POST",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/contacts/batch",
+          "contentType": "json",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "contacts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "email": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "attributes": {
+                      "type": "object",
+                      "properties": {
+                        "FNAME": {
+                          "type": "string"
+                        },
+                        "LNAME": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "emailBlacklisted": {
+                      "type": "boolean"
+                    },
+                    "smsBlacklisted": {
+                      "type": "boolean"
+                    },
+                    "listIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "unlinkListIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "smtpBlacklistSender": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "params": [
+            {
+              "name": "contacts",
+              "in": "body",
+              "pointer": "/contacts"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "updateMultipleContacts",
+            "collection": "API documentation",
+            "folder": "Contact Management / Contacts"
           }
         }
       ],
@@ -16414,6 +16514,199 @@
       }
     },
     {
+      "id": "loyalty.createSubscriptionMember",
+      "name": "Create subscription member",
+      "description": "Create subscription member",
+      "resource": "loyalty",
+      "verb": "create",
+      "tags": [
+        "postman",
+        "Loyalty / Programs"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "POST",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/loyalty/config/programs/{loyaltyProgramId}/subscriptions-members",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "loyaltyProgramId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "loyaltyProgramId"
+            ]
+          },
+          "params": [
+            {
+              "name": "loyaltyProgramId",
+              "in": "path",
+              "pointer": "loyaltyProgramId"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "createSubscriptionMember",
+            "collection": "API documentation",
+            "folder": "Loyalty / Programs"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "loyalty.deleteSubscriptionMember",
+      "name": "Delete subscription member",
+      "description": "Delete subscription member",
+      "resource": "loyalty",
+      "verb": "delete",
+      "tags": [
+        "postman",
+        "Loyalty / Programs"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "DELETE",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/loyalty/config/programs/{loyaltyProgramId}/subscriptions-members",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "loyaltyProgramId": {
+                "type": "string"
+              },
+              "contactId": {
+                "type": "string"
+              },
+              "memberContactIds": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "loyaltyProgramId"
+            ]
+          },
+          "params": [
+            {
+              "name": "loyaltyProgramId",
+              "in": "path",
+              "pointer": "loyaltyProgramId"
+            },
+            {
+              "name": "contactId",
+              "in": "query",
+              "pointer": "contactId"
+            },
+            {
+              "name": "memberContactIds",
+              "in": "query",
+              "pointer": "memberContactIds"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "deleteSubscriptionMember",
+            "collection": "API documentation",
+            "folder": "Loyalty / Programs"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "loyalty.getSubscriptionInfo",
+      "name": "Get subscription info",
+      "description": "Get subscription info",
+      "resource": "loyalty",
+      "verb": "read",
+      "tags": [
+        "postman",
+        "Loyalty / Programs"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "GET",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/loyalty/config/programs/{loyaltyProgramId}/contact/{contactId}",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "loyaltyProgramId": {
+                "type": "string"
+              },
+              "contactId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "loyaltyProgramId",
+              "contactId"
+            ]
+          },
+          "params": [
+            {
+              "name": "loyaltyProgramId",
+              "in": "path",
+              "pointer": "loyaltyProgramId"
+            },
+            {
+              "name": "contactId",
+              "in": "path",
+              "pointer": "contactId"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "getSubscriptionInfo",
+            "collection": "API documentation",
+            "folder": "Loyalty / Programs"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
       "id": "masterAccount.associateAnIpToSubAccounts",
       "name": "Associate an IP to sub-accounts",
       "description": "This endpoint allows to associate an IP to sub-accounts",
@@ -20622,6 +20915,1194 @@
           "source": {
             "type": "openapi",
             "operationId": "program_updateLoyaltyProgram"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "reseller.addEmailAndOrSmsCreditsToA",
+      "name": "Add Email and/or SMS credits to a specific child account",
+      "description": "Add Email and/or SMS credits to a specific child account",
+      "resource": "reseller",
+      "verb": "create",
+      "tags": [
+        "postman",
+        "Accounts and settings / Reseller / Credits"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "POST",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/reseller/children/{childIdentifier}/credits/add",
+          "contentType": "json",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "childIdentifier": {
+                "type": "string",
+                "description": "(Required) Either auth key or id of reseller's child"
+              },
+              "sms": {
+                "type": "integer",
+                "examples": [
+                  450
+                ]
+              },
+              "email": {
+                "type": "integer",
+                "examples": [
+                  1200
+                ]
+              }
+            },
+            "required": [
+              "childIdentifier"
+            ]
+          },
+          "params": [
+            {
+              "name": "childIdentifier",
+              "in": "path",
+              "pointer": "childIdentifier"
+            },
+            {
+              "name": "sms",
+              "in": "body",
+              "pointer": "/sms"
+            },
+            {
+              "name": "email",
+              "in": "body",
+              "pointer": "/email"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "addEmailAndOrSmsCreditsToA",
+            "collection": "API documentation",
+            "folder": "Accounts and settings / Reseller / Credits"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "reseller.associateADedicatedIpToTheChild",
+      "name": "Associate a dedicated IP to the child",
+      "description": "Associate a dedicated IP to the child",
+      "resource": "reseller",
+      "verb": "create",
+      "tags": [
+        "postman",
+        "Accounts and settings / Reseller / IP management"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "POST",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/reseller/children/{childIdentifier}/ips/associate",
+          "contentType": "json",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "childIdentifier": {
+                "type": "string",
+                "description": "(Required) Either auth key or id of reseller's child"
+              },
+              "ip": {
+                "type": "string",
+                "examples": [
+                  "123.65.8.22"
+                ]
+              }
+            },
+            "required": [
+              "childIdentifier"
+            ]
+          },
+          "params": [
+            {
+              "name": "childIdentifier",
+              "in": "path",
+              "pointer": "childIdentifier"
+            },
+            {
+              "name": "ip",
+              "in": "body",
+              "pointer": "/ip"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "associateADedicatedIpToTheChild",
+            "collection": "API documentation",
+            "folder": "Accounts and settings / Reseller / IP management"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "reseller.createADomainForAChildAccount",
+      "name": "Create a domain for a child account",
+      "description": "Create a domain for a child account",
+      "resource": "reseller",
+      "verb": "create",
+      "tags": [
+        "postman",
+        "Accounts and settings / Reseller / Domains"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "POST",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/reseller/children/{childIdentifier}/domains",
+          "contentType": "json",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "childIdentifier": {
+                "type": "string",
+                "description": "(Required) Either auth key or id of reseller's child"
+              },
+              "domain": {
+                "type": "string",
+                "examples": [
+                  "mychilddomain.com"
+                ]
+              }
+            },
+            "required": [
+              "childIdentifier"
+            ]
+          },
+          "params": [
+            {
+              "name": "childIdentifier",
+              "in": "path",
+              "pointer": "childIdentifier"
+            },
+            {
+              "name": "domain",
+              "in": "body",
+              "pointer": "/domain"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "createADomainForAChildAccount",
+            "collection": "API documentation",
+            "folder": "Accounts and settings / Reseller / Domains"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "reseller.createsAResellerChild",
+      "name": "Creates a reseller child",
+      "description": "Creates a reseller child",
+      "resource": "reseller",
+      "verb": "create",
+      "tags": [
+        "postman",
+        "Accounts and settings / Reseller / Child accounts"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "POST",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/reseller/children",
+          "contentType": "json",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "companyName": {
+                "type": "string",
+                "examples": [
+                  "Your Company"
+                ]
+              },
+              "email": {
+                "type": "string",
+                "examples": [
+                  "josh.cruise@example.com"
+                ]
+              },
+              "firstName": {
+                "type": "string",
+                "examples": [
+                  "Josh"
+                ]
+              },
+              "lastName": {
+                "type": "string",
+                "examples": [
+                  "Cruise"
+                ]
+              },
+              "password": {
+                "type": "string",
+                "examples": [
+                  "Pa55w0rd65"
+                ]
+              },
+              "language": {
+                "type": "string",
+                "examples": [
+                  "en"
+                ]
+              }
+            }
+          },
+          "params": [
+            {
+              "name": "companyName",
+              "in": "body",
+              "pointer": "/companyName"
+            },
+            {
+              "name": "email",
+              "in": "body",
+              "pointer": "/email"
+            },
+            {
+              "name": "firstName",
+              "in": "body",
+              "pointer": "/firstName"
+            },
+            {
+              "name": "lastName",
+              "in": "body",
+              "pointer": "/lastName"
+            },
+            {
+              "name": "password",
+              "in": "body",
+              "pointer": "/password"
+            },
+            {
+              "name": "language",
+              "in": "body",
+              "pointer": "/language"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "createsAResellerChild",
+            "collection": "API documentation",
+            "folder": "Accounts and settings / Reseller / Child accounts"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "reseller.deleteASingleResellerChildBasedOnThe",
+      "name": "Delete a single reseller child based on the child identifier supplied",
+      "description": "Delete a single reseller child based on the child identifier supplied",
+      "resource": "reseller",
+      "verb": "delete",
+      "tags": [
+        "postman",
+        "Accounts and settings / Reseller / Child accounts"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "DELETE",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/reseller/children/{childIdentifier}",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "childIdentifier": {
+                "type": "string",
+                "description": "(Required) Either auth key or child id of reseller's child"
+              }
+            },
+            "required": [
+              "childIdentifier"
+            ]
+          },
+          "params": [
+            {
+              "name": "childIdentifier",
+              "in": "path",
+              "pointer": "childIdentifier"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "deleteASingleResellerChildBasedOnThe",
+            "collection": "API documentation",
+            "folder": "Accounts and settings / Reseller / Child accounts"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "reseller.deleteTheSenderDomainOfTheResellerChild",
+      "name": "Delete the sender domain of the reseller child based on the childIdentifier and domainName passed",
+      "description": "Delete the sender domain of the reseller child based on the childIdentifier and domainName passed",
+      "resource": "reseller",
+      "verb": "delete",
+      "tags": [
+        "postman",
+        "Accounts and settings / Reseller / Domains"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "DELETE",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/reseller/children/{childIdentifier}/domains/{domainName}",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "childIdentifier": {
+                "type": "string",
+                "description": "(Required) Either auth key or id of reseller's child"
+              },
+              "domainName": {
+                "type": "string",
+                "description": "(Required) Pass the existing domain that needs to be deleted"
+              }
+            },
+            "required": [
+              "childIdentifier",
+              "domainName"
+            ]
+          },
+          "params": [
+            {
+              "name": "childIdentifier",
+              "in": "path",
+              "pointer": "childIdentifier"
+            },
+            {
+              "name": "domainName",
+              "in": "path",
+              "pointer": "domainName"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "deleteTheSenderDomainOfTheResellerChild",
+            "collection": "API documentation",
+            "folder": "Accounts and settings / Reseller / Domains"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "reseller.dissociateADedicatedIpToTheChild",
+      "name": "Dissociate a dedicated IP to the child",
+      "description": "Dissociate a dedicated IP to the child",
+      "resource": "reseller",
+      "verb": "create",
+      "tags": [
+        "postman",
+        "Accounts and settings / Reseller / IP management"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "POST",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/reseller/children/{childIdentifier}/ips/dissociate",
+          "contentType": "json",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "childIdentifier": {
+                "type": "string",
+                "description": "(Required) Either auth key or id of reseller's child"
+              },
+              "ip": {
+                "type": "string",
+                "examples": [
+                  "123.65.8.22"
+                ]
+              }
+            },
+            "required": [
+              "childIdentifier"
+            ]
+          },
+          "params": [
+            {
+              "name": "childIdentifier",
+              "in": "path",
+              "pointer": "childIdentifier"
+            },
+            {
+              "name": "ip",
+              "in": "body",
+              "pointer": "/ip"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "dissociateADedicatedIpToTheChild",
+            "collection": "API documentation",
+            "folder": "Accounts and settings / Reseller / IP management"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "reseller.getAChildAccountsDetails",
+      "name": "Get a child account's details",
+      "description": "Get a child account's details",
+      "resource": "reseller",
+      "verb": "read",
+      "tags": [
+        "postman",
+        "Accounts and settings / Reseller / Child accounts"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "GET",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/reseller/children/{childIdentifier}",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "childIdentifier": {
+                "type": "string",
+                "description": "(Required) Either auth key or id of reseller's child"
+              }
+            },
+            "required": [
+              "childIdentifier"
+            ]
+          },
+          "params": [
+            {
+              "name": "childIdentifier",
+              "in": "path",
+              "pointer": "childIdentifier"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "getAChildAccountsDetails",
+            "collection": "API documentation",
+            "folder": "Accounts and settings / Reseller / Child accounts"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "reseller.getAllSenderDomainsForASpecificChild",
+      "name": "Get all sender domains for a specific child account",
+      "description": "Get all sender domains for a specific child account",
+      "resource": "reseller",
+      "verb": "read",
+      "tags": [
+        "postman",
+        "Accounts and settings / Reseller / Domains"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "GET",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/reseller/children/{childIdentifier}/domains",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "childIdentifier": {
+                "type": "string",
+                "description": "(Required) Either auth key or id of reseller's child"
+              }
+            },
+            "required": [
+              "childIdentifier"
+            ]
+          },
+          "params": [
+            {
+              "name": "childIdentifier",
+              "in": "path",
+              "pointer": "childIdentifier"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "getAllSenderDomainsForASpecificChild",
+            "collection": "API documentation",
+            "folder": "Accounts and settings / Reseller / Domains"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "reseller.getSessionTokenToAccessSendinblueSso",
+      "name": "Get session token to access Sendinblue (SSO)",
+      "description": "It returns a session [token] which will remain valid for a short period of time. A child account will be able to access a white-labeled section by using the following url pattern = https:/email.mydomain.com/login/sso?token=[token]",
+      "resource": "reseller",
+      "verb": "read",
+      "tags": [
+        "postman",
+        "Accounts and settings / Reseller / Child accounts"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "GET",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/reseller/children/{childIdentifier}/auth",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "childIdentifier": {
+                "type": "string",
+                "description": "(Required) Either auth key or id of reseller's child"
+              }
+            },
+            "required": [
+              "childIdentifier"
+            ]
+          },
+          "params": [
+            {
+              "name": "childIdentifier",
+              "in": "path",
+              "pointer": "childIdentifier"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "getSessionTokenToAccessSendinblueSso",
+            "collection": "API documentation",
+            "folder": "Accounts and settings / Reseller / Child accounts"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "reseller.getTheListOfAllChildrenAccounts",
+      "name": "Get the list of all children accounts",
+      "description": "Get the list of all children accounts",
+      "resource": "reseller",
+      "verb": "read",
+      "tags": [
+        "postman",
+        "Accounts and settings / Reseller / Child accounts"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "GET",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/reseller/children",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "limit": {
+                "type": "integer",
+                "description": "Number of documents for child accounts information per page"
+              },
+              "offset": {
+                "type": "integer",
+                "description": "Index of the first document in the page"
+              }
+            }
+          },
+          "params": [
+            {
+              "name": "limit",
+              "in": "query",
+              "pointer": "limit"
+            },
+            {
+              "name": "offset",
+              "in": "query",
+              "pointer": "offset"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "getTheListOfAllChildrenAccounts",
+            "collection": "API documentation",
+            "folder": "Accounts and settings / Reseller / Child accounts"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "reseller.getTheStatusOfAResellersChildAccount",
+      "name": "Get the status of a reseller's child account creation, whether it is successfully created (exists) or not based on the childIdentifier supplied",
+      "description": "Get the status of a reseller's child account creation, whether it is successfully created (exists) or not based on the childIdentifier supplied",
+      "resource": "reseller",
+      "verb": "read",
+      "tags": [
+        "postman",
+        "Accounts and settings / Reseller / Child accounts"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "GET",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/reseller/children/{childIdentifier}/accountCreationStatus",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "childIdentifier": {
+                "type": "string",
+                "description": "(Required) Either auth key or id of reseller's child"
+              }
+            },
+            "required": [
+              "childIdentifier"
+            ]
+          },
+          "params": [
+            {
+              "name": "childIdentifier",
+              "in": "path",
+              "pointer": "childIdentifier"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "getTheStatusOfAResellersChildAccount",
+            "collection": "API documentation",
+            "folder": "Accounts and settings / Reseller / Child accounts"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "reseller.removeEmailAndOrSmsCreditsFromA",
+      "name": "Remove Email and/or SMS credits from a specific child account",
+      "description": "Remove Email and/or SMS credits from a specific child account",
+      "resource": "reseller",
+      "verb": "delete",
+      "tags": [
+        "postman",
+        "Accounts and settings / Reseller / Credits"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "POST",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/reseller/children/{childIdentifier}/credits/remove",
+          "contentType": "json",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "childIdentifier": {
+                "type": "string",
+                "description": "(Required) Either auth key or id of reseller's child"
+              },
+              "sms": {
+                "type": "integer",
+                "examples": [
+                  300
+                ]
+              },
+              "email": {
+                "type": "integer",
+                "examples": [
+                  500
+                ]
+              }
+            },
+            "required": [
+              "childIdentifier"
+            ]
+          },
+          "params": [
+            {
+              "name": "childIdentifier",
+              "in": "path",
+              "pointer": "childIdentifier"
+            },
+            {
+              "name": "sms",
+              "in": "body",
+              "pointer": "/sms"
+            },
+            {
+              "name": "email",
+              "in": "body",
+              "pointer": "/email"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "removeEmailAndOrSmsCreditsFromA",
+            "collection": "API documentation",
+            "folder": "Accounts and settings / Reseller / Credits"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "reseller.updateInfoOfResellersChildAccountStatusBased",
+      "name": "Update info of reseller's child account status based on the identifier supplied",
+      "description": "Update info of reseller's child account status based on the identifier supplied",
+      "resource": "reseller",
+      "verb": "update",
+      "tags": [
+        "postman",
+        "Accounts and settings / Reseller / Child accounts"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "PUT",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/reseller/children/{childIdentifier}/accountStatus",
+          "contentType": "json",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "childIdentifier": {
+                "type": "string",
+                "description": "(Required) Either auth key or id of reseller's child"
+              },
+              "transactionalEmail": {
+                "type": "boolean",
+                "examples": [
+                  false
+                ]
+              },
+              "transactionalSms": {
+                "type": "boolean",
+                "examples": [
+                  false
+                ]
+              },
+              "marketingAutomation": {
+                "type": "boolean",
+                "examples": [
+                  true
+                ]
+              },
+              "smsCampaign": {
+                "type": "boolean",
+                "examples": [
+                  true
+                ]
+              }
+            },
+            "required": [
+              "childIdentifier"
+            ]
+          },
+          "params": [
+            {
+              "name": "childIdentifier",
+              "in": "path",
+              "pointer": "childIdentifier"
+            },
+            {
+              "name": "transactionalEmail",
+              "in": "body",
+              "pointer": "/transactionalEmail"
+            },
+            {
+              "name": "transactionalSms",
+              "in": "body",
+              "pointer": "/transactionalSms"
+            },
+            {
+              "name": "marketingAutomation",
+              "in": "body",
+              "pointer": "/marketingAutomation"
+            },
+            {
+              "name": "smsCampaign",
+              "in": "body",
+              "pointer": "/smsCampaign"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "updateInfoOfResellersChildAccountStatusBased",
+            "collection": "API documentation",
+            "folder": "Accounts and settings / Reseller / Child accounts"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "reseller.updateInfoOfResellersChildBasedOnThe",
+      "name": "Update info of reseller's child based on the child identifier supplied",
+      "description": "Update info of reseller's child based on the child identifier supplied",
+      "resource": "reseller",
+      "verb": "update",
+      "tags": [
+        "postman",
+        "Accounts and settings / Reseller / Child accounts"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "PUT",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/reseller/children/{childIdentifier}",
+          "contentType": "json",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "childIdentifier": {
+                "type": "string",
+                "description": "(Required) Either auth key or id of reseller's child"
+              },
+              "email": {
+                "type": "string",
+                "examples": [
+                  "josh.cruise@example.com"
+                ]
+              },
+              "firstName": {
+                "type": "string",
+                "examples": [
+                  "Josh"
+                ]
+              },
+              "lastName": {
+                "type": "string",
+                "examples": [
+                  "Cruise"
+                ]
+              },
+              "companyName": {
+                "type": "string",
+                "examples": [
+                  "Your Company"
+                ]
+              },
+              "password": {
+                "type": "string",
+                "examples": [
+                  "Pa55w0rd65"
+                ]
+              }
+            },
+            "required": [
+              "childIdentifier"
+            ]
+          },
+          "params": [
+            {
+              "name": "childIdentifier",
+              "in": "path",
+              "pointer": "childIdentifier"
+            },
+            {
+              "name": "email",
+              "in": "body",
+              "pointer": "/email"
+            },
+            {
+              "name": "firstName",
+              "in": "body",
+              "pointer": "/firstName"
+            },
+            {
+              "name": "lastName",
+              "in": "body",
+              "pointer": "/lastName"
+            },
+            {
+              "name": "companyName",
+              "in": "body",
+              "pointer": "/companyName"
+            },
+            {
+              "name": "password",
+              "in": "body",
+              "pointer": "/password"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "updateInfoOfResellersChildBasedOnThe",
+            "collection": "API documentation",
+            "folder": "Accounts and settings / Reseller / Child accounts"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "reseller.updateTheSenderDomainOfResellersChildBased",
+      "name": "Update the sender domain of reseller's child based on the childIdentifier and domainName passed",
+      "description": "Update the sender domain of reseller's child based on the childIdentifier and domainName passed",
+      "resource": "reseller",
+      "verb": "update",
+      "tags": [
+        "postman",
+        "Accounts and settings / Reseller / Domains"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "PUT",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/reseller/children/{childIdentifier}/domains/{domainName}",
+          "contentType": "json",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "childIdentifier": {
+                "type": "string",
+                "description": "(Required) Either auth key or id of reseller's child"
+              },
+              "domainName": {
+                "type": "string",
+                "description": "(Required) Pass the existing domain that needs to be updated"
+              },
+              "domain": {
+                "type": "string",
+                "examples": [
+                  "myupdateddomain.com"
+                ]
+              }
+            },
+            "required": [
+              "childIdentifier",
+              "domainName"
+            ]
+          },
+          "params": [
+            {
+              "name": "childIdentifier",
+              "in": "path",
+              "pointer": "childIdentifier"
+            },
+            {
+              "name": "domainName",
+              "in": "path",
+              "pointer": "domainName"
+            },
+            {
+              "name": "domain",
+              "in": "body",
+              "pointer": "/domain"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "updateTheSenderDomainOfResellersChildBased",
+            "collection": "API documentation",
+            "folder": "Accounts and settings / Reseller / Domains"
           }
         }
       ],
@@ -27725,6 +29206,129 @@
           "source": {
             "type": "openapi",
             "operationId": "transactionalSms_sendAsyncTransactionalSms"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "transactionalSMS.sendSmsMessageToAMobileNumber",
+      "name": "Send SMS message to a mobile number",
+      "description": "Send SMS message to a mobile number",
+      "resource": "transactionalSMS",
+      "verb": "send",
+      "tags": [
+        "postman",
+        "Transactional / Transactional SMS"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "POST",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/transactionalSMS/sms",
+          "contentType": "json",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "content": {
+                "type": "string",
+                "examples": [
+                  "Enter this code:CCJJG8 to validate your account"
+                ]
+              },
+              "recipient": {
+                "type": "string",
+                "examples": [
+                  "+491789140763"
+                ]
+              },
+              "sender": {
+                "type": "string",
+                "examples": [
+                  "MyShop"
+                ]
+              },
+              "type": {
+                "type": "string",
+                "examples": [
+                  "transactional"
+                ]
+              },
+              "tag": {
+                "type": "string",
+                "examples": [
+                  "accountValidation"
+                ]
+              },
+              "webUrl": {
+                "type": "string",
+                "examples": [
+                  "http://requestb.in/173lyyx1"
+                ]
+              },
+              "unicodeEnabled": {
+                "type": "boolean",
+                "examples": [
+                  true
+                ]
+              }
+            }
+          },
+          "params": [
+            {
+              "name": "content",
+              "in": "body",
+              "pointer": "/content"
+            },
+            {
+              "name": "recipient",
+              "in": "body",
+              "pointer": "/recipient"
+            },
+            {
+              "name": "sender",
+              "in": "body",
+              "pointer": "/sender"
+            },
+            {
+              "name": "type",
+              "in": "body",
+              "pointer": "/type"
+            },
+            {
+              "name": "tag",
+              "in": "body",
+              "pointer": "/tag"
+            },
+            {
+              "name": "webUrl",
+              "in": "body",
+              "pointer": "/webUrl"
+            },
+            {
+              "name": "unicodeEnabled",
+              "in": "body",
+              "pointer": "/unicodeEnabled"
+            }
+          ],
+          "source": {
+            "type": "postman",
+            "operationId": "sendSmsMessageToAMobileNumber",
+            "collection": "API documentation",
+            "folder": "Transactional / Transactional SMS"
           }
         }
       ],
