@@ -1,15 +1,15 @@
 import { randomUUID, createHash } from "node:crypto";
-import type { Action, Capture, Visibility } from "../catalog/schema";
+import type { Action, Binding, Capture, Visibility } from "../catalog/schema";
 import type { CatalogStore } from "../catalog/store";
 import { CatalogIndex } from "../catalog/search";
-import { expandSecrets, redactExchange } from "../catalog/redact";
+import { expandSecrets, redactExchange, scrubStrings } from "../catalog/redact";
 import type { Vault } from "../vault";
 import type { LlmClient } from "../llm";
 import { loadStorageState, refs, type StorageState } from "../connect/session";
 import { findOpenApiSpecs, openApiToActions, type OpenAPIDoc } from "./openapi";
 import { crawl, startGuidedRecording } from "./crawler";
 import { clusterExchanges, parsedRequestBody, parsedResponseBody, type Cluster, type RawExchange } from "./normalize";
-import { headerRecipes } from "./authRecipe";
+import { bodySecretRecipes, headerRecipes } from "./authRecipe";
 import { clusterToAction, labelCluster, mapLimit } from "./label";
 
 export type DiscoveryEvent =
@@ -77,6 +77,18 @@ function words(c: Cluster): string {
   return `${fromPath} ${fromPages}`.replace(/[^a-zA-Z]+/g, " ").trim();
 }
 
+/** Everything of a private binding that came from a capture and lands in catalog.json goes through the same scrub as captures. */
+function scrubBinding(b: Binding, known: string[]): Binding {
+  if (b.kind !== "private") return b;
+  return {
+    ...b,
+    pathTemplate: scrubStrings(b.pathTemplate, known),
+    ...(b.bodyTemplate !== undefined ? { bodyTemplate: scrubStrings(b.bodyTemplate, known) } : {}),
+    ...(b.queryTemplate ? { queryTemplate: scrubStrings(b.queryTemplate, known) } : {}),
+    ...(b.auth.type === "session" ? { auth: { ...b.auth, headers: b.auth.headers.map((h) => (h.source.kind === "static" ? { ...h, source: { ...h.source, value: scrubStrings(h.source.value, known) } } : h)) } } : {}),
+  };
+}
+
 /** normalize → label → save for a batch of recorded exchanges. */
 async function processExchanges(job: DiscoveryJob, exchanges: RawExchange[], ss: StorageState, appOrigin: string, deps: Deps): Promise<void> {
   job.emit({ type: "phase", phase: "normalize" });
@@ -88,7 +100,11 @@ async function processExchanges(job: DiscoveryJob, exchanges: RawExchange[], ss:
   const catalog = await deps.store.load();
   const index = new CatalogIndex(catalog.actions);
   const byOperationId = new Map<string, Action>();
-  for (const a of catalog.actions) for (const b of a.bindings) if (b.source.type === "openapi") byOperationId.set(b.source.operationId, a);
+  const byCaptureKey = new Map<string, Action>();
+  for (const a of catalog.actions) for (const b of a.bindings) {
+    if (b.source.type === "openapi") byOperationId.set(b.source.operationId, a);
+    if (b.captureKey) byCaptureKey.set(b.captureKey, a);
+  }
 
   const results: { action: Action; captures: Capture[] }[] = [];
   let done = 0;
@@ -102,9 +118,21 @@ async function processExchanges(job: DiscoveryJob, exchanges: RawExchange[], ss:
     const { recipes, vaultValues } = headerRecipes(c.samples, ss, job.product);
     for (const [ref, v] of Object.entries(vaultValues)) await deps.vault.set(ref, v);
     const captures = c.samples.slice(-3).map((s, i) => captureFrom(s, c.key, i));
-    const publicMatch = label.sameAsOperationId ? byOperationId.get(label.sameAsOperationId) : undefined;
-    if (!publicMatch && index.get(label.id)?.bindings.some((b) => b.kind === "public")) label.id = `${label.id}App`;
+    let publicMatch = label.sameAsOperationId ? byOperationId.get(label.sameAsOperationId) : undefined;
+    const existing = byCaptureKey.get(c.key);
+    if (existing) {
+      // Same endpoint seen before: keep its action id (and its replay history) whatever the new label says.
+      label.id = existing.id;
+      publicMatch = existing.bindings.some((b) => b.kind === "public") ? existing : undefined;
+    } else if (!publicMatch && index.get(label.id)?.bindings.some((b) => b.kind === "public")) label.id = `${label.id}App`;
     const action = clusterToAction(c, label, { product: job.product, captureIds: captures.map((x) => x.id), recipes, publicMatch });
+    const priv = action.bindings.find((b) => b.kind === "private")!;
+    if (priv.bodyTemplate !== undefined) {
+      const sec = bodySecretRecipes(priv.bodyTemplate, ss, job.product, c.key);
+      for (const [ref, v] of Object.entries(sec.vaultValues)) await deps.vault.set(ref, v);
+      priv.bodyTemplate = sec.template;
+      if (sec.bodySecrets.length) priv.bodySecrets = sec.bodySecrets;
+    }
     results.push({ action, captures });
     job.emit({ type: "action", id: action.id, name: action.name, visibility: action.visibility });
   });
@@ -113,7 +141,7 @@ async function processExchanges(job: DiscoveryJob, exchanges: RawExchange[], ss:
   job.emit({ type: "phase", phase: "save" });
   const known = expandSecrets(deps.vault.values());
   for (const r of results) for (const cap of r.captures) await deps.store.saveCapture(redactExchange(cap, known));
-  await deps.store.upsertActions(results.map((r) => r.action));
+  await deps.store.upsertActions(results.map((r) => ({ ...r.action, bindings: r.action.bindings.map((b) => scrubBinding(b, known)) })));
 }
 
 async function finish(job: DiscoveryJob, store: CatalogStore, captures: number) {
@@ -148,7 +176,7 @@ export function startDiscovery(opts: { product: string; productUrl: string; mode
         job.emit({ type: "phase", phase: "crawl" });
         await (deps.crawlFn ?? crawl)({
           startUrl: appOrigin + "/", storageState: ss, maxPages: opts.maxPages ?? deps.maxPages ?? 60, headless: true, signal: job.signal,
-          onPage: (url, n) => job.emit({ type: "progress", phase: "crawl", done: n, total: opts.maxPages ?? deps.maxPages ?? 60, message: url }),
+          onPage: (url, n) => job.emit({ type: "progress", phase: "crawl", done: n, total: opts.maxPages ?? deps.maxPages ?? 60, message: url.split("?")[0] }),
           onExchange: (e) => exchanges.push(e),
         });
         check(job);

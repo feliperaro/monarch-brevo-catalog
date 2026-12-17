@@ -1,5 +1,5 @@
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Vault } from "../vault";
 
 export type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
@@ -7,6 +7,8 @@ export type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
 export const refs = {
   storageState: (p: string) => `${p}:storageState`,
   appOrigin: (p: string) => `${p}:appOrigin`,
+  /** A secret body field of one captured endpoint (e.g. a CSRF token sent in JSON). */
+  sessionBody: (p: string, captureKey: string, pointer: string) => `${p}:sessionBody:${createHash("sha1").update(`${captureKey} ${pointer}`).digest("hex").slice(0, 12)}`,
   apiKey: (p: string) => `${p}:apiKey`,
   sessionHeader: (p: string, name: string) => `${p}:sessionHeader:${name.toLowerCase()}`,
 };

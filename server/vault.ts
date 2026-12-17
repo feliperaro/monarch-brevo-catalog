@@ -4,20 +4,24 @@ import { existsSync } from "node:fs";
 import { dirname } from "node:path";
 
 /** AES-256-GCM encrypted key/value store for secrets (API keys, session state). Lives under data/ (gitignored). */
+/** Vault entries that are configuration, not secrets: kept out of redaction and the secret scan. */
+const NOT_SECRET = /:appOrigin$/;
+
 export class Vault {
+  private writes: Promise<unknown> = Promise.resolve();
   private constructor(private file: string, private key: Buffer, private map: Record<string, string>) {}
 
   static async open(file: string, key: Buffer): Promise<Vault> {
     if (key.length !== 32) throw new Error("vault key must be 32 bytes");
     if (!existsSync(file)) return new Vault(file, key, {});
-    const { iv, tag, data } = JSON.parse(await readFile(file, "utf8"));
     try {
+      const { iv, tag, data } = JSON.parse(await readFile(file, "utf8"));
       const d = createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64"));
       d.setAuthTag(Buffer.from(tag, "base64"));
       const plain = Buffer.concat([d.update(Buffer.from(data, "base64")), d.final()]).toString("utf8");
       return new Vault(file, key, JSON.parse(plain));
     } catch {
-      throw new Error("could not decrypt vault: APP_SECRET changed? Delete data/vault.enc and reconnect.");
+      throw new Error("could not decrypt vault (corrupt file, or APP_SECRET changed?): delete data/vault.enc and reconnect.");
     }
   }
 
@@ -31,17 +35,24 @@ export class Vault {
 
   async set(ref: string, value: string): Promise<void> {
     this.map[ref] = value;
-    await this.persist();
+    await this.queuePersist();
   }
 
   async delete(ref: string): Promise<void> {
     delete this.map[ref];
-    await this.persist();
+    await this.queuePersist();
   }
 
   /** All secret values: used by redaction and the secret scan. */
   values(): string[] {
-    return Object.values(this.map);
+    return Object.entries(this.map).filter(([k]) => !NOT_SECRET.test(k)).map(([, v]) => v);
+  }
+
+  /** One write at a time, each writing the latest map. */
+  private queuePersist(): Promise<void> {
+    const next = this.writes.then(() => this.persist(), () => this.persist());
+    this.writes = next.catch(() => undefined);
+    return next;
   }
 
   private async persist(): Promise<void> {
@@ -50,7 +61,7 @@ export class Vault {
     const data = Buffer.concat([c.update(JSON.stringify(this.map), "utf8"), c.final()]);
     const body = JSON.stringify({ iv: iv.toString("base64"), tag: c.getAuthTag().toString("base64"), data: data.toString("base64") });
     await mkdir(dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.tmp`;
+    const tmp = `${this.file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
     await writeFile(tmp, body, { mode: 0o600 });
     await rename(tmp, this.file);
   }

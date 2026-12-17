@@ -3,7 +3,7 @@ import addFormatsImport from "ajv-formats";
 import type { Action, Binding, ReplayRun } from "../catalog/schema";
 import type { Vault } from "../vault";
 import { cookieHeaderFor, type StorageState } from "../connect/session";
-import { redactHeaders, redactUrl, redactValue } from "../catalog/redact";
+import { expandSecrets, redactHeaders, redactUrl, redactValue } from "../catalog/redact";
 
 export type ExecError = { code: "VALIDATION" | "SESSION_EXPIRED" | "AUTH" | "HTTP" | "NETWORK" | "NOT_CONNECTED"; message: string; details?: unknown };
 export type ExecResult = { ok: boolean; status: number; binding: "public" | "private"; request: ReplayRun["request"]; body: unknown; truncated: boolean; error?: ExecError };
@@ -12,7 +12,7 @@ export const MAX_RESULT_CHARS = 20_000;
 const TIMEOUT_MS = 30_000;
 
 const addFormats = (addFormatsImport as any).default ?? addFormatsImport;
-const ajv = new Ajv({ allErrors: true, coerceTypes: true, strict: false, useDefaults: false });
+const ajv = new Ajv({ allErrors: true, coerceTypes: true, strict: false, useDefaults: false, logger: false });
 addFormats(ajv);
 const compiled = new WeakMap<object, ReturnType<typeof ajv.compile>>();
 
@@ -61,13 +61,13 @@ function cookieValue(ss: StorageState | undefined, name: string, url: string): s
 /** Build a fetch request for a binding. Pure apart from reading credentials. */
 export function buildRequest(b: Binding, params: Record<string, unknown>, creds: { apiKey?: string; storageState?: StorageState; vault: Vault }): { url: string; init: RequestInit; body?: unknown } {
   let path = b.pathTemplate;
-  const query = new URLSearchParams();
+  const query = new URLSearchParams(b.queryTemplate ?? {});
   let body: unknown = b.bodyTemplate !== undefined ? structuredClone(b.bodyTemplate) : undefined;
   for (const m of b.params) {
     const v = params[m.name];
     if (v === undefined) continue;
     if (m.in === "path") path = path.replace(`{${m.pointer}}`, encodeURIComponent(String(v)));
-    else if (m.in === "query") (Array.isArray(v) ? v : [v]).forEach((x) => query.append(m.pointer, typeof x === "object" ? JSON.stringify(x) : String(x)));
+    else if (m.in === "query") { query.delete(m.pointer); (Array.isArray(v) ? v : [v]).forEach((x) => query.append(m.pointer, typeof x === "object" ? JSON.stringify(x) : String(x))); }
     else body = setAt(body ?? {}, m.pointer, v);
   }
   if (body !== undefined) body = dropPlaceholders(body);
@@ -85,11 +85,16 @@ export function buildRequest(b: Binding, params: Record<string, unknown>, creds:
     }
     const cookie = creds.storageState ? cookieHeaderFor(creds.storageState, url) : "";
     if (cookie) headers.set("cookie", cookie);
+    // Secret body fields (CSRF tokens…) are rebuilt from the session, never stored in the catalog.
+    for (const s of b.bodySecrets ?? []) {
+      const v = s.source.kind === "static" ? s.source.value : s.source.kind === "cookie" ? cookieValue(creds.storageState, s.source.cookie, url) : creds.vault.get(s.source.ref);
+      if (v !== undefined) body = setAt(body ?? {}, s.pointer, v);
+    }
   }
 
   let payload: BodyInit | undefined;
   if (body !== undefined && b.method !== "GET") {
-    if (b.contentType === "form") {
+    if (b.contentType === "form" && body && typeof body === "object") {
       const entries = Object.entries(body as Record<string, unknown>).map(([k, v]) => [k, typeof v === "object" ? JSON.stringify(v) : String(v)]);
       if (b.kind === "public") { const fd = new FormData(); entries.forEach(([k, v]) => fd.append(k, v)); payload = fd; headers.delete("content-type"); }
       else { payload = new URLSearchParams(entries).toString(); headers.set("content-type", "application/x-www-form-urlencoded"); }
@@ -115,7 +120,7 @@ export async function executeAction(
   deps: { vault: Vault; product: string; prefer?: "public" | "private"; fetch?: typeof fetch; loginHosts?: string[] },
 ): Promise<ExecResult> {
   const b = pickBinding(a, deps.prefer);
-  const known = deps.vault.values();
+  const known = expandSecrets(deps.vault.values());
   const params2 = structuredClone(params ?? {});
   const base = { binding: b.kind, truncated: false } as const;
   const emptyReq = { method: b.method, url: `${b.baseUrl}${b.pathTemplate}`, headers: {} };

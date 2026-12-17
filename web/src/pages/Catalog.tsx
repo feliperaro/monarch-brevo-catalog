@@ -103,7 +103,7 @@ export function CatalogPage({ product, productUrl, status }: { product: string; 
           <tbody>{actions.slice(0, 500).map((a) => (
             <tr key={a.id} onClick={() => setSelected(a)} className={selected?.id === a.id ? "sel" : ""}>
               <td><div>{a.name}</div><div className="muted mono small">{a.id}</div></td><td>{a.resource}</td><td>{a.verb}</td>
-              <td><Badge v={a.visibility} /></td><td><span className={`rep ${a.replay.status}`}>{a.replay.status}</span></td>
+              <td><Badge v={a.visibility} /></td><td><RepStatus a={a} /></td>
             </tr>))}</tbody>
         </table>
         {selected && <Detail product={product} a={selected} onClose={() => setSelected(null)} />}
@@ -135,10 +135,17 @@ function Detail({ product, a, onClose }: { product: string; a: Action; onClose: 
       <h4>Replays ({a.replay.runs.length})</h4>
       {a.replay.runs.length === 0 ? <p className="muted">Not run by an agent yet.</p> : (
         <ul className="runs">{a.replay.runs.map((r) => (
-          <li key={r.runId}><button className="small" onClick={async () => setShown({ title: `Replay ${r.runId}`, data: await api.replay(product, r.runId) })}>{r.at.slice(0, 19).replace("T", " ")}</button>{" "}
+          <li key={r.runId}><button className="small" onClick={async () => setShown({ title: `Replay ${r.runId}`, data: await api.replay(product, r.runId) })}>{r.at.slice(0, 19).replace("T", " ")}</button>{" "}{r.binding ? <span className="muted">{r.binding} · </span> : null}
             {r.ok ? "ok" : "failed"}{r.verified ? " · verified ✓" : ""}{r.freshAgent ? " · fresh agent" : ""}</li>))}</ul>
       )}
       {shown && <><h4>{shown.title}</h4><pre>{JSON.stringify(shown.data, null, 2)}</pre></>}
     </aside>
   );
+}
+
+/** Overall replay status; for "both" actions, one chip per binding so a public-only replay isn't read as a private one. */
+function RepStatus({ a }: { a: any }) {
+  const by = a.replay.byBinding ?? {};
+  if (a.visibility !== "both") return <span className={`rep ${a.replay.status}`}>{a.replay.status}</span>;
+  return <>{(["public", "private"] as const).map((k) => <span key={k} className={`rep ${by[k] ?? "untested"}`} title={`${k} binding`}>{k[0].toUpperCase()}: {by[k] ?? "untested"}</span>)}</>;
 }

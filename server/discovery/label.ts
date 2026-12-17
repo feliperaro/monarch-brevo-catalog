@@ -3,7 +3,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { JSONSchema7 } from "json-schema";
 import type { Action, Binding, HeaderRecipe, ParamMapping } from "../catalog/schema";
 import { refs } from "../connect/session";
-import { redactUrl, redactValue } from "../catalog/redact";
+import { isSensitiveKey, redactUrl, redactValue } from "../catalog/redact";
 import { model, type LlmClient } from "../llm";
 import { parsedRequestBody, parsedResponseBody, type Cluster } from "./normalize";
 
@@ -103,8 +103,12 @@ export function clusterToAction(c: Cluster, label: Label, ctx: { product: string
   const properties: Record<string, JSONSchema7> = {};
   const required: string[] = [];
   const params: ParamMapping[] = [];
-  const latestBody = c.samples.map(parsedRequestBody).filter((b) => b !== undefined).at(-1);
-  let bodyTemplate: unknown = latestBody && typeof latestBody === "object" ? structuredClone(latestBody) : undefined;
+  const withBody = c.samples.filter((s) => parsedRequestBody(s) !== undefined).at(-1);
+  const latestBody = withBody ? parsedRequestBody(withBody) : undefined;
+  const reqType = withBody ? Object.entries(withBody.requestHeaders).find(([k]) => k.toLowerCase() === "content-type")?.[1] ?? "" : "";
+  // The captured content-type decides how to replay; a body we can't template (text, binary) is left out.
+  const contentType: Binding["contentType"] = /x-www-form-urlencoded/i.test(reqType) ? "form" : latestBody && typeof latestBody === "object" ? "json" : undefined;
+  let bodyTemplate: unknown = contentType && latestBody && typeof latestBody === "object" ? structuredClone(latestBody) : undefined;
 
   for (const p of label.params) {
     if (p.in === "path" && !c.pathTemplate.includes("{id}")) continue;
@@ -122,16 +126,24 @@ export function clusterToAction(c: Cluster, label: Label, ctx: { product: string
     params.push({ name, in: "path", pointer: name });
   }
 
+  // Query constants from the latest sample; mapped params override them and secret-looking keys are never stored.
+  const mappedQuery = new Set(params.filter((p) => p.in === "query").map((p) => p.pointer));
+  const queryTemplate: Record<string, string> = {};
+  const latestUrl = c.samples.at(-1)?.url;
+  if (latestUrl) for (const [k, v] of new URL(latestUrl).searchParams) if (!mappedQuery.has(k) && !isSensitiveKey(k)) queryTemplate[k] = v;
+
   const binding: Binding = {
     kind: "private",
     method: c.method as Binding["method"],
     baseUrl: c.origin,
     pathTemplate,
-    ...(latestBody !== undefined ? { contentType: typeof latestBody === "object" ? "json" : "form" } : {}),
+    ...(contentType ? { contentType } : {}),
     auth: { type: "session", ref: refs.storageState(ctx.product), headers: ctx.recipes },
     inputSchema: { type: "object", properties, ...(required.length ? { required } : {}) },
     params,
     ...(bodyTemplate !== undefined ? { bodyTemplate } : {}),
+    ...(Object.keys(queryTemplate).length ? { queryTemplate } : {}),
+    captureKey: c.key,
     source: { type: "capture", captureIds: ctx.captureIds },
   };
 

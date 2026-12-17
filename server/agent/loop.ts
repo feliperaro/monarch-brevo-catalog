@@ -17,7 +17,7 @@ type ToolResult = Anthropic.Beta.Messages.BetaToolResultBlockParam;
 export type ChatState = {
   id: string; product: string; createdAt: string; messages: BetaMessageParam[]; runs: ReplayRun[];
   /** in-memory only: unredacted params of successful writes, for verification */
-  writes: { runId: string; actionId: string; params: unknown }[];
+  writes: { runId: string; actionId: string; resource: string; params: unknown; responseBody: unknown }[];
 };
 
 export type AgentEvent =
@@ -85,16 +85,16 @@ async function runTool(chat: ChatState, block: Anthropic.Beta.Messages.BetaToolU
   chat.runs.push(run);
   await deps.store.saveReplay(run);
   const readOk = r.ok && action.verb === "read";
-  await deps.store.recordReplay(action.id, { runId: run.runId, at: run.at, ok: r.ok, freshAgent: true, verified: readOk });
+  await deps.store.recordReplay(action.id, { runId: run.runId, at: run.at, ok: r.ok, freshAgent: true, verified: readOk, binding: r.binding });
 
-  if (r.ok && action.verb !== "read") chat.writes.push({ runId: run.runId, actionId: action.id, params });
+  if (r.ok && action.verb !== "read") chat.writes.push({ runId: run.runId, actionId: action.id, resource: action.resource, params, responseBody: r.body });
   if (readOk) {
     for (const w of chat.writes) {
       const wr = chat.runs.find((x) => x.runId === w.runId)!;
-      if (wr.verifiedBy || !isVerifiedBy(w.params, r.body)) continue;
+      if (wr.verifiedBy || !isVerifiedBy(w, { body: r.body, resource: action.resource, params })) continue;
       wr.verifiedBy = { runId: run.runId, actionId: action.id };
       await deps.store.saveReplay(wr);
-      await deps.store.recordReplay(w.actionId, { runId: wr.runId, at: wr.at, ok: true, freshAgent: true, verified: true });
+      await deps.store.recordReplay(w.actionId, { runId: wr.runId, at: wr.at, ok: true, freshAgent: true, verified: true, binding: wr.binding });
       deps.emit({ type: "verified", writeRunId: wr.runId, readRunId: run.runId, writeActionId: w.actionId, readActionId: action.id });
     }
   }
@@ -126,6 +126,8 @@ export async function runAgentTurn(chat: ChatState, userText: string, deps: Agen
       if (res.stop_reason === "pause_turn") continue;
       const uses = res.content.filter((b): b is Anthropic.Beta.Messages.BetaToolUseBlock => b.type === "tool_use");
       if (res.stop_reason !== "tool_use" || uses.length === 0) {
+        // A truncated reply can end on a tool_use; pair it with an error result so the history stays valid for the next turn.
+        if (uses.length) chat.messages.push({ role: "user", content: uses.map((u) => ({ type: "tool_result" as const, tool_use_id: u.id, content: "Not run: the reply was cut off before this call was complete.", is_error: true })) });
         if (res.stop_reason === "max_tokens") deps.emit({ type: "error", message: "The reply hit the token limit." });
         deps.emit({ type: "done" });
         return;
@@ -133,7 +135,13 @@ export async function runAgentTurn(chat: ChatState, userText: string, deps: Agen
       const results: ToolResult[] = [];
       for (const u of uses) {
         deps.emit({ type: "tool_call", id: u.id, name: u.name, input: u.input });
-        results.push(await runTool(chat, u, deps));
+        try {
+          results.push(await runTool(chat, u, deps));
+        } catch (e) {
+          const message = `Tool failed: ${(e as Error).message}`;
+          deps.emit({ type: "tool_result", id: u.id, result: { error: message }, isError: true });
+          results.push({ type: "tool_result", tool_use_id: u.id, content: JSON.stringify({ error: message }), is_error: true });
+        }
       }
       chat.messages.push({ role: "user", content: results });
     }

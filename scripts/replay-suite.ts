@@ -71,11 +71,11 @@ const lines = [
   "",
   `Catalog: ${fresh.actions.length} actions · verified ${fresh.actions.filter((a) => a.replay.status === "verified").length} · failed ${fresh.actions.filter((a) => a.replay.status === "failed").length}`,
   "",
-  "| Action | Visibility | Verb | Binding used | Result | Verified by | Replay run | Captures | Agent's last line |",
-  "|---|---|---|---|---|---|---|---|---|",
+  "| Action | Visibility | Verb | Binding used | Result | Verified by | Status per binding | Replay run | Captures | Agent's last line |",
+  "|---|---|---|---|---|---|---|---|---|---|",
   ...rows.map(({ a, run, answer }) => {
     const caps = a.bindings.flatMap((b) => (b.source.type === "capture" ? b.source.captureIds : []));
-    return `| ${cell(a.name)} (\`${a.id}\`) | ${a.visibility} | ${a.verb} | ${run?.binding ?? "-"} | ${run ? (run.ok ? "ok" : `failed (${run.response.status})`) : "not executed"} | ${run?.verifiedBy ? `\`${run.verifiedBy.actionId}\`` : run?.ok && a.verb === "read" ? "(read)" : "-"} | ${run ? `[${run.runId.slice(0, 8)}](replays/${run.runId}.json)` : "-"} | ${caps.map((c) => `[${c.slice(-6)}](captures/${c}.json)`).join(" ") || "-"} | ${cell(answer)} |`;
+    return `| ${cell(a.name)} (\`${a.id}\`) | ${a.visibility} | ${a.verb} | ${run?.binding ?? "-"} | ${run ? (run.ok ? "ok" : `failed (${run.response.status})`) : "not executed"} | ${run?.verifiedBy ? `\`${run.verifiedBy.actionId}\`` : run?.ok && a.verb === "read" ? "(read)" : "-"} | ${Object.entries(fresh.actions.find((x) => x.id === a.id)?.replay.byBinding ?? {}).map(([k, v]) => `${k}: ${v}`).join(", ")} | ${run ? `[${run.runId.slice(0, 8)}](replays/${run.runId}.json)` : "-"} | ${caps.map((c) => `[${c.slice(-6)}](captures/${c}.json)`).join(" ") || "-"} | ${cell(answer)} |`;
   }),
   "",
   `Status after this run: ${[...status.values()].filter((s) => s === "verified").length} actions verified in total.`,

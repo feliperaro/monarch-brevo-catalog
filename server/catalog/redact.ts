@@ -55,6 +55,16 @@ function scrubUrl(url: string, ctx: Ctx): string {
 
 const newCtx = (known: string[]): Ctx => ({ known: [...new Set(known)].sort((a, b) => b.length - a.length), emails: new Map() });
 
+export const isSensitiveKey = (k: string) => SENSITIVE_KEY.test(k);
+
+/** Scrub known secrets, token patterns and real emails from every string, without key-based redaction (keeps a replay template usable). */
+export function scrubStrings<T>(v: T, knownSecrets: string[]): T {
+  const ctx = newCtx(knownSecrets);
+  const go = (x: unknown): unknown =>
+    typeof x === "string" ? scrubString(x, ctx) : Array.isArray(x) ? x.map(go) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, go(y)])) : x;
+  return go(v) as T;
+}
+
 export function redactValue(v: unknown, knownSecrets: string[]): unknown {
   return walk(v, newCtx(knownSecrets));
 }
@@ -97,6 +107,9 @@ export function scanForSecrets(text: string, knownSecrets: string[]): string[] {
   return found;
 }
 
+/** Cookies that carry preferences or analytics ids, not credentials. */
+const PUBLIC_COOKIE = /^(locale|lang|language|i18n|country|currency|timezone|tz|theme|consent|cookie_?consent\w*|optanon\w*|_ga\w*|_gid|_gat\w*|_gcl\w*|_fbp|_hj\w*|ajs_\w+|intercom-\w+)$/i;
+
 /** Vault values plus the individual cookie / localStorage values inside stored session JSON. */
 export function expandSecrets(values: string[]): string[] {
   const out = new Set<string>();
@@ -104,7 +117,7 @@ export function expandSecrets(values: string[]): string[] {
     out.add(v);
     try {
       const j = JSON.parse(v);
-      for (const c of j?.cookies ?? []) if (typeof c.value === "string") out.add(c.value);
+      for (const c of j?.cookies ?? []) if (typeof c.value === "string" && !PUBLIC_COOKIE.test(String(c.name))) out.add(c.value);
       for (const o of j?.origins ?? []) for (const x of o.localStorage ?? []) if (typeof x.value === "string") out.add(x.value);
     } catch { /* not JSON */ }
   }

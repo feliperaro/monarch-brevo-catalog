@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   type Action, type Binding, type Capture, type Catalog, type ReplayRef, type ReplayRun,
-  CatalogSchema, computeVisibility, replayStatus,
+  CatalogSchema, computeVisibility, replaySummary,
 } from "./schema";
 
 const safeId = (id: string) => id.replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -41,7 +41,7 @@ export class CatalogStore {
       for (const inc of incoming) {
         const cur = byId.get(inc.id);
         if (!cur) {
-          byId.set(inc.id, { ...inc, visibility: computeVisibility(inc.bindings) });
+          byId.set(inc.id, { ...inc, visibility: computeVisibility(inc.bindings), replay: replaySummary(inc.bindings, inc.replay.runs) });
           continue;
         }
         const bindings: Binding[] = [...cur.bindings];
@@ -56,7 +56,7 @@ export class CatalogStore {
         const runs = cur.replay.runs;
         byId.set(inc.id, {
           ...meta, tags: [...new Set([...cur.tags, ...inc.tags])], bindings,
-          visibility: computeVisibility(bindings), replay: { status: replayStatus(runs), runs },
+          visibility: computeVisibility(bindings), replay: replaySummary(bindings, runs),
         });
       }
       c.actions = [...byId.values()];
@@ -71,7 +71,7 @@ export class CatalogStore {
       if (!a) return;
       const i = a.replay.runs.findIndex((r) => r.runId === ref.runId);
       if (i >= 0) a.replay.runs[i] = ref; else a.replay.runs.push(ref);
-      a.replay.status = replayStatus(a.replay.runs);
+      a.replay = replaySummary(a.bindings, a.replay.runs);
       await this.save(c);
     });
   }

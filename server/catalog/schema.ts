@@ -11,14 +11,15 @@ export const ParamMappingSchema = z.object({
   pointer: z.string(),
 });
 
-export const HeaderRecipeSchema = z.object({
-  name: z.string(),
-  source: z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("static"), value: z.string() }),
-    z.object({ kind: z.literal("cookie"), cookie: z.string() }),
-    z.object({ kind: z.literal("vault"), ref: z.string() }),
-  ]),
-});
+const ValueSourceSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("static"), value: z.string() }),
+  z.object({ kind: z.literal("cookie"), cookie: z.string() }),
+  z.object({ kind: z.literal("vault"), ref: z.string() }),
+]);
+
+export const HeaderRecipeSchema = z.object({ name: z.string(), source: ValueSourceSchema });
+/** A secret body field (CSRF token, nonce…) rebuilt at replay time instead of being stored in the catalog. */
+export const BodySecretSchema = z.object({ pointer: z.string(), source: ValueSourceSchema });
 
 const JsonSchemaZ = z.custom<JSONSchema7>((v) => typeof v === "object" && v !== null);
 
@@ -35,6 +36,11 @@ export const BindingSchema = z.object({
   inputSchema: JsonSchemaZ,
   params: z.array(ParamMappingSchema),
   bodyTemplate: z.unknown().optional(),
+  bodySecrets: z.array(BodySecretSchema).optional(),
+  /** Query constants the app always sends (mapped params override them). */
+  queryTemplate: z.record(z.string(), z.string()).optional(),
+  /** Stable id of the captured endpoint (method + origin + path template), so re-discovery reuses the action. */
+  captureKey: z.string().optional(),
   source: z.discriminatedUnion("type", [
     z.object({ type: z.literal("openapi"), operationId: z.string(), docsUrl: z.string().optional() }),
     z.object({ type: z.literal("capture"), captureIds: z.array(z.string()) }),
@@ -43,7 +49,9 @@ export const BindingSchema = z.object({
 
 export const ReplayRefSchema = z.object({
   runId: z.string(), at: z.string(), ok: z.boolean(), freshAgent: z.boolean(), verified: z.boolean(),
+  binding: z.enum(["public", "private"]).optional(),
 });
+const ReplayStatusSchema = z.enum(["verified", "failed", "untested"]);
 
 export const ActionSchema = z.object({
   id: z.string(),
@@ -54,7 +62,12 @@ export const ActionSchema = z.object({
   tags: z.array(z.string()),
   visibility: VisibilitySchema,
   bindings: z.array(BindingSchema).min(1),
-  replay: z.object({ status: z.enum(["verified", "failed", "untested"]), runs: z.array(ReplayRefSchema) }),
+  replay: z.object({
+    status: ReplayStatusSchema,
+    /** Status per binding kind, so a "both" action shows whether its private binding was replayed. */
+    byBinding: z.object({ public: ReplayStatusSchema.optional(), private: ReplayStatusSchema.optional() }).optional(),
+    runs: z.array(ReplayRefSchema),
+  }),
 });
 
 export const CatalogSchema = z.object({ product: z.string(), generatedAt: z.string(), actions: z.array(ActionSchema) });
@@ -85,6 +98,7 @@ export type Visibility = z.infer<typeof VisibilitySchema>;
 export type Verb = z.infer<typeof VerbSchema>;
 export type ParamMapping = z.infer<typeof ParamMappingSchema>;
 export type HeaderRecipe = z.infer<typeof HeaderRecipeSchema>;
+export type BodySecret = z.infer<typeof BodySecretSchema>;
 export type Binding = z.infer<typeof BindingSchema>;
 export type ReplayRef = z.infer<typeof ReplayRefSchema>;
 export type Action = z.infer<typeof ActionSchema>;
@@ -102,4 +116,11 @@ export function replayStatus(runs: ReplayRef[]): Action["replay"]["status"] {
   if (runs.some((r) => r.verified)) return "verified";
   if (runs.length > 0 && !runs.some((r) => r.ok)) return "failed";
   return "untested";
+}
+
+/** Overall status plus one status per binding the action has (runs without a binding count as public, the default). */
+export function replaySummary(bindings: Pick<Binding, "kind">[], runs: ReplayRef[]): Action["replay"] {
+  const byBinding: NonNullable<Action["replay"]["byBinding"]> = {};
+  for (const k of new Set(bindings.map((b) => b.kind))) byBinding[k] = replayStatus(runs.filter((r) => (r.binding ?? "public") === k));
+  return { status: replayStatus(runs), byBinding, runs };
 }

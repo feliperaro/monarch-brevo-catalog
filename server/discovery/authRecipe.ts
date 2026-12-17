@@ -1,4 +1,5 @@
-import type { HeaderRecipe } from "../catalog/schema";
+import type { BodySecret, HeaderRecipe } from "../catalog/schema";
+import { isSensitiveKey } from "../catalog/redact";
 import type { StorageState } from "../connect/session";
 import { refs } from "../connect/session";
 import type { RawExchange } from "./normalize";
@@ -40,4 +41,37 @@ export function headerRecipes(samples: RawExchange[], ss: StorageState, product:
     recipes.push({ name: "referer", source: { kind: "static", value: origin + "/" } });
   }
   return { recipes, vaultValues };
+}
+
+const PLACEHOLDER = /^<[^<>]+>$/;
+const escPtr = (k: string) => k.replace(/~/g, "~0").replace(/\//g, "~1");
+
+/**
+ * Move secret string fields (csrfToken, nonce, sessionId…) out of a captured body template.
+ * Each becomes a recipe: a cookie when the value mirrors one, otherwise a vault entry. The template keeps none of them.
+ */
+export function bodySecretRecipes(template: unknown, ss: StorageState, product: string, captureKey: string): { template: unknown; bodySecrets: BodySecret[]; vaultValues: Record<string, string> } {
+  const out = structuredClone(template);
+  const bodySecrets: BodySecret[] = [];
+  const vaultValues: Record<string, string> = {};
+  const visit = (node: unknown, path: string) => {
+    if (Array.isArray(node)) node.forEach((x, i) => visit(x, `${path}/${i}`));
+    else if (node && typeof node === "object") {
+      for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+        const ptr = `${path}/${escPtr(k)}`;
+        if (isSensitiveKey(k) && typeof v === "string" && v && !PLACEHOLDER.test(v)) {
+          const cookie = v.length >= 6 ? ss.cookies.find((c) => c.value === v || decodeURIComponent(c.value) === v) : undefined;
+          if (cookie) bodySecrets.push({ pointer: ptr, source: { kind: "cookie", cookie: cookie.name } });
+          else {
+            const ref = refs.sessionBody(product, captureKey, ptr);
+            vaultValues[ref] = v;
+            bodySecrets.push({ pointer: ptr, source: { kind: "vault", ref } });
+          }
+          delete (node as Record<string, unknown>)[k];
+        } else visit(v, ptr);
+      }
+    }
+  };
+  visit(out, "");
+  return { template: out, bodySecrets, vaultValues };
 }

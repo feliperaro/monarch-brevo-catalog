@@ -27,9 +27,28 @@ export type AppDeps = {
   discovery?: { start: typeof startDiscovery; record: typeof startRecording };
 };
 
-export function anthropicConfigured(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || existsSync(join(homedir(), ".config", "anthropic")));
+/** Where `ant auth login` keeps its profile, resolved the way @anthropic-ai/sdk does. */
+function anthropicConfigDir(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): string | null {
+  if (env.ANTHROPIC_CONFIG_DIR) return env.ANTHROPIC_CONFIG_DIR;
+  if (platform === "win32") {
+    if (env.APPDATA) return join(env.APPDATA, "Anthropic");
+    return env.USERPROFILE ? join(env.USERPROFILE, "AppData", "Roaming", "Anthropic") : null;
+  }
+  if (env.XDG_CONFIG_HOME) return join(env.XDG_CONFIG_HOME, "anthropic");
+  const home = env.HOME ?? homedir();
+  return home ? join(home, ".config", "anthropic") : null;
 }
+
+export function anthropicConfigured(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): boolean {
+  if (env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN) return true;
+  const dir = anthropicConfigDir(env, platform);
+  return Boolean(dir && existsSync(dir));
+}
+
+const PRODUCT_ID = /^[a-z0-9][a-z0-9.-]{0,62}$/;
+const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+class BadRequest extends Error {}
+const hostOf = (h: string) => h.replace(/:\d+$/, "").toLowerCase();
 
 const NO_LLM = "Claude is not configured: set ANTHROPIC_API_KEY in .env (or run `ant auth login`), then restart the server.";
 
@@ -40,16 +59,40 @@ export function createApp(deps: AppDeps) {
   /** Jobs started through this app (injected starters in tests don't use the module registry). */
   const lastJobs = new Map<string, DiscoveryJob>();
   const disc = deps.discovery ?? { start: startDiscovery, record: startRecording };
-  const jobDeps = (product: string) => ({ vault: deps.vault, store: deps.storeFor(product), client: deps.client! });
+  const storeFor = (product: string) => {
+    if (!PRODUCT_ID.test(product ?? "") || product.includes("..")) throw new BadRequest(`invalid product id "${product}"`);
+    return deps.storeFor(product);
+  };
+  const jobDeps = (product: string) => ({ vault: deps.vault, store: storeFor(product), client: deps.client! });
 
-  app.onError((e, c) => c.json({ error: e.message }, 500));
+  app.onError((e, c) => c.json({ error: e.message }, e instanceof BadRequest ? 400 : 500));
+
+  // Local-only API: refuse other Host names (DNS rebinding), cross-site Origins, non-JSON bodies and odd product ids.
+  app.use("/api/*", async (c, next) => {
+    const host = c.req.header("host") ?? new URL(c.req.url).host;
+    if (!LOCAL_HOSTS.has(hostOf(host))) return c.json({ error: "forbidden host" }, 403);
+    const origin = c.req.header("origin");
+    if (origin) {
+      let ok = false;
+      try { ok = LOCAL_HOSTS.has(new URL(origin).hostname.toLowerCase()) || LOCAL_HOSTS.has(`[${new URL(origin).hostname}]`); } catch { /* bad origin */ }
+      if (!ok) return c.json({ error: "forbidden origin" }, 403);
+    }
+    if (c.req.method === "POST") {
+      const ct = c.req.header("content-type") ?? "";
+      const hasBody = ct ? true : (await c.req.raw.clone().text()).length > 0;
+      if (hasBody && !/^application\/json\b/i.test(ct)) return c.json({ error: "send JSON (content-type: application/json)" }, 415);
+    }
+    const m = c.req.path.match(/^\/api\/(?:status|catalog|captures|replays)\/([^/]+)/);
+    if (m && !PRODUCT_ID.test(m[1])) return c.json({ error: "invalid product id" }, 400);
+    await next();
+  });
 
   app.post("/api/probe", async (c) => {
     const { url } = await c.req.json<{ url: string }>();
     if (!url) return c.json({ error: "url is required" }, 400);
     const r = await (deps.probe ?? probeAuth)(url, deps.fetch ? { fetch: deps.fetch } : {});
     const actions = r.specs.flatMap((s) => openApiToActions(s, { product: r.product }));
-    if (actions.length) await deps.storeFor(r.product).upsertActions(actions);
+    if (actions.length) await storeFor(r.product).upsertActions(actions);
     return c.json({ product: r.product, methods: r.methods, specUrls: r.specUrls, publicActions: actions.length });
   });
 
@@ -60,7 +103,7 @@ export function createApp(deps: AppDeps) {
     const previous = deps.vault.get(ref);
     await deps.vault.set(ref, apiKey.trim());
     // Validate with the simplest documented read: no required params, no path variables.
-    const catalog = await deps.storeFor(product).load();
+    const catalog = await storeFor(product).load();
     const probe = catalog.actions
       .filter((a) => a.verb === "read")
       .map((a) => ({ a, b: a.bindings.find((b) => b.kind === "public") }))
@@ -149,13 +192,13 @@ export function createApp(deps: AppDeps) {
     return c.json({ ok: true });
   });
 
-  app.get("/api/catalog/:product", async (c) => c.json(await deps.storeFor(c.req.param("product")).load()));
+  app.get("/api/catalog/:product", async (c) => c.json(await storeFor(c.req.param("product")).load()));
   app.get("/api/captures/:product/:id", async (c) => {
-    const cap = await deps.storeFor(c.req.param("product")).getCapture(c.req.param("id"));
+    const cap = await storeFor(c.req.param("product")).getCapture(c.req.param("id"));
     return cap ? c.json(cap) : c.json({ error: "not found" }, 404);
   });
   app.get("/api/replays/:product/:runId", async (c) => {
-    const r = await deps.storeFor(c.req.param("product")).getReplay(c.req.param("runId"));
+    const r = await storeFor(c.req.param("product")).getReplay(c.req.param("runId"));
     return r ? c.json(r) : c.json({ error: "not found" }, 404);
   });
 
@@ -171,7 +214,7 @@ export function createApp(deps: AppDeps) {
     if (!deps.client) return c.json({ error: NO_LLM }, 400);
     const { text } = await c.req.json<{ text: string }>();
     const { chat } = entry;
-    const store = deps.storeFor(chat.product);
+    const store = storeFor(chat.product);
     const index = new CatalogIndex((await store.load()).actions);
     return streamSSE(c, async (stream) => {
       let chain = Promise.resolve();
