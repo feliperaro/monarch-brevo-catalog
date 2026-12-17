@@ -36,6 +36,7 @@ npm run dev            # API on 127.0.0.1:5174, UI on http://127.0.0.1:5173
 
 - **Fresh agent + private action:** after discovery, open a new chat and ask for a private-only action (filter the catalog by `private`). The agent calls `execute_action` with `binding: "private"`, which is an HTTP request built from the capture, then verifies with a read. Check the result in the Brevo UI too.
 - **Replay suite:** `npm run replay:suite -- --product brevo --visibility private --writes` runs every selected action in its own fresh chat and writes `catalog/brevo/REPLAY_REPORT.md`, with links to each replay run and its captures. Without `--writes` it runs reads only. Deletes and sends are always declined.
+- **Local API only:** the server listens on 127.0.0.1. It refuses other Host names (DNS rebinding), cross-site Origins and non-JSON POST bodies.
 - **No secrets in the repo:** `npm run check:secrets` scans `catalog/` for generic key and token patterns **and** for the actual values in your local vault. Run it before committing.
 
 ## The catalog format
@@ -62,6 +63,9 @@ npm run dev            # API on 127.0.0.1:5174, UI on http://127.0.0.1:5173
 - `catalog/<product>/captures/*.json`: the redacted request/response behind each private binding.
 - `catalog/<product>/replays/*.json`: one file per agent call: params, redacted request, response, and `verifiedBy`.
 - `ref` values name entries in the encrypted vault, never the secrets themselves. Session header recipes say where a header comes from at replay time: `static`, a `cookie` (double-submit CSRF), or a `vault` value.
+- Private bindings may also carry `queryTemplate` (query constants the app always sends) and `bodySecrets` (body fields such as a CSRF token, rebuilt from a cookie or the vault at replay time; the template never holds them).
+- `captureKey` ties a private binding to its endpoint, so re-running discovery updates the same action.
+- `replay.byBinding` gives the status per binding, so a "both" action shows whether its private binding was replayed.
 
 **Why this shape:** the agent reasons over business actions ("add a contact to a list"), not raw endpoints. JSON Schema inputs map directly onto tool-use schemas. Several bindings per action make "both" concrete: same effect, two ways to run it.
 
@@ -90,7 +94,7 @@ Nothing under `server/` is Brevo-specific: the product id, spec location, login 
 ## Tests
 
 ```bash
-npm test               # vitest: 84 tests (unit + a Playwright crawl against a local fixture site)
+npm test               # vitest: 99 tests (unit + a Playwright crawl against a local fixture site)
 npm run typecheck
 ```
 
@@ -101,4 +105,10 @@ npm run typecheck
 - **Session lifetime:** expired sessions are detected (`SESSION_EXPIRED`) but not refreshed automatically. Reconnect on the Connect page.
 - **OAuth** is detected but not implemented (the API key covers public actions).
 - **One user, one machine:** the vault, chats and jobs are local and in memory. There is no multi-tenant auth.
+- **Smaller rough edges:**
+  - A chat turn keeps running if the browser tab closes.
+  - A refused request stays in that chat's history.
+  - A private 403 is always reported as an expired session.
+  - Fields that were `null` in a capture get an unusable `null` type in the input schema.
+  - Signing in through an SSO popup can record the wrong app origin.
 - **"Both" matching** relies on Claude comparing the endpoint with the top-5 candidates found by search. Endpoints it doesn't match stay "private" even when a public equivalent exists.
