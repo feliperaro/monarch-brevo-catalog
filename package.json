@@ -1,0 +1,46 @@
+{
+  "name": "monarch-brevo-catalog",
+  "version": "1.0.0",
+  "description": "Discover public and private business actions of a SaaS product into an agent-ready catalog",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n server,web \"tsx watch server/index.ts\" \"vite\"",
+    "start": "vite build && tsx server/index.ts",
+    "build": "vite build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check:secrets": "tsx scripts/check-secrets.ts",
+    "replay:suite": "tsx scripts/replay-suite.ts",
+    "setup": "tsx scripts/setup.ts"
+  },
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "@hono/node-server": "^2.1.13",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "hono": "^5.0.3",
+    "minisearch": "^7.2.0",
+    "playwright": "^1.66.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/json-schema": "^7.0.15",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "private": true
+}
