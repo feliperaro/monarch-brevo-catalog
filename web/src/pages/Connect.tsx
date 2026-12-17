@@ -1,0 +1,104 @@
+import { useState } from "react";
+import { api, type AuthMethod, type Status } from "../api";
+
+type Props = { productUrl: string; setProductUrl: (u: string) => void; product: string; setProduct: (p: string) => void; status: Status | null; refresh: () => Promise<void> };
+
+export function Connect({ productUrl, setProductUrl, product, setProduct, status, refresh }: Props) {
+  const [methods, setMethods] = useState<AuthMethod[] | null>(null);
+  const [info, setInfo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  const detect = async () => {
+    setBusy(true); setErr(""); setInfo("");
+    try {
+      const r = await api.probe(productUrl);
+      setProduct(r.product);
+      setMethods(r.methods);
+      setInfo(r.publicActions ? `Found ${r.specUrls.length} OpenAPI spec(s): ${r.publicActions} public actions added to the catalog.` : "No public API spec found.");
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+
+  return (
+    <section>
+      <h2>Connect an account</h2>
+      <p className="muted">Enter the product's URL. The app looks for its public API spec and login page, then shows you each way to connect your own account.</p>
+      <div className="row">
+        <input className="grow" value={productUrl} onChange={(e) => setProductUrl(e.target.value)} placeholder="https://www.brevo.com" onKeyDown={(e) => e.key === "Enter" && detect()} />
+        <button className="primary" onClick={detect} disabled={busy}>{busy ? "Detecting…" : "Detect auth methods"}</button>
+      </div>
+      {err && <p className="error">{err}</p>}
+      {info && <p className="note">{info}</p>}
+      <div className="cards">
+        {methods?.map((m, i) => m.kind === "apiKey" ? <ApiKeyCard key={i} m={m} product={product} status={status} refresh={refresh} />
+          : m.kind === "webSession" ? <SessionCard key={i} m={m} product={product} status={status} refresh={refresh} />
+          : <div key={i} className="card"><h3>OAuth 2.0</h3><p className="muted">{m.guidance}</p></div>)}
+        {product && (
+          <div className="card">
+            <h3>Claude (the model)</h3>
+            {status?.anthropic ? <p className="ok-text">Configured on the server.</p> : (
+              <p>Not configured. The model key belongs on the server, never in this page: put <code>ANTHROPIC_API_KEY=…</code> in <code>.env</code> (or run <code>ant auth login</code>), then restart <code>npm run dev</code>.</p>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function ApiKeyCard({ m, product, status, refresh }: { m: Extract<AuthMethod, { kind: "apiKey" }>; product: string; status: Status | null; refresh: () => Promise<void> }) {
+  const [key, setKey] = useState("");
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const save = async () => {
+    setErr(""); setMsg("");
+    try {
+      const r = await api.saveApiKey(product, key);
+      setKey("");
+      setMsg(r.validatedWith ? `Saved and checked with “${r.validatedWith}”.${r.note ? " " + r.note : ""}` : r.note ?? "Saved.");
+      await refresh();
+    } catch (e) { setErr((e as Error).message); }
+  };
+  return (
+    <div className="card">
+      <h3>API key <span className="tag">public actions</span></h3>
+      <p className="muted">Sent as the <code>{m.header}</code> header. {m.guidance}</p>
+      {product === "brevo" && <p className="muted">For Brevo: <b>Settings → SMTP &amp; API → API Keys → Generate a new API key</b>. Brevo may block calls from a new IP address: if a check fails with “unrecognised IP”, approve this IP under <b>Security → Authorised IPs</b>.</p>}
+      {status?.apiKey ? (
+        <div className="row"><span className="ok-text">✓ API key saved (encrypted)</span><button onClick={async () => { await api.forget(product, "apiKey"); refresh(); }}>Forget</button></div>
+      ) : (
+        <div className="row">
+          <input className="grow" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="paste the API key" />
+          <button className="primary" onClick={save} disabled={!key}>Save</button>
+        </div>
+      )}
+      {msg && <p className="ok-text">{msg}</p>}
+      {err && <p className="error">{err}</p>}
+    </div>
+  );
+}
+
+function SessionCard({ m, product, status, refresh }: { m: Extract<AuthMethod, { kind: "webSession" }>; product: string; status: Status | null; refresh: () => Promise<void> }) {
+  const [loginId, setLoginId] = useState<string | null>(null);
+  const [err, setErr] = useState("");
+  const [msg, setMsg] = useState("");
+  return (
+    <div className="card">
+      <h3>Web session <span className="tag private">private actions</span></h3>
+      <p className="muted">Login page: <code>{m.loginUrl}</code>{m.options.length ? <> · options: {m.options.join(", ")}</> : null}</p>
+      <p className="muted">{m.guidance}</p>
+      {status?.session.connected && !loginId ? (
+        <div className="row"><span className="ok-text">✓ Signed in ({status.session.appOrigin})</span><button onClick={async () => { await api.forget(product, "session"); refresh(); }}>Forget</button></div>
+      ) : !loginId ? (
+        <button className="primary" onClick={async () => { setErr(""); try { setLoginId((await api.loginStart(product, m.loginUrl)).loginId); } catch (e) { setErr((e as Error).message); } }}>Open login window</button>
+      ) : (
+        <div className="row">
+          <span>Sign in in the window that opened, wait for the dashboard, then:</span>
+          <button className="primary" onClick={async () => { try { const r = await api.loginFinish(loginId); setMsg(`Saved session for ${r.appOrigin} (${r.cookieCount} cookies, encrypted).`); setLoginId(null); refresh(); } catch (e) { setErr((e as Error).message); setLoginId(null); } }}>I'm signed in</button>
+        </div>
+      )}
+      {msg && <p className="ok-text">{msg}</p>}
+      {err && <p className="error">{err}</p>}
+    </div>
+  );
+}

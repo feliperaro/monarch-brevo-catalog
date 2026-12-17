@@ -1,0 +1,144 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api, jobEvents, type Catalog, type Capture, type DiscoveryEvent, type ReplayRun, type Status } from "../api";
+
+type Action = Catalog["actions"][number];
+const PHASES = ["public", "crawl", "record", "normalize", "label", "save"] as const;
+
+export function CatalogPage({ product, productUrl, status }: { product: string; productUrl: string; status: Status | null }) {
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [events, setEvents] = useState<DiscoveryEvent[]>([]);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [recording, setRecording] = useState<string | null>(null);
+  const [err, setErr] = useState("");
+  const [q, setQ] = useState("");
+  const [vis, setVis] = useState<"all" | "public" | "private" | "both">("all");
+  const [rep, setRep] = useState<"all" | "verified" | "untested" | "failed">("all");
+  const [selected, setSelected] = useState<Action | null>(null);
+  const [maxPages, setMaxPages] = useState(40);
+  const stopRef = useRef<() => void>(() => {});
+
+  const load = async () => setCatalog(await api.catalog(product));
+  useEffect(() => { load(); return () => stopRef.current(); }, [product]);
+
+  const follow = (id: string) => {
+    setEvents([]); setJobId(id);
+    stopRef.current = jobEvents(id, (e) => {
+      setEvents((xs) => [...xs, e]);
+      if (e.type === "action" || e.type === "done") load();
+      if (e.type === "done" || e.type === "error") { setJobId(null); setRecording(null); load(); }
+    });
+  };
+  const run = async (mode: "full" | "publicOnly") => {
+    setErr("");
+    try { follow((await api.startDiscovery(product, productUrl, mode, maxPages)).jobId); } catch (e) { setErr((e as Error).message); }
+  };
+  const record = async () => {
+    setErr("");
+    try { const { jobId } = await api.recordStart(product); setRecording(jobId); follow(jobId); } catch (e) { setErr((e as Error).message); }
+  };
+
+  const phase = [...events].reverse().find((e) => e.type === "phase") as Extract<DiscoveryEvent, { type: "phase" }> | undefined;
+  const progress = [...events].reverse().find((e) => e.type === "progress") as Extract<DiscoveryEvent, { type: "progress" }> | undefined;
+  const done = events.find((e) => e.type === "done") as Extract<DiscoveryEvent, { type: "done" }> | undefined;
+  const failed = events.find((e) => e.type === "error") as Extract<DiscoveryEvent, { type: "error" }> | undefined;
+  const log = events.filter((e) => e.type === "progress" || e.type === "log" || e.type === "action").slice(-60).reverse();
+
+  const actions = useMemo(() => {
+    const needle = q.toLowerCase();
+    return (catalog?.actions ?? []).filter((a) =>
+      (vis === "all" || a.visibility === vis) && (rep === "all" || a.replay.status === rep) &&
+      (!needle || `${a.id} ${a.name} ${a.description} ${a.resource}`.toLowerCase().includes(needle)));
+  }, [catalog, q, vis, rep]);
+  const counts = useMemo(() => {
+    const c = { public: 0, private: 0, both: 0, verified: 0 };
+    for (const a of catalog?.actions ?? []) { c[a.visibility]++; if (a.replay.status === "verified") c.verified++; }
+    return c;
+  }, [catalog]);
+
+  return (
+    <section>
+      <h2>Explore the catalog</h2>
+      <div className="row wrap">
+        <button className="primary" disabled={!!jobId} onClick={() => run("full")}>Run discovery</button>
+        <label className="muted">crawl up to <input type="number" min={1} max={300} value={maxPages} onChange={(e) => setMaxPages(Number(e.target.value))} style={{ width: 64 }} /> pages</label>
+        <button disabled={!!jobId} onClick={() => run("publicOnly")}>Public API only</button>
+        {!recording ? <button disabled={!!jobId || !status?.session.connected} onClick={record} title="Opens a signed-in browser; everything you do there is captured">● Record a flow</button>
+          : <button className="danger" onClick={() => api.recordStop(recording)}>■ Stop recording &amp; analyse</button>}
+        {jobId && !recording && <button onClick={() => api.cancelDiscovery(jobId)}>Cancel</button>}
+      </div>
+      {!status?.session.connected && <p className="note">Private discovery needs the web session: connect it on the Connect page first.</p>}
+      {recording && <p className="note">Recording: use the browser window that opened to do real tasks (create a list, a segment, duplicate a campaign, change a setting). Click Stop when you are done. Each distinct request becomes a candidate action.</p>}
+      {err && <p className="error">{err}</p>}
+
+      {events.length > 0 && (
+        <div className="progress">
+          <div className="phases">
+            {PHASES.filter((p) => p !== "record" || events.some((e) => e.type === "phase" && e.phase === "record")).map((p) => {
+              const seen = events.some((e) => e.type === "phase" && e.phase === p);
+              return <span key={p} className={phase?.phase === p && !done && !failed ? "phase current" : seen ? "phase seen" : "phase"}>{p}</span>;
+            })}
+          </div>
+          {progress && !done && (
+            <div className="bar"><div style={{ width: progress.total ? `${Math.min(100, (100 * progress.done) / progress.total)}%` : "100%" }} className={progress.total ? "" : "indeterminate"} /></div>
+          )}
+          {done && <p className="ok-text">Done: {done.counts.public} public · {done.counts.private} private · {done.counts.both} both · {done.counts.captures} requests captured</p>}
+          {failed && <p className="error">Stopped: {failed.message}</p>}
+          <details open={!!jobId}><summary>Live log</summary>
+            <ul className="log">{log.map((e, i) => <li key={i} className={e.type === "log" && e.level === "warn" ? "warn" : ""}>
+              {e.type === "action" ? <>➕ <b>{e.name}</b> <Badge v={e.visibility} /></> : e.type === "progress" ? <><span className="muted">[{e.phase}]</span> {e.message}</> : e.type === "log" ? e.message : null}
+            </li>)}</ul>
+          </details>
+        </div>
+      )}
+
+      <div className="row wrap filters">
+        <span className="muted">{catalog?.actions.length ?? 0} actions: {counts.public} public · {counts.private} private · {counts.both} both · {counts.verified} verified by a fresh agent</span>
+        <input className="grow" placeholder="search…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select value={vis} onChange={(e) => setVis(e.target.value as any)}>{["all", "public", "private", "both"].map((v) => <option key={v}>{v}</option>)}</select>
+        <select value={rep} onChange={(e) => setRep(e.target.value as any)}>{["all", "verified", "untested", "failed"].map((v) => <option key={v}>{v}</option>)}</select>
+      </div>
+      <div className="split">
+        <table className="actions">
+          <thead><tr><th>Action</th><th>Resource</th><th>Verb</th><th>Visibility</th><th>Replay</th></tr></thead>
+          <tbody>{actions.slice(0, 500).map((a) => (
+            <tr key={a.id} onClick={() => setSelected(a)} className={selected?.id === a.id ? "sel" : ""}>
+              <td><div>{a.name}</div><div className="muted mono small">{a.id}</div></td><td>{a.resource}</td><td>{a.verb}</td>
+              <td><Badge v={a.visibility} /></td><td><span className={`rep ${a.replay.status}`}>{a.replay.status}</span></td>
+            </tr>))}</tbody>
+        </table>
+        {selected && <Detail product={product} a={selected} onClose={() => setSelected(null)} />}
+      </div>
+    </section>
+  );
+}
+
+export const Badge = ({ v }: { v: string }) => <span className={`badge ${v}`}>{v}</span>;
+
+function Detail({ product, a, onClose }: { product: string; a: Action; onClose: () => void }) {
+  const [shown, setShown] = useState<{ title: string; data: Capture | ReplayRun } | null>(null);
+  useEffect(() => { setShown(null); }, [a.id]);
+  return (
+    <aside className="detail">
+      <div className="row"><h3 className="grow">{a.name}</h3><button onClick={onClose}>×</button></div>
+      <p className="mono small">{a.id} · <Badge v={a.visibility} /> · {a.verb}</p>
+      <p>{a.description}</p>
+      {a.bindings.map((b) => (
+        <div key={b.kind} className="binding">
+          <h4>{b.kind === "public" ? "Public API" : "Private web-app request"}</h4>
+          <p className="mono small">{b.method} {b.baseUrl}{b.pathTemplate}</p>
+          <p className="muted small">auth: {b.auth.type === "apiKey" ? `API key header ${b.auth.header}` : `signed-in session (${b.auth.headers.length} header recipes)`} ·{" "}
+            {b.source.type === "openapi" ? `docs: operation ${b.source.operationId}` : `captured ${b.source.captureIds.length}×`}</p>
+          {b.source.type === "capture" && <div className="row wrap">{b.source.captureIds.map((id) => <button key={id} className="small" onClick={async () => setShown({ title: `Capture ${id}`, data: await api.capture(product, id) })}>capture {id.slice(-6)}</button>)}</div>}
+          <details><summary>input schema</summary><pre>{JSON.stringify(b.inputSchema, null, 2)}</pre></details>
+        </div>
+      ))}
+      <h4>Replays ({a.replay.runs.length})</h4>
+      {a.replay.runs.length === 0 ? <p className="muted">Not run by an agent yet.</p> : (
+        <ul className="runs">{a.replay.runs.map((r) => (
+          <li key={r.runId}><button className="small" onClick={async () => setShown({ title: `Replay ${r.runId}`, data: await api.replay(product, r.runId) })}>{r.at.slice(0, 19).replace("T", " ")}</button>{" "}
+            {r.ok ? "ok" : "failed"}{r.verified ? " · verified ✓" : ""}{r.freshAgent ? " · fresh agent" : ""}</li>))}</ul>
+      )}
+      {shown && <><h4>{shown.title}</h4><pre>{JSON.stringify(shown.data, null, 2)}</pre></>}
+    </aside>
+  );
+}

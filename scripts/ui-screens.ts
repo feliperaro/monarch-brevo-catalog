@@ -1,0 +1,20 @@
+/** Dev helper: screenshots of the three pages against a running `npm run dev`. Usage: tsx scripts/ui-screens.ts <outDir> */
+import { chromium } from "playwright";
+const out = process.argv[2] ?? ".";
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 1360, height: 900 } });
+p.on("pageerror", (e) => console.log("PAGEERROR", e.message));
+await p.goto("http://127.0.0.1:5173/");
+await p.getByRole("button", { name: /Detect auth methods/ }).click();
+await p.getByText(/public actions added/).waitFor({ timeout: 90_000 });
+await p.screenshot({ path: `${out}/1-connect.png`, fullPage: true });
+await p.getByRole("button", { name: /2\. Catalog/ }).click();
+await p.getByText(/actions:/).waitFor();
+await p.locator("table.actions tbody tr").nth(3).click();
+await p.waitForTimeout(500);
+await p.screenshot({ path: `${out}/2-catalog.png` });
+await p.getByRole("button", { name: /3\. Chat/ }).click();
+await p.waitForTimeout(800);
+await p.screenshot({ path: `${out}/3-chat.png` });
+console.log("rows", await p.evaluate(() => 0));
+await b.close();
