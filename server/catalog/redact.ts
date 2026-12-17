@@ -1,0 +1,98 @@
+import type { Capture } from "./schema";
+
+export const REDACTED = "[REDACTED]";
+const SENSITIVE_HEADER = /^(cookie|set-cookie|authorization|proxy-authorization|api-key|x-api-key)$|csrf|xsrf|token|session|auth/i;
+const SENSITIVE_KEY = /pass(word)?|secret|token|csrf|xsrf|session|api[-_]?key|^auth$|[_-]auth$|^auth[_-]|authorization|credential|cookie/i;
+const EMAIL = /[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/g;
+const MIN_KNOWN_LEN = 6;
+
+const PATTERNS: [string, RegExp][] = [
+  ["brevo-api-key", /xkeysib-[a-f0-9]{20,}/i],
+  ["brevo-smtp-key", /xsmtpsib-[a-f0-9]{20,}/i],
+  ["anthropic-key", /sk-ant-[\w-]{20,}/],
+  ["jwt", /eyJ[\w-]{5,}\.eyJ[\w-]{5,}\.[\w-]{3,}/],
+  ["bearer", /Bearer\s+[\w.~+/-]{20,}/],
+];
+
+type Ctx = { known: string[]; emails: Map<string, string> };
+
+function scrubString(s: string, ctx: Ctx): string {
+  let out = s;
+  for (const k of ctx.known) if (k.length >= MIN_KNOWN_LEN && out.includes(k)) out = out.split(k).join(REDACTED);
+  for (const [, re] of PATTERNS) out = out.replace(new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g"), REDACTED);
+  out = out.replace(EMAIL, (m, domain: string) => {
+    if (/(^|\.)example\.(com|org|net)$/i.test(domain)) return m;
+    const key = m.toLowerCase();
+    if (!ctx.emails.has(key)) ctx.emails.set(key, `user-${ctx.emails.size + 1}@example.com`);
+    return ctx.emails.get(key)!;
+  });
+  return out;
+}
+
+function walk(v: unknown, ctx: Ctx): unknown {
+  if (typeof v === "string") return scrubString(v, ctx);
+  if (Array.isArray(v)) return v.map((x) => walk(x, ctx));
+  if (v && typeof v === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v)) out[k] = SENSITIVE_KEY.test(k) && x !== null && typeof x !== "object" ? REDACTED : walk(x, ctx);
+    return out;
+  }
+  return v;
+}
+
+function scrubUrl(url: string, ctx: Ctx): string {
+  try {
+    const u = new URL(url);
+    for (const k of [...u.searchParams.keys()]) if (SENSITIVE_KEY.test(k)) u.searchParams.set(k, REDACTED);
+    u.pathname = scrubString(decodeURIComponent(u.pathname), ctx).split("/").map(encodeURIComponent).join("/").replace(/%5BREDACTED%5D/g, "%5BREDACTED%5D");
+    const params = [...u.searchParams.entries()].map(([k, x]) => [k, x === REDACTED ? x : scrubString(x, ctx)]);
+    u.search = new URLSearchParams(params).toString();
+    return u.toString();
+  } catch {
+    return scrubString(url, ctx);
+  }
+}
+
+const newCtx = (known: string[]): Ctx => ({ known: [...new Set(known)].sort((a, b) => b.length - a.length), emails: new Map() });
+
+export function redactValue(v: unknown, knownSecrets: string[]): unknown {
+  return walk(v, newCtx(knownSecrets));
+}
+
+export function redactHeaders(h: Record<string, string>, knownSecrets: string[], ctx = newCtx(knownSecrets)): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(h)) out[k] = SENSITIVE_HEADER.test(k) ? REDACTED : scrubString(v, ctx);
+  return out;
+}
+
+export function redactUrl(url: string, knownSecrets: string[]): string {
+  return scrubUrl(url, newCtx(knownSecrets));
+}
+
+/** Redacted copy of a capture that is safe to commit. */
+export function redactExchange(c: Capture, knownSecrets: string[]): Capture {
+  const ctx = newCtx(knownSecrets);
+  return {
+    ...c,
+    pageUrl: scrubUrl(c.pageUrl, ctx),
+    request: {
+      method: c.request.method,
+      url: scrubUrl(c.request.url, ctx),
+      headers: redactHeaders(c.request.headers, knownSecrets, ctx),
+      ...(c.request.body !== undefined ? { body: walk(c.request.body, ctx) } : {}),
+    },
+    response: {
+      status: c.response.status,
+      contentType: c.response.contentType,
+      ...(c.response.bodySample !== undefined ? { bodySample: walk(c.response.bodySample, ctx) } : {}),
+    },
+  };
+}
+
+/** Returns a description of each likely secret found in text. */
+export function scanForSecrets(text: string, knownSecrets: string[]): string[] {
+  const found: string[] = [];
+  for (const [name, re] of PATTERNS) if (re.test(text)) found.push(name);
+  for (const k of knownSecrets) if (k.length >= MIN_KNOWN_LEN && text.includes(k)) found.push(`known vault value (${k.length} chars)`);
+  return found;
+}
