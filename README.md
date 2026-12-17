@@ -1,0 +1,104 @@
+# Agent Catalog: map a real product into actions an AI agent can run
+
+Give it a product URL (built and tested on **Brevo**). It:
+
+1. **Connect:** finds how you can authenticate (API key / OAuth from the public OpenAPI spec, plus the web login page and its options) and walks you through connecting **your own** account.
+2. **Catalog:** discovers business actions:
+   - **public:** every operation in the product's published OpenAPI spec (Brevo: 14 specs, 315 operations)
+   - **private:** requests the signed-in web app makes that the public API doesn't document. They come from a read-only crawl of the app, plus a guided "record a flow" mode where you do real tasks in a browser window. Captured requests are templated, grouped, and labelled by Claude as business actions.
+   - **both:** a captured request that Claude matched to the documented operation with the same effect
+3. **Chat:** a fresh Claude agent per chat finds and runs actions through three catalog tools. Private actions run as **plain HTTP** with your session's cookies and the header recipe learned from the capture. Nothing clicks through the UI at execution time. Each call is saved as replay evidence, and writes are verified by a later read.
+
+## Quick start
+
+Requirements: Node 24+, Windows/macOS/Linux, a free Brevo account, Anthropic API access.
+
+```bash
+npm install
+npm run setup          # creates .env with a random APP_SECRET and installs Playwright Chromium
+```
+
+**Claude (the model):** run `ant auth login` (browser sign-in to the Claude Console, no key to copy), or put `ANTHROPIC_API_KEY=...` in `.env`. The model defaults to `claude-opus-5-5`; set `MODEL=` in `.env` to change it. The key stays on the server and is never sent to the browser.
+
+```bash
+npm run dev            # API on 127.0.0.1:5174, UI on http://127.0.0.1:5173
+```
+
+### Walkthrough
+
+1. **Connect:** enter `https://www.brevo.com` and click **Detect auth methods**. The app finds Brevo's OpenAPI specs (via `developers.brevo.com/llms.txt`) and the login page (`login.brevo.com`: password, Google, Apple, SAML), and adds the 315 public actions to the catalog.
+   - **API key (public actions):** in Brevo, go to *Settings → SMTP & API → API Keys → Generate a new API key*, then paste it in the card. It is checked with a parameter-free read call, then stored **encrypted** in `data/vault.enc` (AES-256-GCM, key = `APP_SECRET`). The UI never gets it back. If Brevo answers "unrecognised IP address", approve your IP under *Security → Authorised IPs*.
+   - **Web session (private actions):** click **Open login window**, sign in yourself (2FA and captchas are fine), wait for the dashboard, then click **I'm signed in**. Cookies and localStorage are stored encrypted in the same vault.
+2. **Catalog:** click **Run discovery** for the public spec, a read-only crawl and Claude labelling, and follow the phases and live log. Then click **● Record a flow**, do a few real tasks in the window that opens (create a list, create a segment, duplicate a campaign draft, rename a template, change a setting), and click **■ Stop**. Filter by visibility (public / private / both) and replay status. Click an action to see its bindings, input schema, **captures** (redacted request/response) and **replay runs**.
+3. **Chat:** click **New chat (fresh agent)** and ask in plain language. For example: *"Create a contact for Eduardo (eduardo@example.com) and add him to the Newsletter list."* Tool cards show every request and response. A green "verified" chip appears when a write is confirmed by a later read. Deletes and sends wait for your approval.
+
+## Proving it end to end
+
+- **Fresh agent + private action:** after discovery, open a new chat and ask for a private-only action (filter the catalog by `private`). The agent calls `execute_action` with `binding: "private"`, which is an HTTP request built from the capture, then verifies with a read. Check the result in the Brevo UI too.
+- **Replay suite:** `npm run replay:suite -- --product brevo --visibility private --writes` runs every selected action in its own fresh chat and writes `catalog/brevo/REPLAY_REPORT.md`, with links to each replay run and its captures. Without `--writes` it runs reads only. Deletes and sends are always declined.
+- **No secrets in the repo:** `npm run check:secrets` scans `catalog/` for generic key and token patterns **and** for the actual values in your local vault. Run it before committing.
+
+## The catalog format
+
+`catalog/<product>/catalog.json` is a list of **business actions**:
+
+```jsonc
+{
+  "id": "contacts.addContactToList", "name": "Add existing contacts to a list", "verb": "create",
+  "visibility": "public | private | both",
+  "bindings": [{
+    "kind": "public | private", "method": "POST", "baseUrl": "https://api.brevo.com/v3",
+    "pathTemplate": "/contacts/lists/{listId}/contacts/add",
+    "auth": { "type": "apiKey", "header": "api-key", "ref": "brevo:apiKey" },        // or { type: "session", headers: [header recipes] }
+    "inputSchema": { /* JSON Schema the agent fills */ },
+    "params": [{ "name": "listId", "in": "path", "pointer": "listId" }],            // where each input goes (path / query / JSON pointer)
+    "bodyTemplate": { /* private only: captured body with <param> placeholders */ },
+    "source": { "type": "openapi", "operationId": "..." }                           // or { type: "capture", captureIds: [...] }
+  }],
+  "replay": { "status": "verified | failed | untested", "runs": [{ "runId": "...", "freshAgent": true, "verified": true }] }
+}
+```
+
+- `catalog/<product>/captures/*.json`: the redacted request/response behind each private binding.
+- `catalog/<product>/replays/*.json`: one file per agent call: params, redacted request, response, and `verifiedBy`.
+- `ref` values name entries in the encrypted vault, never the secrets themselves. Session header recipes say where a header comes from at replay time: `static`, a `cookie` (double-submit CSRF), or a `vault` value.
+
+**Why this shape:** the agent reasons over business actions ("add a contact to a list"), not raw endpoints. JSON Schema inputs map directly onto tool-use schemas. Several bindings per action make "both" concrete: same effect, two ways to run it.
+
+## How the agent uses the catalog
+
+300+ actions are too many to load as tools, so the agent gets three meta-tools: `search_catalog` (BM25/fuzzy over names, descriptions, paths), `describe_action` (schemas and bindings), and `execute_action` (validates params with Ajv, then runs the binding). The system prompt tells it to look up ids with reads instead of guessing, prefer public bindings unless an action is private-only, and verify every write with a read. Errors come back typed (`VALIDATION`, `AUTH`, `SESSION_EXPIRED`, `NOT_CONNECTED`, `HTTP`, `NETWORK`) so the agent can fix its params or tell you what to reconnect.
+
+## Architecture
+
+```
+server/
+  connect/   authProbe (spec + login page detection), session (headful login → vault, cookie jar)
+  discovery/ openapi (spec finder + ingest), crawler + recorder (Playwright network capture),
+             normalize (filter, path templating, clustering, schema inference), authRecipe,
+             label (Claude structured output → business action, public matching), job (phases + SSE events)
+  catalog/   schema (zod), store (merge-safe JSON files), search (MiniSearch), redact (+ secret scan)
+  exec/      executor (bindings → HTTP, error classification, redaction)
+  agent/     tools, loop (manual Messages-API tool loop, approvals, replay recording), verify, prompt
+  app.ts     Hono REST + SSE API (binds 127.0.0.1 only)
+web/         Vite + React: Connect, Catalog, Chat
+scripts/     setup, check-secrets, replay-suite, smoke-openapi, smoke-probe, ui-screens
+```
+
+Nothing under `server/` is Brevo-specific: the product id, spec location, login page, app origin, private endpoints and header recipes are all discovered.
+
+## Tests
+
+```bash
+npm test               # vitest: 84 tests (unit + a Playwright crawl against a local fixture site)
+npm run typecheck
+```
+
+## Known gaps / next steps
+
+- **Writes only come from recording.** The crawler only navigates. Private create/update/delete actions come from the guided recording. Next: an LLM explorer that opens "create" forms and submits them with `mc-test-` data in a sandbox account.
+- **Endpoints that were never triggered are missed.** Mining the SPA's JavaScript bundles for API path strings would list endpoints that were never triggered. They would show as "uncaptured candidates" and need a capture before they count.
+- **Session lifetime:** expired sessions are detected (`SESSION_EXPIRED`) but not refreshed automatically. Reconnect on the Connect page.
+- **OAuth** is detected but not implemented (the API key covers public actions).
+- **One user, one machine:** the vault, chats and jobs are local and in memory. There is no multi-tenant auth.
+- **"Both" matching** relies on Claude comparing the endpoint with the top-5 candidates found by search. Endpoints it doesn't match stay "private" even when a public equivalent exists.
