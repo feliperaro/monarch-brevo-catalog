@@ -1,0 +1,24 @@
+import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { existsSync } from "node:fs";
+import { Hono } from "hono";
+import { appSecret, loadEnv, paths } from "./config";
+import { Vault } from "./vault";
+import { CatalogStore } from "./catalog/store";
+import { createClient } from "./llm";
+import { createApp, anthropicConfigured, HOST } from "./app";
+
+loadEnv();
+const vault = await Vault.open(paths.vault, appSecret());
+const stores = new Map<string, CatalogStore>();
+const storeFor = (p: string) => { if (!stores.has(p)) stores.set(p, new CatalogStore(paths.catalog(p), p)); return stores.get(p)!; };
+const api = createApp({ vault, storeFor, client: anthropicConfigured() ? createClient() : null, anthropicConfigured });
+
+const root = new Hono();
+root.route("/", api);
+if (existsSync("web/dist")) {
+  root.use("/*", serveStatic({ root: "web/dist" }));
+  root.get("*", serveStatic({ path: "web/dist/index.html" }));
+}
+const port = Number(process.env.PORT ?? 5174);
+serve({ fetch: root.fetch, port, hostname: HOST }, () => console.log(`API on http://${HOST}:${port}${existsSync("web/dist") ? " (serving web/dist)" : ""}`));
