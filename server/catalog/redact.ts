@@ -96,3 +96,17 @@ export function scanForSecrets(text: string, knownSecrets: string[]): string[] {
   for (const k of knownSecrets) if (k.length >= MIN_KNOWN_LEN && text.includes(k)) found.push(`known vault value (${k.length} chars)`);
   return found;
 }
+
+/** Vault values plus the individual cookie / localStorage values inside stored session JSON. */
+export function expandSecrets(values: string[]): string[] {
+  const out = new Set<string>();
+  for (const v of values) {
+    out.add(v);
+    try {
+      const j = JSON.parse(v);
+      for (const c of j?.cookies ?? []) if (typeof c.value === "string") out.add(c.value);
+      for (const o of j?.origins ?? []) for (const x of o.localStorage ?? []) if (typeof x.value === "string") out.add(x.value);
+    } catch { /* not JSON */ }
+  }
+  return [...out].filter((s) => s.length >= 6);
+}

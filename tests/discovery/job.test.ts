@@ -1,0 +1,101 @@
+import { test, expect, beforeEach } from "vitest";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, readdirSync, readFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { startDiscovery, startRecording, type DiscoveryJob } from "../../server/discovery/job";
+import { CatalogStore } from "../../server/catalog/store";
+import { Vault } from "../../server/vault";
+import type { LlmClient } from "../../server/llm";
+import { exchanges, storageState } from "../fixtures/exchanges";
+
+const mini = JSON.parse(readFileSync("tests/fixtures/openapi-mini.json", "utf8"));
+const label = (over: object) => ({ isBusinessAction: true, id: "x.y", name: "X", description: "d", resource: "x", verb: "read", sameAsOperationId: null, params: [], ...over });
+const fakeClient = {
+  beta: { messages: { create: async () => { throw new Error("unused"); } } },
+  messages: {
+    parse: async (p: any) => {
+      const u: string = p.messages[0].content;
+      if (u.includes("/api/segments")) return { stop_reason: "end_turn", parsed_output: label({ id: "segments.create", name: "Create a segment", verb: "create", resource: "segments", params: [{ name: "name", in: "body", pointer: "/name", description: "n", required: true }] }) };
+      if (u.includes("/api/lists/{id}")) return { stop_reason: "end_turn", parsed_output: label({ id: "lists.get", sameAsOperationId: "contacts_getLists", params: [{ name: "listId", in: "path", pointer: "listId", description: "", required: true }] }) };
+      return { stop_reason: "end_turn", parsed_output: label({ isBusinessAction: false }) };
+    },
+  },
+} as unknown as LlmClient;
+
+let dir: string, store: CatalogStore, vault: Vault, deps: any;
+beforeEach(async () => {
+  dir = mkdtempSync(join(tmpdir(), "job-"));
+  store = new CatalogStore(join(dir, "catalog"), "brevo");
+  vault = await Vault.open(join(dir, "v.enc"), randomBytes(32));
+  await vault.set("brevo:storageState", JSON.stringify(storageState));
+  await vault.set("brevo:appOrigin", "https://app.brevo.com");
+  deps = {
+    vault, store, client: fakeClient,
+    findSpecs: async () => ({ urls: ["https://developers.brevo.com/openapi.json"], specs: [mini] }),
+    crawlFn: async (o: any) => { o.onPage("https://app.brevo.com/", 1); exchanges.forEach(o.onExchange); },
+  };
+});
+
+const finished = (job: DiscoveryJob) => new Promise<void>((resolve) => {
+  if (job.finished) return resolve();
+  job.subscribe((e) => { if (e.type === "done" || e.type === "error") resolve(); });
+});
+const readCaptures = () => {
+  const d = join(dir, "catalog", "captures");
+  return existsSync(d) ? readdirSync(d).map((f) => readFileSync(join(d, f), "utf8")).join("\n") : "";
+};
+
+test("full run emits phases in order and saves public, private and both actions with redacted captures", async () => {
+  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps);
+  await finished(job);
+  expect(job.events.filter((e) => e.type === "phase").map((e: any) => e.phase)).toEqual(["public", "crawl", "normalize", "label", "save"]);
+  const c = await store.load();
+  const seg = c.actions.find((a) => a.id === "segments.create")!;
+  expect(seg.visibility).toBe("private");
+  expect(seg.bindings[0].source.type === "capture" && seg.bindings[0].source.captureIds.length).toBeGreaterThan(0);
+  expect(c.actions.find((a) => a.id === "contacts.getLists")!.visibility).toBe("both");
+  expect(c.actions.filter((a) => a.visibility === "public").length).toBe(4);
+  const caps = readCaptures();
+  expect(caps).toContain("/api/segments");
+  for (const secret of ["abc123xsrfvalue", "s3ss10n", "Zx9vQ2LmN8pR4tY7wK1s"]) expect(caps).not.toContain(secret);
+  expect(job.events.at(-1)).toMatchObject({ type: "done", counts: { public: 4, private: 1, both: 1 } });
+});
+
+test("header-recipe secrets go to the vault, never to the catalog", async () => {
+  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps);
+  await finished(job);
+  expect(vault.get("brevo:sessionHeader:x-app-token")).toBe("Zx9vQ2LmN8pR4tY7wK1s");
+  expect(readFileSync(join(dir, "catalog", "catalog.json"), "utf8")).not.toContain("Zx9vQ2LmN8pR4tY7wK1s");
+});
+
+test("publicOnly mode skips the crawl; no session also skips it with a warning", async () => {
+  const a = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "publicOnly" }, deps);
+  await finished(a);
+  expect(a.events.filter((e) => e.type === "phase").map((e: any) => e.phase)).toEqual(["public", "save"]);
+  await vault.delete("brevo:storageState");
+  const b = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps);
+  await finished(b);
+  expect(b.events.some((e) => e.type === "log" && e.level === "warn" && /not connected/i.test(e.message))).toBe(true);
+});
+
+test("cancel stops the job and emits error 'cancelled'", async () => {
+  deps.crawlFn = (o: any) => new Promise<void>((resolve) => o.signal.addEventListener("abort", () => resolve()));
+  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps);
+  await new Promise((r) => setTimeout(r, 50));
+  job.cancel();
+  await finished(job);
+  expect(job.events.at(-1)).toMatchObject({ type: "error", message: "cancelled" });
+});
+
+test("guided recording: stop() processes what was recorded and refreshes the session", async () => {
+  let sink: any;
+  deps.recordFn = async (o: any) => { sink = o.onExchange; return { stop: async () => ({ ...storageState, cookies: [...storageState.cookies, { ...storageState.cookies[1], name: "fresh", value: "f1" }] }) }; };
+  const { job, stop } = await startRecording("brevo", deps);
+  exchanges.forEach((e) => sink(e));
+  await stop();
+  await finished(job);
+  expect(job.events.filter((e) => e.type === "phase").map((e: any) => e.phase)).toEqual(["record", "normalize", "label", "save"]);
+  expect((await store.load()).actions.some((a) => a.id === "segments.create")).toBe(true);
+  expect(vault.get("brevo:storageState")).toContain("fresh");
+});
