@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { plainBlocks } from "../text";
+import { Viewer } from "../Viewer";
 import { api, jobEvents, type Catalog, type Capture, type DiscoveryEvent, type ReplayRun, type Status } from "../api";
 
 type Action = Catalog["actions"][number];
-const PHASES = ["public", "crawl", "record", "normalize", "label", "save"] as const;
+const PHASES = ["public", "crawl", "record", "explore", "normalize", "label", "save"] as const;
+/** Phases shown only when the job ran them. */
+const OPTIONAL_PHASES = new Set(["record", "explore"]);
 
 export function CatalogPage({ product, productUrl, status, active = true }: { product: string; productUrl: string; status: Status | null; active?: boolean }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -15,6 +19,8 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
   const [rep, setRep] = useState<"all" | "verified" | "untested" | "failed">("all");
   const [selected, setSelected] = useState<Action | null>(null);
   const [maxPages, setMaxPages] = useState(40);
+  const [consent, setConsent] = useState<false | "asking">(false);
+  const [maxSteps, setMaxSteps] = useState(120);
   const stopRef = useRef<() => void>(() => {});
 
   const load = async () => setCatalog(await api.catalog(product));
@@ -33,6 +39,10 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
   const run = async (mode: "full" | "publicOnly") => {
     setErr("");
     try { follow((await api.startDiscovery(product, productUrl, mode, maxPages)).jobId); } catch (e) { setErr((e as Error).message); }
+  };
+  const explore = async () => {
+    setErr(""); setConsent(false);
+    try { follow((await api.explore(product, maxSteps)).jobId); } catch (e) { setErr((e as Error).message); }
   };
   const record = async () => {
     setErr("");
@@ -66,16 +76,36 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
         <button disabled={!!jobId} onClick={() => run("publicOnly")}>Public API only</button>
         {!recording ? <button disabled={!!jobId || !status?.session.connected} onClick={record} title="Opens a signed-in browser; everything you do there is captured">● Record a flow</button>
           : <button className="danger" onClick={() => api.recordStop(recording)}>■ Stop recording &amp; analyse</button>}
+        <button disabled={!!jobId || !status?.session.connected || !status?.anthropic} onClick={() => setConsent("asking")} title="Claude drives a signed-in browser to find private actions">✦ Let Claude explore</button>
         {jobId && !recording && <button onClick={() => api.cancelDiscovery(jobId)}>Cancel</button>}
       </div>
+      {consent === "asking" && (
+        <div className="note consent">
+          <p><b>Claude will act in your signed-in Brevo account.</b> These rules are enforced in code, not left to the model:</p>
+          <ul>
+            <li>It types only values starting with <code>mc-test-</code> (search boxes excepted).</li>
+            <li>It changes or deletes only objects it created in this run; any other change or delete is blocked before it leaves the browser.</li>
+            <li>It sends nothing, except one test email of a campaign it created, to <code>TEST_EMAIL</code> from your .env alone, if set.</li>
+            <li>It never opens sign-out, billing or other domains. Blocked requests are listed in the log.</li>
+          </ul>
+          <div className="row wrap">
+            <label className="muted">up to <input type="number" min={5} max={300} value={maxSteps} onChange={(e) => setMaxSteps(Number(e.target.value))} style={{ width: 64 }} /> steps (stops at {(maxSteps * 12.5).toFixed(0)}k tokens)</label>
+            <button className="primary" onClick={explore}>I agree, start exploring</button>
+            <button onClick={() => setConsent(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
       {!status?.session.connected && <p className="note">Private discovery needs the web session: connect it on the Connect page first.</p>}
       {recording && <p className="note">Recording: use the browser window that opened to do real tasks (create a list, a segment, duplicate a campaign, change a setting). Click Stop when you are done. Each distinct request becomes a candidate action.</p>}
       {err && <p className="error">{err}</p>}
+      {jobId && (recording || events.some((e) => e.type === "phase" && e.phase === "explore")) && !events.some((e) => e.type === "phase" && e.phase === "normalize") && (
+        <Viewer url={status?.viewerUrl} label={recording ? "Recording browser: do your tasks here" : "The browser Claude is driving"} />
+      )}
 
       {events.length > 0 && (
         <div className="progress">
           <div className="phases">
-            {PHASES.filter((p) => p !== "record" || events.some((e) => e.type === "phase" && e.phase === "record")).map((p) => {
+            {PHASES.filter((p) => !OPTIONAL_PHASES.has(p) || events.some((e) => e.type === "phase" && e.phase === p)).map((p) => {
               const seen = events.some((e) => e.type === "phase" && e.phase === p);
               return <span key={p} className={phase?.phase === p && !done && !failed ? "phase current" : seen ? "phase seen" : "phase"}>{p}</span>;
             })}
@@ -105,13 +135,24 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
           <tbody>{actions.slice(0, 500).map((a) => (
             <tr key={a.id} onClick={() => setSelected(a)} className={selected?.id === a.id ? "sel" : ""}>
               <td><div>{a.name}</div><div className="muted mono small">{a.id}</div></td><td>{a.resource}</td><td>{a.verb}</td>
-              <td><Badge v={a.visibility} /></td><td><RepStatus a={a} /></td>
+              <td><Badge v={a.visibility} />{a.discoveredBy && a.discoveredBy !== "crawl" ? <span className="badge found-by" title="who found the private request">{a.discoveredBy}</span> : null}</td><td><RepStatus a={a} /></td>
             </tr>))}</tbody>
         </table>
         {selected && <Detail product={product} a={selected} onClose={() => setSelected(null)} />}
       </div>
     </section>
   );
+}
+
+/** A spec description as plain paragraphs and lists (no raw markdown). */
+function Description({ text }: { text: string }) {
+  const groups: { kind: "p" | "li"; texts: string[] }[] = [];
+  for (const b of plainBlocks(text)) {
+    const last = groups[groups.length - 1];
+    if (b.kind === "li" && last?.kind === "li") last.texts.push(b.text);
+    else groups.push({ kind: b.kind, texts: [b.text] });
+  }
+  return <div className="desc">{groups.map((g, i) => g.kind === "p" ? <p key={i}>{g.texts[0]}</p> : <ul key={i}>{g.texts.map((t, j) => <li key={j}>{t}</li>)}</ul>)}</div>;
 }
 
 export const Badge = ({ v }: { v: string }) => <span className={`badge ${v}`}>{v}</span>;
@@ -122,8 +163,8 @@ function Detail({ product, a, onClose }: { product: string; a: Action; onClose: 
   return (
     <aside className="detail">
       <div className="row"><h3 className="grow">{a.name}</h3><button onClick={onClose}>×</button></div>
-      <p className="mono small">{a.id} · <Badge v={a.visibility} /> · {a.verb}</p>
-      <p>{a.description}</p>
+      <p className="mono small">{a.id} · <Badge v={a.visibility} /> · {a.verb}{a.discoveredBy ? ` · found by ${a.discoveredBy}` : ""}</p>
+      <Description text={a.description} />
       {a.bindings.map((b) => (
         <div key={b.kind} className="binding">
           <h4>{b.kind === "public" ? "Public API" : "Private web-app request"}</h4>
@@ -140,7 +181,8 @@ function Detail({ product, a, onClose }: { product: string; a: Action; onClose: 
           <li key={r.runId}><button className="small" onClick={async () => setShown({ title: `Replay ${r.runId}`, data: await api.replay(product, r.runId) })}>{r.at.slice(0, 19).replace("T", " ")}</button>{" "}{r.binding ? <span className="muted">{r.binding} · </span> : null}
             {r.ok ? "ok" : "failed"}{r.verified ? " · verified ✓" : ""}{r.freshAgent ? " · fresh agent" : ""}</li>))}</ul>
       )}
-      {shown && <><h4>{shown.title}</h4><pre>{JSON.stringify(shown.data, null, 2)}</pre></>}
+      {shown && <><h4>{shown.title}</h4>{"verifiedBy" in shown.data && shown.data.verifiedBy && (
+        <p className="small">verified by {shown.data.verifiedBy.actionId}{shown.data.evidence ? `: ${shown.data.evidence}` : ""}</p>)}<pre>{JSON.stringify(shown.data, null, 2)}</pre></>}
     </aside>
   );
 }

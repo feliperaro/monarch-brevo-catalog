@@ -6,10 +6,12 @@ import type { CatalogStore } from "../catalog/store";
 import { expandSecrets, redactValue } from "../catalog/redact";
 import type { ExecResult } from "../exec/executor";
 import { MAX_RESULT_CHARS, pickBinding, truncate } from "../exec/executor";
-import { model, type LlmClient } from "../llm";
+import { fallbackParams, model, type LlmClient } from "../llm";
 import { TOOLS, describeTool, searchTool } from "./tools";
 import { systemPrompt } from "./prompt";
-import { isVerifiedBy } from "./verify";
+import { verificationEvidence } from "./verify";
+import type { Usage } from "./cost";
+import { shapeOf } from "../catalog/shape";
 
 type BetaMessageParam = Anthropic.Beta.Messages.BetaMessageParam;
 type ToolResult = Anthropic.Beta.Messages.BetaToolResultBlockParam;
@@ -18,6 +20,8 @@ export type ChatState = {
   id: string; product: string; createdAt: string; messages: BetaMessageParam[]; runs: ReplayRun[];
   /** in-memory only: unredacted params of successful writes, for verification */
   writes: { runId: string; actionId: string; verb: string; resource: string; params: unknown; responseBody: unknown }[];
+  /** Tokens across every model response of this chat (input excludes cache reads, as the API reports it). */
+  usage: Usage;
 };
 
 export type AgentEvent =
@@ -42,7 +46,7 @@ const MAX_ITERATIONS = 25;
 const NEEDS_APPROVAL = new Set(["delete", "send"]);
 
 export function newChat(product: string): ChatState {
-  return { id: randomUUID(), product, createdAt: new Date().toISOString(), messages: [], runs: [], writes: [] };
+  return { id: randomUUID(), product, createdAt: new Date().toISOString(), messages: [], runs: [], writes: [], usage: { input: 0, output: 0, cacheRead: 0 } };
 }
 
 /** For runs that must not change anything (the replay suite without --writes): only read actions reach the product. */
@@ -106,7 +110,8 @@ async function runTool(chat: ChatState, block: Anthropic.Beta.Messages.BetaToolU
   }
   const known = expandSecrets(deps.secrets?.() ?? []);
   // Redact by key on the whole body first, then cut: cutting first would turn it into a string with nothing left to redact by key.
-  const storedBody = truncate(redactValue(r.rawBody !== undefined ? r.rawBody : r.body, known)).body;
+  // Committed replays keep the shape of the answer, not the user's data; verification below uses the full body in memory.
+  const storedBody = truncate(shapeOf(redactValue(r.rawBody !== undefined ? r.rawBody : r.body, known))).body;
   const run: ReplayRun = {
     runId: randomUUID(), chatId: chat.id, at: new Date().toISOString(), actionId: action.id, binding: r.binding, freshAgent: true,
     params: redactValue(params, known), request: r.request, response: { status: r.status, body: storedBody }, ok: r.ok,
@@ -123,8 +128,11 @@ async function runTool(chat: ChatState, block: Anthropic.Beta.Messages.BetaToolU
     for (const w of chat.writes) {
       if (!r.ok && w.verb !== "delete") continue;
       const wr = chat.runs.find((x) => x.runId === w.runId)!;
-      if (wr.verifiedBy || !isVerifiedBy(w, read)) continue;
+      if (wr.verifiedBy) continue;
+      const evidence = verificationEvidence(w, read);
+      if (evidence === null) continue;
       wr.verifiedBy = { runId: run.runId, actionId: action.id };
+      wr.evidence = evidence;
       await deps.store.saveReplay(wr);
       await deps.store.recordReplay(w.actionId, { runId: wr.runId, at: wr.at, ok: true, freshAgent: true, verified: true, binding: wr.binding });
       deps.emit({ type: "verified", writeRunId: wr.runId, readRunId: run.runId, writeActionId: w.actionId, readActionId: action.id });
@@ -146,9 +154,12 @@ export async function runAgentTurn(chat: ChatState, userText: string, deps: Agen
     for (let i = 0; i < MAX_ITERATIONS; i++) {
       const res = await deps.client.beta.messages.create({
         model: model(), max_tokens: 16000, system, tools: TOOLS, messages: chat.messages,
-        betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+        ...fallbackParams(),
         output_config: { effort: "medium" }, cache_control: { type: "ephemeral" },
       });
+      chat.usage.input += res.usage?.input_tokens ?? 0;
+      chat.usage.output += res.usage?.output_tokens ?? 0;
+      chat.usage.cacheRead += res.usage?.cache_read_input_tokens ?? 0;
       if (res.stop_reason === "refusal") {
         deps.emit({ type: "error", message: "The model declined this request." });
         return;

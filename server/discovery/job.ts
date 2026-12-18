@@ -8,12 +8,15 @@ import type { LlmClient } from "../llm";
 import { loadStorageState, refs, type StorageState } from "../connect/session";
 import { findOpenApiSpecs, openApiToActions, type OpenAPIDoc } from "./openapi";
 import { crawl, startGuidedRecording } from "./crawler";
+import { committedUrl, keepTestValues, shapeOf } from "../catalog/shape";
 import { clusterExchanges, parsedRequestBody, parsedResponseBody, type Cluster, type RawExchange } from "./normalize";
 import { bodySecretRecipes, headerRecipes, urlSecretRecipes } from "./authRecipe";
 import { clusterToAction, labelCluster, mapLimit, type Label } from "./label";
+import { DEFAULT_BUDGET, runExplorer, type ExploreBudget } from "../explore/agent";
+import { registrableDomain } from "../config";
 
 export type DiscoveryEvent =
-  | { type: "phase"; phase: "public" | "crawl" | "record" | "normalize" | "label" | "save" }
+  | { type: "phase"; phase: "public" | "crawl" | "record" | "explore" | "normalize" | "label" | "save" }
   | { type: "progress"; phase: string; done: number; total?: number; message: string }
   | { type: "action"; id: string; name: string; visibility: Visibility }
   | { type: "log"; level: "info" | "warn"; message: string }
@@ -26,7 +29,7 @@ export class DiscoveryJob {
   readonly controller = new AbortController();
   finished = false;
   private subs = new Set<(e: DiscoveryEvent) => void>();
-  constructor(readonly product: string, readonly kind: "discovery" | "recording") {}
+  constructor(readonly product: string, readonly kind: "discovery" | "recording" | "exploration") {}
   emit(e: DiscoveryEvent) {
     this.events.push(e);
     if (e.type === "done" || e.type === "error") this.finished = true;
@@ -65,9 +68,10 @@ function captureFrom(e: RawExchange, clusterKey: string, i: number): Capture {
   const reqBody = parsedRequestBody(e);
   const resBody = parsedResponseBody(e);
   return {
-    id, at: e.at, pageUrl: e.pageUrl,
-    request: { method: e.method, url: e.url, headers: e.requestHeaders, ...(reqBody !== undefined ? { body: reqBody } : {}) },
-    response: { status: e.status, contentType: ct, ...(resBody !== undefined ? { bodySample: sample(resBody) } : {}) },
+    id, at: e.at, pageUrl: committedUrl(e.pageUrl),
+    // Committed evidence: what was sent (test values only) and the shape of the answer, never the user's data.
+    request: { method: e.method, url: committedUrl(e.url), headers: e.requestHeaders, ...(reqBody !== undefined ? { body: keepTestValues(reqBody) } : {}) },
+    response: { status: e.status, contentType: ct, ...(resBody !== undefined ? { bodySample: shapeOf(sample(resBody)) } : {}) },
   };
 }
 
@@ -93,7 +97,7 @@ function scrubBinding(b: Binding, known: string[]): Binding {
 const storedKey = (key: string, known: string[]) => (containsSecret(key, known) ? `sha1:${createHash("sha1").update(key).digest("hex").slice(0, 16)}` : key);
 
 /** normalize → label → save for a batch of recorded exchanges. */
-async function processExchanges(job: DiscoveryJob, exchanges: RawExchange[], ss: StorageState, appOrigin: string, deps: Deps): Promise<void> {
+async function processExchanges(job: DiscoveryJob, exchanges: RawExchange[], ss: StorageState, appOrigin: string, deps: Deps, discoveredBy: NonNullable<Action["discoveredBy"]>): Promise<void> {
   job.emit({ type: "phase", phase: "normalize" });
   const clusters = clusterExchanges(exchanges, appOrigin);
   job.emit({ type: "progress", phase: "normalize", done: clusters.length, message: `${exchanges.length} requests → ${clusters.length} distinct endpoints` });
@@ -159,6 +163,7 @@ async function processExchanges(job: DiscoveryJob, exchanges: RawExchange[], ss:
     const known = [...sessionKnown, ...Object.values(headers.vaultValues).filter((v) => v.length >= 6)];
     const captures = c.samples.slice(-3).map((s, i) => captureFrom(s, c.key, i));
     const action = clusterToAction(c, label, { product: job.product, captureIds: captures.map((x) => x.id), recipes: headers.recipes, publicMatch });
+    action.discoveredBy = discoveredBy;
     const priv = action.bindings.find((b) => b.kind === "private")!;
     priv.captureKey = key;
     const vaulted: Record<string, string> = { ...headers.vaultValues };
@@ -226,7 +231,7 @@ export function startDiscovery(opts: { product: string; productUrl: string; mode
         // Keep what the app set during the crawl (rotated CSRF cookie, refreshed session): recipes match it and replays send it.
         const fresh = crawled ?? ss;
         if (crawled) await deps.vault.set(refs.storageState(opts.product), JSON.stringify(crawled));
-        await processExchanges(job, exchanges, fresh, appOrigin, deps);
+        await processExchanges(job, exchanges, fresh, appOrigin, deps, "crawl");
         await finish(job, deps.store, exchanges.length);
         return;
       }
@@ -256,9 +261,45 @@ export async function startRecording(product: string, deps: Deps): Promise<{ job
       try {
         const fresh = await rec.stop();
         await deps.vault.set(refs.storageState(product), JSON.stringify(fresh));
-        await processExchanges(job, exchanges, fresh, appOrigin, deps);
+        await processExchanges(job, exchanges, fresh, appOrigin, deps, "recording");
         await finish(job, deps.store, exchanges.length);
       } catch (e) { fail(job, e); }
     },
   };
+}
+
+/** Where the app sends a signed-out user: a login subdomain, or a login path on the app host. */
+export function loginHostsFor(appOrigin: string): string[] {
+  const u = new URL(appOrigin);
+  const domain = registrableDomain(appOrigin);
+  return [`login.${domain}`, `auth.${domain}`, `accounts.${domain}`, `signin.${domain}`, `${u.host}/login`, `${u.host}/signin`, `${u.host}/sign-in`];
+}
+
+/** Claude explores the signed-in app under the guard's rules; what it triggered becomes catalog actions. */
+export function startExploration(opts: { product: string; budget?: Partial<ExploreBudget>; headless?: boolean }, deps: Deps & { explore?: typeof runExplorer }): DiscoveryJob {
+  const ss = loadStorageState(opts.product, deps.vault);
+  const appOrigin = deps.vault.get(refs.appOrigin(opts.product));
+  if (!ss || !appOrigin) throw new Error("Web session not connected. Connect it on the Connect page first.");
+  const job = new DiscoveryJob(opts.product, "exploration");
+  jobs.set(job.id, job);
+  const budget = { ...DEFAULT_BUDGET, ...opts.budget };
+  (async () => {
+    job.emit({ type: "phase", phase: "explore" });
+    const r = await (deps.explore ?? runExplorer)(
+      { appOrigin, storageState: ss, productDomain: registrableDomain(appOrigin), testEmail: process.env.TEST_EMAIL, loginHosts: loginHostsFor(appOrigin), headless: opts.headless ?? false, budget, signal: job.signal },
+      { client: deps.client, onStep: (message, steps, tokens) => job.emit({ type: "progress", phase: "explore", done: steps, total: budget.maxSteps, message: `${message} · ${Math.round(tokens / 1000)}k tokens` }) },
+    );
+    job.emit({ type: "log", level: "info", message: `Exploration ended (${r.stopped}) after ${r.steps} steps, ${r.usage.input + r.usage.output} tokens, ${r.exchanges.length} requests recorded.` });
+    if (r.stopped === "session_expired") job.emit({ type: "log", level: "warn", message: "The session expired during exploration: reconnect the web session on the Connect page." });
+    // A signed-out or empty browser state (expired, or the browser crashed before it could be read) would replace a
+    // session that may still be good: keep the stored one then.
+    const usable = r.stopped !== "session_expired" && r.storageState.cookies.length > 0;
+    if (usable) await deps.vault.set(refs.storageState(opts.product), JSON.stringify(r.storageState));
+    else if (r.stopped !== "session_expired") job.emit({ type: "log", level: "warn", message: "The browser's session could not be read at the end; the stored session was kept." });
+    if (r.leftovers.length) job.emit({ type: "log", level: "warn", message: `Test objects the explorer created and did not delete (ids): ${r.leftovers.join(", ")}. Delete them in the app.` });
+    check(job);
+    await processExchanges(job, r.exchanges, usable ? r.storageState : ss, appOrigin, deps, "explorer");
+    await finish(job, deps.store, r.exchanges.length);
+  })().catch((e) => fail(job, e));
+  return job;
 }

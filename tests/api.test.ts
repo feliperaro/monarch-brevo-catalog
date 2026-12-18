@@ -66,7 +66,7 @@ test("status never contains vault values", async () => {
   await vault.set("brevo:storageState", JSON.stringify({ cookies: [{ name: "sid", value: "SESSIONSECRET" }], origins: [] }));
   await vault.set("brevo:appOrigin", "https://app.brevo.com");
   const text = await (await app.request("/api/status/brevo")).text();
-  expect(JSON.parse(text)).toEqual({ apiKey: true, session: { connected: true, appOrigin: "https://app.brevo.com" }, anthropic: false });
+  expect(JSON.parse(text)).toEqual({ apiKey: true, session: { connected: true, appOrigin: "https://app.brevo.com" }, anthropic: false, viewerUrl: null });
   expect(text).not.toContain(KEY);
   expect(text).not.toContain("SESSIONSECRET");
 });
@@ -94,3 +94,29 @@ test("unknown capture/replay/job ids are 404s", async () => {
 });
 
 test("server binds to loopback only", () => expect(HOST).toBe("127.0.0.1"));
+
+test("POST /api/explore requires consent", async () => {
+  const r = await post("/api/explore", { product: "brevo" });
+  expect(r.status).toBe(400);
+  expect((await r.json()).error).toMatch(/consent/i);
+});
+
+test("status carries viewerUrl from VIEWER_URL, null without it", async () => {
+  const prev = process.env.VIEWER_URL;
+  try {
+    delete process.env.VIEWER_URL;
+    expect((await (await app.request("/api/status/brevo", { headers: { host: "127.0.0.1:5174" } })).json()).viewerUrl).toBeNull();
+    process.env.VIEWER_URL = "http://127.0.0.1:6080/vnc.html";
+    expect((await (await app.request("/api/status/brevo", { headers: { host: "127.0.0.1:5174" } })).json()).viewerUrl).toBe("http://127.0.0.1:6080/vnc.html");
+  } finally { if (prev === undefined) delete process.env.VIEWER_URL; else process.env.VIEWER_URL = prev; }
+});
+
+test("Host check still refuses a foreign Host when bound to 0.0.0.0", async () => {
+  expect((await app.request("/api/status/brevo", { headers: { host: "evil.test" } })).status).toBe(403);
+});
+
+test("on Bedrock, Claude counts as configured when AWS_REGION is set", async () => {
+  const { anthropicConfigured } = await import("../server/app");
+  expect(anthropicConfigured({ CLAUDE_PROVIDER: "bedrock", AWS_REGION: "us-east-1" })).toBe(true);
+  expect(anthropicConfigured({ CLAUDE_PROVIDER: "bedrock", ANTHROPIC_API_KEY: "x" })).toBe(false);
+});

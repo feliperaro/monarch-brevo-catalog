@@ -70,6 +70,8 @@ export const ActionSchema = z.object({
   tags: z.array(z.string()),
   visibility: VisibilitySchema,
   bindings: z.array(BindingSchema).min(1),
+  /** Who found the private binding: the read-only crawl, Claude exploring, or a person recording a flow. */
+  discoveredBy: z.enum(["crawl", "explorer", "recording"]).optional(),
   replay: z.object({
     status: ReplayStatusSchema,
     /** Status per binding kind, so a "both" action shows whether its private binding was replayed. */
@@ -100,6 +102,8 @@ export const ReplayRunSchema = z.object({
   response: z.object({ status: z.number(), body: z.unknown() }),
   ok: z.boolean(),
   verifiedBy: z.object({ runId: z.string(), actionId: z.string() }).optional(),
+  /** The distinctive test value (or id) in the verifying read that proved the write. */
+  evidence: z.string().optional(),
 });
 
 export type Visibility = z.infer<typeof VisibilitySchema>;

@@ -14,3 +14,11 @@ test("isVerifiedBy finds distinctive string params in the read body", () => {
   // a search read that echoes its own query is not evidence
   expect(isVerifiedBy(w({ email: "eduardo@example.com" }), { ...r({ query: "eduardo@example.com", results: [] }), params: { q: "eduardo@example.com" } })).toBe(false);
 });
+
+test("evidence never repeats a value that is not test data (I9)", async () => {
+  const { verificationEvidence } = await import("../../server/agent/verify");
+  const w = { params: { email: "maria.silva@gmail.com" }, resource: "contacts", verb: "create", responseBody: { id: 9 } };
+  expect(verificationEvidence(w, { body: { contacts: [{ id: 9, email: "maria.silva@gmail.com" }] }, resource: "contacts" })).toBe("id 9");
+  expect(verificationEvidence({ ...w, responseBody: {} }, { body: { contacts: [{ email: "maria.silva@gmail.com" }] }, resource: "contacts" })).toBe("a value it sent");
+  expect(verificationEvidence({ ...w, params: { email: "mc-test-a@example.com" } }, { body: [{ email: "mc-test-a@example.com" }], resource: "contacts" })).toBe("mc-test-a@example.com");
+});

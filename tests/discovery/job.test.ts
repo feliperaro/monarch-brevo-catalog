@@ -102,3 +102,42 @@ test("guided recording: stop() processes what was recorded and refreshes the ses
   expect((await store.load()).actions.some((a) => a.id === "segments.create")).toBe(true);
   expect(vault.get("brevo:storageState")).toContain("fresh");
 });
+
+test("saved captures carry request test values and response shapes only", async () => {
+  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps);
+  await finished(job);
+  const d = join(dir, "catalog", "captures");
+  const caps = readdirSync(d).map((f) => JSON.parse(readFileSync(join(d, f), "utf8")));
+  expect(caps.length).toBeGreaterThan(0);
+  for (const cap of caps) {
+    expect(JSON.stringify(cap.response.bodySample ?? null)).not.toMatch(/Newsletter|VIP|Openers|Clickers/);
+    expect(JSON.stringify(cap.request.body ?? null)).not.toMatch(/Openers|Clickers/);
+  }
+  const seg = caps.find((c) => c.request.url.endsWith("/api/segments"));
+  expect(seg.response.bodySample).toEqual({ id: "<integer>", name: "<string>" });
+});
+
+test("exploration saves private actions marked discoveredBy explorer and warns about leftovers", async () => {
+  const { startExploration } = await import("../../server/discovery/job");
+  const job = startExploration({ product: "brevo" }, { ...deps, explore: async () => ({ exchanges, storageState, leftovers: ["991"], steps: 9, usage: { input: 1, output: 1 }, stopped: "finished" as const }) });
+  await finished(job);
+  expect(job.events.filter((e) => e.type === "phase").map((e: any) => e.phase)).toEqual(["explore", "normalize", "label", "save"]);
+  const priv = (await store.load()).actions.filter((a) => a.visibility !== "public");
+  expect(priv.length).toBeGreaterThan(0);
+  expect(priv.every((a) => a.discoveredBy === "explorer")).toBe(true);
+  expect(job.events.some((e) => e.type === "log" && /991/.test(e.message))).toBe(true);
+});
+
+test("crawl marks its private actions discoveredBy crawl", async () => {
+  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps);
+  await finished(job);
+  expect((await store.load()).actions.find((a) => a.id === "segments.create")!.discoveredBy).toBe("crawl");
+});
+
+test("an exploration that ends with an empty browser state keeps the saved session (review 2)", async () => {
+  const { startExploration } = await import("../../server/discovery/job");
+  const before = vault.get("brevo:storageState");
+  const job = startExploration({ product: "brevo" }, { ...deps, explore: async () => ({ exchanges, storageState: { cookies: [], origins: [] }, leftovers: [], steps: 1, usage: { input: 1, output: 1 }, stopped: "finished" as const }) });
+  await finished(job);
+  expect(vault.get("brevo:storageState")).toBe(before);
+});

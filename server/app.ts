@@ -6,11 +6,11 @@ import { join } from "node:path";
 import type { Vault } from "./vault";
 import type { CatalogStore } from "./catalog/store";
 import { CatalogIndex } from "./catalog/search";
-import type { LlmClient } from "./llm";
+import { provider, type LlmClient } from "./llm";
 import { probeAuth } from "./connect/authProbe";
 import { startLogin, finishLogin, cancelLogin, sessionStatus, refs } from "./connect/session";
 import { openApiToActions } from "./discovery/openapi";
-import { getJob, startDiscovery, startRecording, type DiscoveryJob } from "./discovery/job";
+import { getJob, startDiscovery, startExploration, startRecording, type DiscoveryJob } from "./discovery/job";
 import { executeAction } from "./exec/executor";
 import { newChat, runAgentTurn, type AgentEvent, type ChatState } from "./agent/loop";
 import { productIdFromUrl } from "./config";
@@ -24,7 +24,7 @@ export type AppDeps = {
   anthropicConfigured: () => boolean;
   fetch?: typeof fetch;
   probe?: typeof probeAuth;
-  discovery?: { start: typeof startDiscovery; record: typeof startRecording };
+  discovery?: { start: typeof startDiscovery; record: typeof startRecording; explore?: typeof startExploration };
 };
 
 /** Where `ant auth login` keeps its profile, resolved the way @anthropic-ai/sdk does. */
@@ -40,6 +40,8 @@ function anthropicConfigDir(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): 
 }
 
 export function anthropicConfigured(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): boolean {
+  // Bedrock credentials come from the AWS chain (often an instance role), which cannot be checked without a call.
+  if (provider(env) === "bedrock") return Boolean(env.AWS_REGION?.trim());
   if (env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN) return true;
   const dir = anthropicConfigDir(env, platform);
   return Boolean(dir && existsSync(dir));
@@ -142,7 +144,9 @@ export function createApp(deps: AppDeps) {
 
   app.get("/api/status/:product", (c) => {
     const p = c.req.param("product");
-    return c.json({ apiKey: deps.vault.has(refs.apiKey(p)), session: sessionStatus(p, deps.vault), anthropic: deps.anthropicConfigured() });
+    return c.json({ apiKey: deps.vault.has(refs.apiKey(p)), session: sessionStatus(p, deps.vault), anthropic: deps.anthropicConfigured(),
+      // Set in Docker: where the in-container browser can be watched and used (noVNC).
+      viewerUrl: process.env.VIEWER_URL || null });
   });
 
   const sse = (c: any, job: DiscoveryJob) => streamSSE(c, async (stream) => {
@@ -175,6 +179,21 @@ export function createApp(deps: AppDeps) {
   app.post("/api/discovery/:jobId/cancel", (c) => {
     getJob(c.req.param("jobId"))?.cancel();
     return c.json({ ok: true });
+  });
+
+  /** Token cap per allowed step: 120 steps → 1.5M tokens, the default budget. */
+  const TOKENS_PER_STEP = 12_500;
+  /** Claude explores the signed-in app. Consent is explicit: it acts in the user's real account (mc-test- data only). */
+  app.post("/api/explore", async (c) => {
+    const { product, consent, maxSteps } = await c.req.json<{ product: string; consent?: boolean; maxSteps?: number }>();
+    if (consent !== true) return c.json({ error: "Exploration acts in your signed-in account: confirm consent first." }, 400);
+    if (!deps.client) return c.json({ error: NO_LLM }, 400);
+    const steps = Number.isInteger(maxSteps) && maxSteps! > 0 ? Math.min(maxSteps!, 300) : undefined;
+    try {
+      const job = (disc.explore ?? startExploration)({ product, ...(steps ? { budget: { maxSteps: steps, maxTokens: steps * TOKENS_PER_STEP } } : {}) }, jobDeps(product));
+      lastJobs.set(job.id, job);
+      return c.json({ jobId: job.id });
+    } catch (e) { return c.json({ error: (e as Error).message }, 400); }
   });
 
   app.post("/api/record/start", async (c) => {

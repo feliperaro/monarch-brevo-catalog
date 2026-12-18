@@ -74,6 +74,8 @@ export class CatalogStore {
         const runs = cur.replay.runs;
         byId.set(inc.id, {
           ...meta, tags: [...new Set([...cur.tags, ...inc.tags])], bindings,
+          // The first finder stays: re-finding an endpoint later does not change who discovered it.
+          ...(cur.discoveredBy ?? inc.discoveredBy ? { discoveredBy: cur.discoveredBy ?? inc.discoveredBy } : {}),
           visibility: computeVisibility(bindings), replay: replaySummary(bindings, runs),
         });
       }

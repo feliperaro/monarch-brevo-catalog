@@ -125,3 +125,32 @@ test("a second turn in the same chat keeps history; a new chat starts empty", as
   expect(calls[1].messages.map((m: any) => m.role)).toEqual(["user", "assistant", "user"]);
   expect(newChat("brevo").messages).toEqual([]);
 });
+
+test("stored replay body is a shape, yet the write is verified with evidence", async () => {
+  const { client } = scriptedClient([
+    toolUse("execute_action", { action_id: "contacts.createContact", params: { email: "eduardo@example.com" } }),
+    toolUse("execute_action", { action_id: "contacts.getContactInfo", params: { limit: 10 } }),
+    endTurn("ok"),
+  ]);
+  const exec = async (a: Action): Promise<ExecResult> => {
+    const body = a.verb === "read" ? { contacts: [{ email: "eduardo@example.com", firstName: "Eduardo" }] } : { id: 9 };
+    return { ok: true, status: a.verb === "read" ? 200 : 201, binding: "public", request: { method: "POST", url: "https://api.brevo.com/v3/x", headers: {} }, body, truncated: false };
+  };
+  await runAgentTurn(newChat("brevo"), "Create Eduardo", { ...deps, exec, client });
+  const replays = await store.listReplays();
+  const read = replays.find((r) => r.actionId === "contacts.getContactInfo")!;
+  const write = replays.find((r) => r.actionId === "contacts.createContact")!;
+  expect(read.response.body).toEqual({ contacts: [{ email: "<string>", firstName: "<string>" }] });
+  expect(write).toMatchObject({ verifiedBy: { actionId: "contacts.getContactInfo" }, evidence: "eduardo@example.com" });
+});
+
+test("chat.usage adds up every response's tokens", async () => {
+  const usage = { input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 50 };
+  const { client } = scriptedClient([
+    { ...toolUse("search_catalog", { query: "contact" }), usage },
+    { ...endTurn("done"), usage },
+  ]);
+  const chat = newChat("brevo");
+  await runAgentTurn(chat, "find contacts", { ...deps, client });
+  expect(chat.usage).toEqual({ input: 200, output: 20, cacheRead: 100 });
+});

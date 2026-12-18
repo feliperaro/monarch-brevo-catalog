@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, type AuthMethod, type Status } from "../api";
+import { Viewer } from "../Viewer";
 
 type Props = { productUrl: string; setProductUrl: (u: string) => void; product: string; setProduct: (p: string) => void; status: Status | null; refresh: () => Promise<void> };
 
@@ -8,6 +9,13 @@ export function Connect({ productUrl, setProductUrl, product, setProduct, status
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (!busy) return;
+    setElapsed(0);
+    const t = setInterval(() => setElapsed((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [busy]);
 
   const detect = async () => {
     setBusy(true); setErr(""); setInfo("");
@@ -27,6 +35,7 @@ export function Connect({ productUrl, setProductUrl, product, setProduct, status
         <input className="grow" value={productUrl} onChange={(e) => setProductUrl(e.target.value)} placeholder="https://www.brevo.com" onKeyDown={(e) => e.key === "Enter" && detect()} />
         <button className="primary" onClick={detect} disabled={busy}>{busy ? "Detecting…" : "Detect auth methods"}</button>
       </div>
+      {busy && <p className="muted">Looking for API specs and the login page… {elapsed}s</p>}
       {err && <p className="error">{err}</p>}
       {info && <p className="note">{info}</p>}
       <div className="cards">
@@ -93,10 +102,11 @@ function SessionCard({ m, product, status, refresh }: { m: Extract<AuthMethod, {
         <button className="primary" onClick={async () => { setErr(""); try { setLoginId((await api.loginStart(product, m.loginUrl)).loginId); } catch (e) { setErr((e as Error).message); } }}>Open login window</button>
       ) : (
         <div className="row">
-          <span>Sign in in the window that opened, wait for the dashboard, then:</span>
+          <span>Sign in in the {status?.viewerUrl ? "browser below" : "window that opened"}, wait for the dashboard, then:</span>
           <button className="primary" onClick={async () => { try { const r = await api.loginFinish(loginId); setMsg(`Saved session for ${r.appOrigin} (${r.cookieCount} cookies, encrypted).`); setLoginId(null); refresh(); } catch (e) { setErr((e as Error).message); setLoginId(null); } }}>I'm signed in</button>
         </div>
       )}
+      {loginId && <Viewer url={status?.viewerUrl} label="Login browser (sign in here)" />}
       {msg && <p className="ok-text">{msg}</p>}
       {err && <p className="error">{err}</p>}
     </div>
