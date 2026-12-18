@@ -16,16 +16,27 @@ def result(**kw):
 
 
 def test_new_run_redacts_and_marks_python():
-    r = result(raw_body={"id": 42, "note": f"has {SECRET}", "s": "x" * 25_000})
+    r = result(raw_body={"id": 42, "note": f"has {SECRET}", **{f"k{i}": i for i in range(3000)}})
     run = new_run(CREATE_CONTACT, {"email": "mc-test-1@example.com", "api_key": "k"}, r, chat_id="c1", mode="agent", known=[SECRET])
     assert run["runtime"] == "python" and run["mode"] == "agent" and run["freshAgent"] is True
     assert run["actionId"] == "contacts.createContact" and run["chatId"] == "c1" and run["binding"] == "public" and run["ok"] is True
     assert run["params"] == {"email": "mc-test-1@example.com", "api_key": REDACTED}
-    body = run["response"]["body"]
-    assert isinstance(body, str) and SECRET not in body and REDACTED in body and body.endswith("…[truncated]")
+    body = run["response"]["body"]  # a wide shape is still cut
+    assert isinstance(body, str) and SECRET not in body and body.endswith("…[truncated]")
     assert len(body) == MAX_RESULT_CHARS + len("…[truncated]")
     assert run["at"].endswith("Z") and len(run["runId"]) == 36
     assert new_run(CREATE_CONTACT, {}, r, chat_id="c", mode="scripted", known=[])["freshAgent"] is False
+
+
+def test_stored_answer_is_a_shape_not_the_users_data():
+    raw = {"contacts": [{"id": 9, "email": "maria.silva@gmail.com", "attributes": {"FIRSTNAME": "Maria"}}], "count": 1}
+    run = new_run(GET_CONTACT, {}, result(status=200, raw_body=raw, body=raw), chat_id="c", mode="agent", known=[])
+    assert run["response"]["body"] == {"contacts": [{"id": "<integer>", "email": "<string>", "attributes": {"FIRSTNAME": "<string>"}}], "count": "<integer>"}
+
+
+def test_text_answer_is_shaped():
+    run = new_run(GET_CONTACT, {}, result(status=200, raw_body="<html>Maria Silva</html>", body="<html>Maria Silva</html>"), chat_id="c", mode="agent", known=[])
+    assert run["response"]["body"] == "<string>"
 
 
 def test_empty_body_is_null():

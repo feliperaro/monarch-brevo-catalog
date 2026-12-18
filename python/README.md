@@ -8,7 +8,8 @@ mapping), these runs would fail.
 - Credentials are read, never written, from the app's encrypted vault (`data/vault.enc`, AES-256-GCM under
   `APP_SECRET` in `.env`). Python never writes `catalog.json`, the vault or `.env`.
 - Every call is saved as redacted evidence in `catalog/brevo/replays-python/<runId>.json` (the TS app's replay format
-  plus `"runtime": "python"` and `"mode"`), and listed in `catalog/brevo/PYTHON_REPLAY.md`.
+  plus `"runtime": "python"` and `"mode"`), and listed in `catalog/brevo/PYTHON_REPLAY.md`. The answer is stored as its
+  shape (keys and value types, `{"email": "<string>"}`), never your account's data; the agent still reads the full answer.
 
 ## Setup
 

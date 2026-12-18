@@ -12,6 +12,7 @@ from typing import Literal
 from .catalog import Catalog, catalog_dir
 from .execute import ExecResult, truncate
 from .redact import redact_value
+from .shape import shape_of
 
 Mode = Literal["scripted", "agent", "suite", "cleanup"]
 
@@ -29,8 +30,9 @@ def report_path(root: Path, product: str = "brevo") -> Path:
 
 
 def new_run(action: dict, params: dict, r: ExecResult, *, chat_id: str, mode: Mode, known: list[str]) -> dict:
-    # Redact by key on the whole body first, then cut: cutting first would leave a string with nothing to redact by key.
-    stored, _ = truncate(redact_value(r.raw_body if r.raw_body is not None else r.body, known))
+    # Committed evidence is the shape of the answer, never the user's data (as the TS app stores it). Redact first, so a
+    # secret can never become a key; cut last, for very wide shapes.
+    stored, _ = truncate(shape_of(redact_value(r.raw_body if r.raw_body is not None else r.body, known)))
     return {
         "runId": str(uuid.uuid4()), "chatId": chat_id, "at": now_iso(), "actionId": action["id"], "binding": r.binding,
         "freshAgent": mode != "scripted", "params": redact_value(params, known), "request": r.request,

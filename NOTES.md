@@ -22,7 +22,7 @@ These are raw facts for writing the email yourself; the brief asks for that expl
 
 ## Verified so far (this machine)
 - `npm test`: 152 tests pass (151 + the golden-file check) (vault crypto, catalog merge/replay status, redaction, OpenAPI ingest, auth probe, cookie matching, normalize/clustering/schema inference, header recipes, Playwright crawl of a local site, labelling with a fake model, discovery job, executor error classes, agent loop with a scripted model, HTTP API).
-- `cd python && uv run pytest -q`: 215 Python tests pass (golden parity for requests, cookies, validation, verification, redaction and vault; executor error classes; evidence; `run`, `agent`, `suite`, `cleanup` with a fake model and mock HTTP).
+- `cd python && uv run pytest -q`: 220 Python tests pass (golden parity for requests, cookies, validation, verification, redaction and vault; executor error classes; evidence stored as shapes; `run`, `agent`, `suite`, `cleanup` with a fake model and mock HTTP).
 - Real Brevo, no account needed: spec discovery returns 14 specs / 315 actions with unique ids. The auth probe returns apiKey + oauth2 + webSession(login.brevo.com).
 - UI: headless-Playwright screenshots of Connect / Catalog / Chat against `npm run dev`. Fixed a React crash on the way: current Chromium returns a Promise from `scrollIntoView`, and my effect returned it as the cleanup.
 
