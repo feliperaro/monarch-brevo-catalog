@@ -38,7 +38,8 @@ The image holds the app, Chromium and a virtual display. The app's browser (logi
 
 ```bash
 npm run setup                      # once, for .env and APP_SECRET (or copy .env.example and fill it in)
-UID=$(id -u) GID=$(id -g) docker compose up --build
+export UID GID=$(id -g)            # bash does not export UID; compose reads both to run as you
+docker compose up --build
 ```
 
 Open http://127.0.0.1:5174. Both ports are published on `127.0.0.1` only. The container runs as your user, so `data/` (the encrypted vault) and `catalog/` stay yours and still work with `npm run dev`. Inside the container, Claude needs `ANTHROPIC_API_KEY` in `.env`: an `ant auth login` profile on the host is not visible to it.
