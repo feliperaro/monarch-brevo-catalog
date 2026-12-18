@@ -4,7 +4,7 @@ import type { DiscoveryEvent } from "../../server/discovery/job";
 import type { AgentEvent } from "../../server/agent/loop";
 
 export type { Catalog, Capture, ReplayRun, AuthMethod, DiscoveryEvent, AgentEvent };
-export type Status = { apiKey: boolean; session: { connected: boolean; appOrigin?: string }; anthropic: boolean };
+export type Status = { apiKey: boolean; session: { connected: boolean; appOrigin?: string }; anthropic: boolean; viewerUrl: string | null };
 
 async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });

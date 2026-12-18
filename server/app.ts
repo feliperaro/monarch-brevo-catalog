@@ -142,7 +142,9 @@ export function createApp(deps: AppDeps) {
 
   app.get("/api/status/:product", (c) => {
     const p = c.req.param("product");
-    return c.json({ apiKey: deps.vault.has(refs.apiKey(p)), session: sessionStatus(p, deps.vault), anthropic: deps.anthropicConfigured() });
+    return c.json({ apiKey: deps.vault.has(refs.apiKey(p)), session: sessionStatus(p, deps.vault), anthropic: deps.anthropicConfigured(),
+      // Set in Docker: where the in-container browser can be watched and used (noVNC).
+      viewerUrl: process.env.VIEWER_URL || null });
   });
 
   const sse = (c: any, job: DiscoveryJob) => streamSSE(c, async (stream) => {

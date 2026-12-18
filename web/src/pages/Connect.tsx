@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type AuthMethod, type Status } from "../api";
+import { Viewer } from "../Viewer";
 
 type Props = { productUrl: string; setProductUrl: (u: string) => void; product: string; setProduct: (p: string) => void; status: Status | null; refresh: () => Promise<void> };
 
@@ -80,6 +81,7 @@ function ApiKeyCard({ m, product, status, refresh }: { m: Extract<AuthMethod, { 
           <button className="primary" onClick={save} disabled={!key}>Save</button>
         </div>
       )}
+      {loginId && <Viewer url={status?.viewerUrl} label="Login browser (sign in here)" />}
       {msg && <p className="ok-text">{msg}</p>}
       {err && <p className="error">{err}</p>}
     </div>
@@ -101,10 +103,11 @@ function SessionCard({ m, product, status, refresh }: { m: Extract<AuthMethod, {
         <button className="primary" onClick={async () => { setErr(""); try { setLoginId((await api.loginStart(product, m.loginUrl)).loginId); } catch (e) { setErr((e as Error).message); } }}>Open login window</button>
       ) : (
         <div className="row">
-          <span>Sign in in the window that opened, wait for the dashboard, then:</span>
+          <span>Sign in in the {status?.viewerUrl ? "browser below" : "window that opened"}, wait for the dashboard, then:</span>
           <button className="primary" onClick={async () => { try { const r = await api.loginFinish(loginId); setMsg(`Saved session for ${r.appOrigin} (${r.cookieCount} cookies, encrypted).`); setLoginId(null); refresh(); } catch (e) { setErr((e as Error).message); setLoginId(null); } }}>I'm signed in</button>
         </div>
       )}
+      {loginId && <Viewer url={status?.viewerUrl} label="Login browser (sign in here)" />}
       {msg && <p className="ok-text">{msg}</p>}
       {err && <p className="error">{err}</p>}
     </div>

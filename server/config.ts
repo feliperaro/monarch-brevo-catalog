@@ -31,6 +31,11 @@ export const paths = {
 };
 
 /** Minimal .env loader (no override of real env vars). */
+/** Loopback by default. Docker sets HOST=0.0.0.0 so the published port (bound to 127.0.0.1 on the host) reaches the app. */
+export function bindHost(env: NodeJS.ProcessEnv = process.env): string {
+  return env.HOST?.trim() || "127.0.0.1";
+}
+
 export function loadEnv(file = resolve(ROOT, ".env")): void {
   if (!existsSync(file)) return;
   for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {

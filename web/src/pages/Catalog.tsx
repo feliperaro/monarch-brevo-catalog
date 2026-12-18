@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { plainBlocks } from "../text";
+import { Viewer } from "../Viewer";
 import { api, jobEvents, type Catalog, type Capture, type DiscoveryEvent, type ReplayRun, type Status } from "../api";
 
 type Action = Catalog["actions"][number];
@@ -97,6 +98,9 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
       {!status?.session.connected && <p className="note">Private discovery needs the web session: connect it on the Connect page first.</p>}
       {recording && <p className="note">Recording: use the browser window that opened to do real tasks (create a list, a segment, duplicate a campaign, change a setting). Click Stop when you are done. Each distinct request becomes a candidate action.</p>}
       {err && <p className="error">{err}</p>}
+      {jobId && (recording || events.some((e) => e.type === "phase" && e.phase === "explore")) && !events.some((e) => e.type === "phase" && e.phase === "normalize") && (
+        <Viewer url={status?.viewerUrl} label={recording ? "Recording browser: do your tasks here" : "The browser Claude is driving"} />
+      )}
 
       {events.length > 0 && (
         <div className="progress">

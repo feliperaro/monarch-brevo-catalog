@@ -69,3 +69,6 @@ pre { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 8px; ov
 .composer { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; }
 .rep + .rep { margin-left: 6px; }
 [hidden] { display: none !important; }
+
+.viewer { margin: 10px 0; border: 1px solid #d1d5db; border-radius: 8px; padding: 8px; background: #fff; }
+.viewer iframe { width: 100%; aspect-ratio: 1366 / 900; border: 0; background: #111; }
