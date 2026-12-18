@@ -72,7 +72,7 @@ def write_report(store: EvidenceStore, catalog: Catalog, path: Path) -> None:
         result = f"ok ({r['response']['status']})" if r["ok"] else f"failed ({r['response']['status']})"
         verified = f"`{r['verifiedBy']['actionId']}`" if r.get("verifiedBy") else "(read)" if r["ok"] and a["verb"] == "read" else "-"
         rows.append(f"| {_cell(a['name'])} (`{r['actionId']}`) | {a['visibility']} | {a['verb']} | {r['binding']} | {r['mode']} | {result} | {verified} | "
-                    f"[{r['runId'][:8]}](replays-python/{r['runId']}.json) |")
+                    f"[{r['runId'][:8]}](replays-python/{r['runId']}.json) | {_cell(r.get('agentLastLine', '')) or '-'} |")
     lines = [
         f"# Python client replay report: {catalog.product}",
         "",
@@ -83,8 +83,8 @@ def write_report(store: EvidenceStore, catalog: Catalog, path: Path) -> None:
         f"Runs: {len(runs)} · actions run: {len({r['actionId'] for r in runs})} · ok: {sum(1 for r in runs if r['ok'])} · "
         f"verified writes: {sum(1 for r in runs if r.get('verifiedBy'))} · private-binding runs: {sum(1 for r in runs if r['binding'] == 'private')}",
         "",
-        "| Action | Visibility | Verb | Binding | Mode | Result | Verified by | Run |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Action | Visibility | Verb | Binding | Mode | Result | Verified by | Run | Agent's last line |",
+        "|---|---|---|---|---|---|---|---|---|",
         *rows,
     ]
     _write_lf(path, "\n".join(lines) + "\n")

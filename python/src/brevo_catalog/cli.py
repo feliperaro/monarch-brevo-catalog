@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import uuid
@@ -14,10 +15,11 @@ import httpx
 
 from .catalog import Catalog, find_root, load_catalog
 from .evidence import EvidenceStore, evidence_dir, new_run, report_path, write_report
+from .request import pick_binding
 from .execute import NOT_A_REPLAY, TIMEOUT_S, ExecFn, ExecResult, execute_action, needs_approval, reads_only
 from .redact import expand_secrets
 from .verify import is_verified_by
-from .vault import Vault, app_secret, vault_path
+from .vault import Vault, app_secret, load_env, vault_path
 
 
 def _open_vault(root: Path) -> Vault:
@@ -253,11 +255,24 @@ def _suite(args: argparse.Namespace, deps: CliDeps) -> int:
                   "If it needs ids or other inputs, look them up with read actions first, or pick sensible test values. "
                   'For anything you create, use names prefixed "mc-test-" and emails at example.com. After a write, verify it with a read action. '
                   'Finish with one line: "RESULT: ok" or "RESULT: failed - <reason>".')
-        run_turn(chat, prompt, _agent_deps(s, deps, emit=lambda e: None, approve=lambda x, p: False, mode="suite"))
+        said: list[str] = []
+        errors: list[str] = []
+
+        def emit(e: dict) -> None:
+            if e["type"] == "text":
+                said.append(e["text"])
+            elif e["type"] == "error":
+                errors.append(e["message"])
+        run_turn(chat, prompt, _agent_deps(s, deps, emit=emit, approve=lambda x, p: False, mode="suite"))
         runs = [r for r in chat.runs if r["actionId"] == a["id"]]
         run = next((r for r in runs if r.get("verifiedBy")), None) or next((r for r in runs if r["ok"]), None) or (runs[-1] if runs else None)
+        last = next((ln for t in reversed(said) for ln in reversed(t.splitlines()) if ln.strip()), "")
+        if run and last:
+            run["agentLastLine"] = last
+            s.store.save(run)
         mark = " ✓" if run and (run.get("verifiedBy") or (run["ok"] and a["verb"] == "read")) else ""
-        print(f"[{i}/{len(selected)}] {a['id']}: {('ok' if run['ok'] else 'failed') if run else 'not executed'}{mark}")
+        why = f" (error: {errors[-1]})" if errors else f" ({last})" if last and not run else ""
+        print(f"[{i}/{len(selected)}] {a['id']}: {('ok' if run['ok'] else 'failed') if run else 'not executed'}{mark}{why}")
     s.report()
     return 0
 
@@ -279,7 +294,8 @@ def _cleanup(args: argparse.Namespace, deps: CliDeps) -> int:
     print(f"{len(targets)} test-data creates to clean up")
 
     def approve(a: dict, p: dict) -> bool:
-        if args.yes_all:
+        # --yes-all covers deletes only: a send or "other" call still asks (the cleanup agent is not otherwise constrained).
+        if args.yes_all and (a["verb"] == "delete" or pick_binding(a)["method"] == "DELETE"):
             return True
         return deps.input(f"Run {a['name']} ({a['id']}) with {json.dumps(p, ensure_ascii=False)}? [y/N] ").strip().lower() in ("y", "yes")
 
@@ -301,9 +317,20 @@ def _cleanup(args: argparse.Namespace, deps: CliDeps) -> int:
     return 0
 
 
+def _load_dotenv(deps: CliDeps) -> None:
+    """Like the TS app's loadEnv: the repo's .env fills in variables (ANTHROPIC_API_KEY, MODEL, APP_SECRET...) not already set."""
+    try:
+        root = deps.root()
+    except FileNotFoundError:
+        return
+    for k, v in load_env(root / ".env").items():
+        os.environ.setdefault(k, v)
+
+
 def main(argv: list[str] | None = None, deps: CliDeps | None = None) -> int:
     args = _parser().parse_args(argv)
     deps = deps or CliDeps()
+    _load_dotenv(deps)
     handlers = {"list": _list, "run": _run, "agent": _agent, "suite": _suite, "cleanup": _cleanup}
     try:
         return handlers[args.cmd](args, deps)

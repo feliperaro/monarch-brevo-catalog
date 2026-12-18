@@ -27,7 +27,7 @@ What a live run needs:
 
 ## Commands
 
-Run each command from `python/` (or anywhere inside the repo) as `uv run brevo-catalog <command>`:
+Run each command as `uv run brevo-catalog <command>` from `python/`. From the repo root, use `npm run py -- <command>`, which wraps `uv run --project python brevo-catalog`. Variables in the repo's `.env` (`ANTHROPIC_API_KEY`, `MODEL`, `APP_SECRET`) are used unless already set in the environment, as in the TS app:
 
 | Command | What it does |
 |---|---|
@@ -48,10 +48,12 @@ uv run brevo-catalog agent "Create a contact for Eduardo (eduardo@example.com) a
 
 ## Live-run checklist (evidence for reviewers)
 
-1. `uv run brevo-catalog suite --limit 200` runs every read action. Nothing changes in the account.
-2. `uv run brevo-catalog agent "Create a contact for Eduardo (eduardo@example.com) and add him to the Newsletter list."`
-3. Once discovery has found private actions: `uv run brevo-catalog run <private write id> --binding private --params … --verify-with <read id> …`
-4. `uv run brevo-catalog cleanup` deletes the test data, approving each delete.
+Run these from the repo root.
+
+1. `npm run py -- suite --limit 200` runs every read action. Nothing changes in the account.
+2. `npm run py -- agent "Create a contact for Eduardo (eduardo@example.com) and add him to the Newsletter list."`
+3. Once discovery has found private actions: `npm run py -- run <private write id> --binding private --params … --verify-with <read id> …`
+4. `npm run py -- cleanup` deletes the test data, approving each delete. `--yes-all` approves deletes only; any other risky call still asks.
 5. `npm run check:secrets` at the repo root, then commit `catalog/brevo/replays-python/` and `PYTHON_REPLAY.md`.
 
 ## How it stays in step with the TS app

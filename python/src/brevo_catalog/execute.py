@@ -76,6 +76,8 @@ def execute_action(action: dict, params: dict, *, vault: Vault, prefer: str | No
         kwargs["content"] = (built.payload.text or "").encode("utf-8")
     own = http is None
     client = http or httpx.Client(timeout=TIMEOUT_S)
+    # Only the catalog and the saved session may authenticate a call: drop cookies earlier responses set in the client's jar.
+    client.cookies.clear()
     try:
         res = client.request(built.method, built.url, follow_redirects=False, timeout=TIMEOUT_S, **kwargs)
         text = res.text

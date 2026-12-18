@@ -35,4 +35,8 @@ DELETE_CONTACT = action("contacts.deleteContact", "delete", method="DELETE", pat
 SEARCH_POST = action("contacts.searchContacts", "read", method="POST", pathTemplate="/contacts/search", contentType="json")
 PRIVATE_LISTS = action("web.contacts.getLists", "read", visibility="private", kind="private", baseUrl="https://app.brevo.com", pathTemplate="/api/lists", auth=SESSION,
                        source={"type": "capture", "captureIds": ["cap-1"]})
-ALL = [CREATE_CONTACT, GET_CONTACT, GET_LISTS, ADD_TO_LIST, DELETE_CONTACT, SEARCH_POST, PRIVATE_LISTS]
+SEND_TEST = action("smtp.sendTestTemplate", "send", resource="smtp", method="POST", pathTemplate="/smtp/templates/{templateId}/sendTest", contentType="json",
+                   inputSchema={"type": "object", "properties": {"templateId": {"type": "integer"}}, "required": ["templateId"]},
+                   params=[{"name": "templateId", "in": "path", "pointer": "templateId"}])
+BOTH_LISTS = {**action("contacts.getFolders", "read", pathTemplate="/contacts/folders"), "visibility": "both"}
+ALL = [CREATE_CONTACT, GET_CONTACT, GET_LISTS, ADD_TO_LIST, DELETE_CONTACT, SEARCH_POST, PRIVATE_LISTS, SEND_TEST]

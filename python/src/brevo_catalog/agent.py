@@ -101,7 +101,8 @@ def search(actions: list[dict], query: str, visibility: str | None = None, limit
     q = _tokens(query)
     scored = []
     for n, a in enumerate(actions):
-        if visibility and a["visibility"] != visibility:
+        # Like server/catalog/search.ts: a "both" action has a public and a private binding, so either filter keeps it.
+        if visibility and not (a["visibility"] == visibility or (visibility != "both" and a["visibility"] == "both")):
             continue
         prefix, _, local = a["id"].rpartition(".")
         tiers = [set(_tokens(a["name"])), set(_tokens(local)),

@@ -64,7 +64,7 @@ def test_report(tmp_path):
     text = out.read_text(encoding="utf-8")
     assert text.startswith("# Python client replay report: brevo")
     assert "Runs: 3 · actions run: 3 · ok: 2 · verified writes: 1 · private-binding runs: 1" in text
-    assert f"| contacts.createContact (`contacts.createContact`) | public | create | public | agent | ok (201) | `contacts.getContactInfo` | [{w['runId'][:8]}](replays-python/{w['runId']}.json) |" in text
+    assert f"| contacts.createContact (`contacts.createContact`) | public | create | public | agent | ok (201) | `contacts.getContactInfo` | [{w['runId'][:8]}](replays-python/{w['runId']}.json) | - |" in text
     assert "| (read) |" in text and "failed (500)" in text
     assert b"\r" not in out.read_bytes()
 

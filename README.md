@@ -111,7 +111,7 @@ failing. See [python/README.md](python/README.md).
 ```bash
 npm test               # vitest: 152 tests (unit + a Playwright crawl against a local fixture site + golden-file check)
 npm run typecheck
-cd python && uv run pytest -q   # 208 Python tests
+cd python && uv run pytest -q   # 215 Python tests
 ```
 
 ## Known gaps / next steps
