@@ -28,3 +28,11 @@ test("committedUrl keeps only test values and small numbers in the query (I9)", 
   expect(Object.fromEntries(u.searchParams)).toEqual({ q: "<string>", limit: "50", email: "mc-test-a@example.com" });
   expect(committedUrl("not a url")).toBe("<url>");
 });
+
+test("committedVerdict keeps only the agent's RESULT verdict, redacted (PR #3 review, TS twin)", async () => {
+  const { committedVerdict } = await import("../../server/catalog/shape");
+  expect(committedVerdict("Found maria.silva@gmail.com.\nRESULT: ok - found maria.silva@gmail.com (Maria Silva)", [])).toBe("RESULT: ok");
+  expect(committedVerdict("RESULT: failed - VALIDATION for maria.silva@gmail.com", [])).toMatch(/^RESULT: failed - VALIDATION for user-\d+@example\.com$/);
+  expect(committedVerdict("I listed Maria Silva's lists.", [])).toBe("");
+  expect(committedVerdict("error: 401 for key xkeysib-SECRETVALUE123", ["xkeysib-SECRETVALUE123"])).not.toContain("SECRETVALUE");
+});

@@ -17,6 +17,8 @@ import { createClient } from "../server/llm";
 import { executeAction } from "../server/exec/executor";
 import { newChat, readsOnly, runAgentTurn } from "../server/agent/loop";
 import { estimateCostUsd, type Usage } from "../server/agent/cost";
+import { committedVerdict } from "../server/catalog/shape";
+import { expandSecrets } from "../server/catalog/redact";
 import type { Action, ReplayRun } from "../server/catalog/schema";
 
 loadEnv();
@@ -62,7 +64,8 @@ for (const [i, a] of selected.entries()) {
   });
   const runs = chat.runs.filter((r) => r.actionId === a.id);
   const run = runs.find((r) => r.verifiedBy) ?? runs.find((r) => r.ok) ?? runs.at(-1);
-  rows.push({ a, run, answer: answer.split("\n").filter(Boolean).at(-1) ?? "", usage: chat.usage, seconds: (Date.now() - started) / 1000 });
+  // The report is committed: it keeps the agent's verdict only, never what it found in the account.
+  rows.push({ a, run, answer: committedVerdict(answer, expandSecrets(vault.values())), usage: chat.usage, seconds: (Date.now() - started) / 1000 });
   console.log(`[${i + 1}/${selected.length}] ${a.id}: ${run ? (run.ok ? "ok" : "failed") : "not executed"}${run?.verifiedBy || (run?.ok && a.verb === "read") ? " ✓" : ""}`);
 }
 

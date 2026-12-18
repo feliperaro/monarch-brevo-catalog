@@ -3,6 +3,8 @@
  * The full bodies stay in memory (verification, labelling); only what is written to catalog/ goes through these.
  */
 
+import { scrubStrings } from "./redact";
+
 const TEST_EMAIL_DOMAIN = /@example\.(com|org|net)$/i;
 
 const isTestString = (s: string) => s.startsWith("mc-test-") || TEST_EMAIL_DOMAIN.test(s.trim());
@@ -42,4 +44,16 @@ export function committedUrl(url: string): string {
   const kept = [...u.searchParams.entries()].map(([k, x]) => [safeKey(k), isTestString(x) || /^\d{1,9}$/.test(x) || /^(true|false)$/.test(x) ? x : "<string>"]);
   u.search = kept.length ? new URLSearchParams(kept).toString() : "";
   return u.toString();
+}
+
+/**
+ * The agent's closing line, as committed in a replay report: only its verdict. "RESULT: ok - found <someone>" would put
+ * account data in the report, so ok is just "RESULT: ok"; a failure reason or an error is scrubbed like the rest.
+ */
+export function committedVerdict(text: string, knownSecrets: string[]): string {
+  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const verdict = [...lines].reverse().find((l) => l.startsWith("RESULT:"));
+  if (verdict) return /^RESULT:\s*ok\b/.test(verdict) ? "RESULT: ok" : scrubStrings(verdict, knownSecrets);
+  const last = lines.at(-1) ?? "";
+  return last.startsWith("error: ") ? scrubStrings(last, knownSecrets) : "";
 }
