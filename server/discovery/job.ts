@@ -296,7 +296,7 @@ export function startExploration(opts: { product: string; budget?: Partial<Explo
     const usable = r.stopped !== "session_expired" && r.storageState.cookies.length > 0;
     if (usable) await deps.vault.set(refs.storageState(opts.product), JSON.stringify(r.storageState));
     else if (r.stopped !== "session_expired") job.emit({ type: "log", level: "warn", message: "The browser's session could not be read at the end; the stored session was kept." });
-    if (r.leftovers.length) job.emit({ type: "log", level: "warn", message: `Test objects the explorer created and did not delete (ids): ${r.leftovers.join(", ")}. Delete them in the app.` });
+    if (r.leftovers.length) job.emit({ type: "log", level: "warn", message: `Test objects the explorer created and did not delete: ${r.leftovers.join("; ")}. Delete them in the app.` });
     check(job);
     await processExchanges(job, r.exchanges, usable ? r.storageState : ss, appOrigin, deps, "explorer");
     await finish(job, deps.store, r.exchanges.length);

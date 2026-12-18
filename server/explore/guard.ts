@@ -17,6 +17,8 @@ export type GuardState = {
   /** The same objects with the collection they live in: the only objects it may change or delete. */
   owned: OwnObject[];
   deletedIds: Set<string>;
+  /** Creates that succeeded but whose answer named no id: "METHOD host/path", reported as leftovers to check by hand. */
+  unknownCreates: string[];
   /** Test emails sent so far: one is allowed per run. */
   sends: number;
   blocked: { method: string; url: string; reason: string }[];
@@ -28,7 +30,7 @@ export type GuardDecision = { allow: true } | { allow: false; reason: string };
 export const TEST_PREFIX = "mc-test-";
 
 export function newGuardState(productDomain: string, testEmail?: string): GuardState {
-  return { productDomain, testEmail: testEmail?.trim().toLowerCase() || undefined, createdIds: new Set(), owned: [], deletedIds: new Set(), sends: 0, blocked: [] };
+  return { productDomain, testEmail: testEmail?.trim().toLowerCase() || undefined, createdIds: new Set(), owned: [], deletedIds: new Set(), unknownCreates: [], sends: 0, blocked: [] };
 }
 
 const DESTRUCTIVE = /delete|remove|purge|unsubscribe|blacklist|blocklist|archive|deactivate|cancel|empty|reset/i;
@@ -52,6 +54,8 @@ const CHANGE_SEGMENT = /^(graphql|bulk|batch|import|mass)([-_].*)?$|[-_](update|
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const TEST_EMAIL_DOMAIN = /@example\.(com|org|net)$/i;
 /** Keys that name objects: id, ids, listId, contact_ids, uuid… */
+/** Where an object goes (a folder, a parent), not an object the request changes: never a target on its own. */
+const PLACEMENT_KEY = /^(folder|parent)(_?id|Id)$/;
 const ID_KEY = /^(_?ids?|uuids?|[a-z][a-zA-Z0-9]*(Id|Ids|ID|IDs|Uuid)|[a-zA-Z][a-zA-Z0-9]*_(id|ids|uuid))$/;
 const RECIPIENT_KEY = /^(to|cc|bcc|email_?to|emails?|recipients?|destinat\w*)$/i;
 const SENDER_KEY = /^(sender|from|reply_?to|replyTo)$/i;
@@ -98,6 +102,7 @@ function idValues(v: unknown, out: string[] = [], depth = 0): string[] {
   if (typeof v !== "object") { const x = String(v); for (const m of x.match(EMAIL) ?? []) out.push(m); return out; }
   if (Array.isArray(v)) { v.forEach((x) => idValues(x, out, depth + 1)); return out; }
   for (const [k, x] of Object.entries(v)) {
+    if (PLACEMENT_KEY.test(k)) continue;
     if (ID_KEY.test(k)) for (const y of Array.isArray(x) ? x : [x]) { if (typeof y === "string" || typeof y === "number") out.push(...String(y).split(",").map((z) => z.trim()).filter(Boolean)); }
     else idValues(x, out, depth + 1);
   }
@@ -238,14 +243,26 @@ export function guardRequest(r: GuardRequest, s: GuardState): GuardDecision {
 const CREATED_ID_KEY = /^(id|_id|uuid)$/i;
 
 /** Ids of the created object: a top-level id, and ids of objects that hold an mc-test- value (never e.g. a folderId it points to). */
-function createdIdsIn(v: unknown, top = true, out: string[] = []): string[] {
+/** One wrapper an answer may put the new object in: {"data":{"id":1}}. */
+const WRAPPER_KEY = /^(data|result|item|response|payload)$/;
+
+/** "/lists" → list_id, listId, list_uuid: the only other key that names the new object. Never folder_id. */
+function ownIdKey(collection: string): RegExp | undefined {
+  const last = collection.split("/").filter(Boolean).pop()?.toLowerCase();
+  if (!last || !/^[a-z][a-z0-9-]*$/.test(last)) return undefined;
+  const stem = last.replace(/ies$/, "y").replace(/s$/, "").replace(/-/g, "_?");
+  return new RegExp(`^${stem}(_?id|_?uuid)$`, "i");
+}
+
+function createdIdsIn(v: unknown, own: RegExp | undefined, top = true, out: string[] = []): string[] {
   if (!v || typeof v !== "object") return out;
-  if (Array.isArray(v)) { v.forEach((x) => createdIdsIn(x, false, out)); return out; }
+  if (Array.isArray(v)) { v.forEach((x) => createdIdsIn(x, own, false, out)); return out; }
   const entries = Object.entries(v);
   const holdsTest = entries.some(([, x]) => typeof x === "string" && x.startsWith(TEST_PREFIX));
   for (const [k, x] of entries) {
-    if (CREATED_ID_KEY.test(k) && (typeof x === "string" || typeof x === "number") && (top || holdsTest)) out.push(String(x));
-    else if (x && typeof x === "object") createdIdsIn(x, false, out);
+    const idKey = CREATED_ID_KEY.test(k) || (own?.test(k) ?? false);
+    if (idKey && (typeof x === "string" || typeof x === "number") && (top || holdsTest)) out.push(String(x));
+    else if (x && typeof x === "object") createdIdsIn(x, own, top && WRAPPER_KEY.test(k) && !Array.isArray(x), out);
   }
   return out;
 }
@@ -264,11 +281,13 @@ export function noteResponse(r: GuardRequest, status: number, body: string | und
     }
     if (kind !== "create" || guardRequest(r, { ...s, blocked: [] }).allow !== true) return;
     let parsed: unknown;
-    try { parsed = body ? JSON.parse(body) : undefined; } catch { return; }
+    try { parsed = body ? JSON.parse(body) : undefined; } catch { parsed = undefined; }
     const collection = collectionOf(segs);
-    // An id the request itself named (a source, a list it adds to) is never a new object.
+    // An id the request itself named (a source, a list it adds to, the folder it goes in) is never a new object.
     const named = new Set([...segs, ...u.searchParams.values(), ...values(parse(r.body))]);
-    for (const id of createdIdsIn(parsed).filter((x) => !named.has(x))) {
+    const ids = createdIdsIn(parsed, ownIdKey(collection)).filter((x) => !named.has(x));
+    if (!ids.length) s.unknownCreates.push(`${r.method.toUpperCase()} ${u.host}${u.pathname}`);
+    for (const id of ids) {
       s.createdIds.add(id);
       s.owned.push({ host: u.host, collection, id });
     }
@@ -277,7 +296,8 @@ export function noteResponse(r: GuardRequest, status: number, body: string | und
 
 /** Ids the explorer created and has not deleted. */
 export function leftovers(s: GuardState): string[] {
-  return [...s.createdIds].filter((id) => !s.deletedIds.has(id));
+  const unknown = s.unknownCreates.map((x) => `an object created by ${x} (no id in the answer: check by hand)`);
+  return [...[...s.createdIds].filter((id) => !s.deletedIds.has(id)), ...unknown];
 }
 
 const SEARCH_FIELD = /search|pesquis|busca|filtr|procur/i;
