@@ -134,3 +134,12 @@ def reads_only(fn: ExecFn) -> ExecFn:
         return _fail(b, {"method": b["method"], "url": f"{b['baseUrl']}{b['pathTemplate']}", "headers": {}}, "BLOCKED",
                      f"This run is reads-only, so {a['id']} ({a['verb']}, {b['method']}) was not run. Use read actions only; if an input can't be found with reads, say so.")
     return guarded
+
+
+# Codes for calls that never reached the product: reported, not recorded as replays.
+NOT_A_REPLAY = frozenset({"VALIDATION", "NOT_CONNECTED", "BLOCKED"})
+
+
+def needs_approval(action: dict, prefer: str | None = None) -> bool:
+    """Same rule as the TS agent: deletes, sends, unclear verbs, and anything sent as DELETE ask first."""
+    return action["verb"] in ("delete", "send", "other") or pick_binding(action, prefer)["method"] == "DELETE"

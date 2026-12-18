@@ -2,18 +2,49 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
-from .catalog import find_root, load_catalog
+import httpx
+
+from .catalog import Catalog, find_root, load_catalog
+from .evidence import EvidenceStore, evidence_dir, new_run, report_path, write_report
+from .execute import NOT_A_REPLAY, TIMEOUT_S, ExecFn, ExecResult, execute_action, needs_approval, reads_only
+from .redact import expand_secrets
+from .verify import is_verified_by
+from .vault import Vault, app_secret, vault_path
+
+
+def _open_vault(root: Path) -> Vault:
+    return Vault.open(vault_path(root), app_secret(root))
 
 
 @dataclass
 class CliDeps:
-    """Things tests replace: where the repo is, and (added later) the vault, HTTP and model clients, terminal input."""
+    """Things tests replace: where the repo is, the vault, the HTTP client, the model client and terminal input."""
     root: Callable[[], Path] = field(default=find_root)
+    vault: Callable[[Path], Vault] = field(default=_open_vault)
+    http: Callable[[], httpx.Client] = field(default=lambda: httpx.Client(timeout=TIMEOUT_S))
+    anthropic: Callable[[], Any] | None = None
+    input: Callable[[str], str] = field(default=input)
+
+
+class UsageError(Exception):
+    """Bad command line input: exit code 2."""
+
+
+def _json_arg(s: str, name: str) -> dict:
+    try:
+        v = json.loads(s)
+    except ValueError as e:
+        raise UsageError(f"{name} is not valid JSON: {e}") from e
+    if not isinstance(v, dict):
+        raise UsageError(f"{name} must be a JSON object")
+    return v
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -23,7 +54,41 @@ def _parser() -> argparse.ArgumentParser:
     ls = sub.add_parser("list", help="list catalog actions")
     ls.add_argument("--visibility", choices=["public", "private", "both"])
     ls.add_argument("--verb")
+    run = sub.add_parser("run", help="run one action (no model), optionally verify it with a read")
+    run.add_argument("action_id")
+    run.add_argument("--params", default="{}", help="JSON object of input values")
+    run.add_argument("--binding", choices=["public", "private"])
+    run.add_argument("--verify-with", metavar="READ_ACTION_ID")
+    run.add_argument("--verify-params", default="{}")
+    run.add_argument("--reads-only", action="store_true", help="refuse anything but GET reads before it is sent")
+    run.add_argument("--yes", action="store_true", help="approve a delete / send / other action")
     return p
+
+
+@dataclass
+class Session:
+    """What every command needs: catalog, vault, an exec function, the evidence store."""
+    root: Path
+    catalog: Catalog
+    vault: Vault
+    exec: ExecFn
+    store: EvidenceStore
+    http: httpx.Client
+
+    def known(self) -> list[str]:
+        return expand_secrets(self.vault.values())
+
+    def report(self) -> None:
+        write_report(self.store, self.catalog, report_path(self.root, self.catalog.product))
+
+
+def _session(args: argparse.Namespace, deps: CliDeps, reads_only_: bool) -> Session:
+    root = deps.root()
+    catalog = load_catalog(root, args.product)
+    vault = deps.vault(root)
+    http = deps.http()
+    fn: ExecFn = lambda a, p, prefer=None: execute_action(a, p, vault=vault, prefer=prefer, http=http)  # noqa: E731
+    return Session(root, catalog, vault, reads_only(fn) if reads_only_ else fn, EvidenceStore(evidence_dir(root, args.product)), http)
 
 
 def _list(args: argparse.Namespace, deps: CliDeps) -> int:
@@ -37,11 +102,61 @@ def _list(args: argparse.Namespace, deps: CliDeps) -> int:
     return 0
 
 
+def _line(a: dict, r: ExecResult) -> str:
+    s = f"{a['id']} [{r.binding}] " + (f"ok ({r.status})" if r.ok else f"failed ({r.status})")
+    return s + (f": {r.error['code']}: {r.error['message']}" if r.error else "")
+
+
+def _run(args: argparse.Namespace, deps: CliDeps) -> int:
+    params = _json_arg(args.params, "--params")
+    vparams = _json_arg(args.verify_params, "--verify-params")
+    s = _session(args, deps, args.reads_only)
+    action = s.catalog.get(args.action_id)
+    if not action:
+        raise UsageError(f"unknown action {args.action_id!r}: see `brevo-catalog list`")
+    read = s.catalog.get(args.verify_with) if args.verify_with else None
+    if args.verify_with and (not read or read["verb"] != "read"):
+        raise UsageError(f"--verify-with must name a read action, got {args.verify_with!r}")
+    if needs_approval(action, args.binding) and not args.yes:
+        raise UsageError(f"{action['id']} is a {action['verb']} action: rerun with --yes to approve it")
+
+    chat_id, known = str(uuid.uuid4()), s.known()
+    r = s.exec(action, params, args.binding)
+    if r.error and r.error["code"] in NOT_A_REPLAY:
+        print(_line(action, r))
+        return 1
+    run = new_run(action, params, r, chat_id=chat_id, mode="scripted", known=known)
+    s.store.save(run)
+    verified = False
+    if read and r.ok:
+        rr = s.exec(read, vparams, args.binding)
+        if not (rr.error and rr.error["code"] in NOT_A_REPLAY):
+            read_run = new_run(read, vparams, rr, chat_id=chat_id, mode="scripted", known=known)
+            s.store.save(read_run)
+            write_ev = {"params": params, "resource": action["resource"], "responseBody": r.raw_body if r.raw_body is not None else r.body, "verb": action["verb"]}
+            read_ev = {"body": rr.raw_body if rr.raw_body is not None else rr.body, "resource": read["resource"], "params": vparams, "status": rr.status}
+            if (rr.ok or rr.status == 404) and is_verified_by(write_ev, read_ev):
+                verified = True
+                run["verifiedBy"] = {"runId": read_run["runId"], "actionId": read["id"]}
+                s.store.save(run)
+        print(_line(read, rr))
+    s.report()
+    line = _line(action, r)
+    if read:
+        line += f" — verified by {read['id']}" if verified else f" — not verified by {read['id']}"
+    print(line)
+    return 0 if r.ok and (not read or verified) else 1
+
+
 def main(argv: list[str] | None = None, deps: CliDeps | None = None) -> int:
     args = _parser().parse_args(argv)
     deps = deps or CliDeps()
-    handlers = {"list": _list}
-    return handlers[args.cmd](args, deps)
+    handlers = {"list": _list, "run": _run}
+    try:
+        return handlers[args.cmd](args, deps)
+    except UsageError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
 
 
 def entry() -> None:
