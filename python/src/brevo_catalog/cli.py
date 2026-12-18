@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import uuid
 from dataclasses import dataclass, field
@@ -66,6 +67,14 @@ def _parser() -> argparse.ArgumentParser:
     ag.add_argument("request", help="what you want done, in plain words")
     ag.add_argument("--reads-only", action="store_true")
     ag.add_argument("--once", action="store_true", help="one turn only (no follow-up questions)")
+    su = sub.add_parser("suite", help="fresh-agent replay of many actions (reads only unless --writes)")
+    su.add_argument("--visibility", choices=["public", "private", "both"])
+    su.add_argument("--limit", type=int, default=40)
+    su.add_argument("--writes", action="store_true", help="also create/update actions (test data prefixed mc-test-)")
+    su.add_argument("--actions", help="comma-separated action ids (any verb)")
+    su.add_argument("--binding", choices=["public", "private"])
+    cl = sub.add_parser("cleanup", help="delete the mc-test- / @example.com data Python runs created, each delete approved")
+    cl.add_argument("--yes-all", action="store_true", help="approve every delete without asking")
     return p
 
 
@@ -182,7 +191,7 @@ def _printer(e: dict) -> None:
 
 
 def _agent(args: argparse.Namespace, deps: CliDeps) -> int:
-    from .agent import AgentDeps, new_chat, run_turn
+    from .agent import new_chat, run_turn
 
     s = _session(args, deps, args.reads_only)
     errors: list[dict] = []
@@ -196,7 +205,7 @@ def _agent(args: argparse.Namespace, deps: CliDeps) -> int:
         answer = deps.input(f"Run {a['name']} ({a['id']}) with {json.dumps(p, ensure_ascii=False)}? [y/N] ")
         return answer.strip().lower() in ("y", "yes")
 
-    d = AgentDeps(client=_anthropic(deps), catalog=s.catalog, exec=s.exec, approve=approve, emit=emit, evidence=s.store, secrets=s.vault.values)
+    d = _agent_deps(s, deps, emit=emit, approve=approve, mode="agent")
     chat, text = new_chat(s.catalog.product), args.request
     try:
         while True:
@@ -215,10 +224,87 @@ def _agent(args: argparse.Namespace, deps: CliDeps) -> int:
     return 1 if errors else 0
 
 
+def _agent_deps(s: Session, deps: CliDeps, emit: Callable[[dict], None], approve: Callable[[dict, dict], bool], mode: str) -> Any:
+    from .agent import AgentDeps
+
+    return AgentDeps(client=_anthropic(deps), catalog=s.catalog, exec=s.exec, approve=approve, emit=emit, evidence=s.store, secrets=s.vault.values, mode=mode)
+
+
+def _suite(args: argparse.Namespace, deps: CliDeps) -> int:
+    """Port of scripts/replay-suite.ts: a NEW chat per action, catalog tools only, nothing approved."""
+    from .agent import new_chat, run_turn
+
+    s = _session(args, deps, reads_only_=not args.writes)
+    only = args.actions.split(",") if args.actions else None
+    allowed = {"read", "create", "update"} if args.writes else {"read"}
+
+    def rank(a: dict) -> int:
+        return (1 if a["visibility"] == "public" else 0) + (0 if a["replay"]["status"] == "untested" else 2)
+
+    selected = [a for a in s.catalog.actions if (a["id"] in only if only else a["verb"] in allowed and (not args.visibility or a["visibility"] == args.visibility))]
+    selected = sorted(selected, key=rank)
+    if not only:
+        selected = selected[: args.limit]
+    print(f"Replaying {len(selected)} actions with fresh agents…")
+    for i, a in enumerate(selected, 1):
+        chat = new_chat(s.catalog.product)
+        b = args.binding if args.binding and any(x["kind"] == args.binding for x in a["bindings"]) else "private" if a["visibility"] == "private" else None
+        prompt = (f'Using only the catalog, run the action "{a["name"]}" (action_id {a["id"]}{f", binding {chr(34)}{b}{chr(34)}" if b else ""}). '
+                  "If it needs ids or other inputs, look them up with read actions first, or pick sensible test values. "
+                  'For anything you create, use names prefixed "mc-test-" and emails at example.com. After a write, verify it with a read action. '
+                  'Finish with one line: "RESULT: ok" or "RESULT: failed - <reason>".')
+        run_turn(chat, prompt, _agent_deps(s, deps, emit=lambda e: None, approve=lambda x, p: False, mode="suite"))
+        runs = [r for r in chat.runs if r["actionId"] == a["id"]]
+        run = next((r for r in runs if r.get("verifiedBy")), None) or next((r for r in runs if r["ok"]), None) or (runs[-1] if runs else None)
+        mark = " ✓" if run and (run.get("verifiedBy") or (run["ok"] and a["verb"] == "read")) else ""
+        print(f"[{i}/{len(selected)}] {a['id']}: {('ok' if run['ok'] else 'failed') if run else 'not executed'}{mark}")
+    s.report()
+    return 0
+
+
+# Test data created by these runs: mc-test- names or example.com emails. user-N@example.com is what redaction turns a
+# REAL email into, so it never counts.
+_TEST_DATA = re.compile(r"mc-test|(?<![\w.+-])(?!user-\d+@)[A-Za-z0-9._%+-]+@example\.com(?![\w-]|\.[A-Za-z0-9])", re.I)
+
+
+def _cleanup(args: argparse.Namespace, deps: CliDeps) -> int:
+    from .agent import new_chat, run_turn
+
+    s = _session(args, deps, reads_only_=False)
+    targets = []
+    for r in s.store.list():
+        a = s.catalog.get(r["actionId"])
+        if a and a["verb"] == "create" and r["ok"] and not r.get("cleanedUp") and _TEST_DATA.search(json.dumps(r["params"], ensure_ascii=False)):
+            targets.append((r, a))
+    print(f"{len(targets)} test-data creates to clean up")
+
+    def approve(a: dict, p: dict) -> bool:
+        if args.yes_all:
+            return True
+        return deps.input(f"Run {a['name']} ({a['id']}) with {json.dumps(p, ensure_ascii=False)}? [y/N] ").strip().lower() in ("y", "yes")
+
+    verified = unverified = 0
+    for r, a in targets:
+        chat = new_chat(s.catalog.product)
+        prompt = (f"Delete the {a['resource']} created by run {r['runId']} (action {a['id']}, params: {json.dumps(r['params'], ensure_ascii=False)}). "
+                  "Look it up first, delete it, then verify the delete with a read that looks it up. If it is already gone, say so.")
+        run_turn(chat, prompt, _agent_deps(s, deps, emit=_printer, approve=approve, mode="cleanup"))
+        deletes = [x for x in chat.runs if x["ok"] and (s.catalog.get(x["actionId"]) or {}).get("verb") == "delete"]
+        if any(x.get("verifiedBy") for x in deletes):
+            verified += 1
+            r["cleanedUp"] = {"chatId": chat.id, "deleteRunId": next(x for x in deletes if x.get("verifiedBy"))["runId"]}
+            s.store.save(r)
+        elif deletes:
+            unverified += 1
+    s.report()
+    print(f"deleted and verified: {verified} · deleted, not verified: {unverified} · not deleted: {len(targets) - verified - unverified}")
+    return 0
+
+
 def main(argv: list[str] | None = None, deps: CliDeps | None = None) -> int:
     args = _parser().parse_args(argv)
     deps = deps or CliDeps()
-    handlers = {"list": _list, "run": _run, "agent": _agent}
+    handlers = {"list": _list, "run": _run, "agent": _agent, "suite": _suite, "cleanup": _cleanup}
     try:
         return handlers[args.cmd](args, deps)
     except UsageError as e:
