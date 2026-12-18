@@ -1,5 +1,8 @@
 """Committed evidence keeps the structure of an answer, not the user's data: the Python twin of server/catalog/shape.ts
-(explorer-docker), with the same cases as tests/catalog/shape.test.ts."""
+, with the same cases as tests/catalog/shape.test.ts and golden parity (npm run export:golden)."""
+import pytest
+from conftest import cases
+
 from brevo_catalog.shape import shape_of
 
 
@@ -24,3 +27,9 @@ def test_deep_values_stop_at_depth_8():
     for _ in range(8):
         s = s["a"]
     assert s == "<object>"
+
+
+@pytest.mark.parametrize("c", cases("shape"))
+def test_shape_of_matches_typescript(c):
+    """Golden parity with shapeOf in server/catalog/shape.ts (npm run export:golden)."""
+    assert shape_of(c["input"]["value"]) == c["expected"]

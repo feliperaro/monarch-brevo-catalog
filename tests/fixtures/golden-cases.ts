@@ -297,6 +297,17 @@ export const redactCases: { name: string; fn: "value" | "headers" | "url" | "exp
   { name: "scan: clean", fn: "scan", known: KNOWN, input: "nothing here" },
 ];
 
+/** shapeOf (server/catalog/shape.ts): what committed evidence keeps of an answer. Values are wrapped so a top-level null survives JSON. */
+const deep = (n: number): unknown => (n === 0 ? 1 : { a: deep(n - 1) });
+export const shapeCases: { name: string; value: unknown }[] = [
+  { name: "types", value: { id: 7, name: "Felipe Co", tags: ["vip", "x"], ok: true, n: null, price: 1.5, whole: 2.0, neg: -3 } },
+  { name: "empty array, plain string, null", value: [[], "plain", null] },
+  { name: "array shaped by its first item", value: [{ a: 1 }, { b: "x" }] },
+  { name: "data keys", value: { "maria.silva@gmail.com": { a: 1 }, "Maria Silva": 2, "mc-test-a@example.com": 3, ["k".repeat(41)]: 4, ["k".repeat(40)]: 5, ok: 6 } },
+  { name: "key length counts UTF-16 units", value: { ["😀".repeat(21)]: 1, ["😀".repeat(20)]: 2, "naïve key": 3, "tab\tkey": 4 } },
+  { name: "depth 8 stops", value: deep(10) },
+];
+
 export const vaultCase = {
   keyHex: "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
   entries: { "brevo:apiKey": API_KEY, "brevo:storageState": JSON.stringify(storageState), "brevo:appOrigin": "https://app.brevo.com", "brevo:sessionHeader:x": "Peña ✓" },

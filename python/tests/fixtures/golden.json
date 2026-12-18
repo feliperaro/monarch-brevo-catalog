@@ -4259,9 +4259,157 @@
       "expected": []
     }
   ],
+  "shape": [
+    {
+      "name": "types",
+      "input": {
+        "name": "types",
+        "value": {
+          "id": 7,
+          "name": "Felipe Co",
+          "tags": [
+            "vip",
+            "x"
+          ],
+          "ok": true,
+          "n": null,
+          "price": 1.5,
+          "whole": 2,
+          "neg": -3
+        }
+      },
+      "expected": {
+        "id": "<integer>",
+        "name": "<string>",
+        "tags": [
+          "<string>"
+        ],
+        "ok": "<boolean>",
+        "n": null,
+        "price": "<number>",
+        "whole": "<integer>",
+        "neg": "<integer>"
+      }
+    },
+    {
+      "name": "empty array, plain string, null",
+      "input": {
+        "name": "empty array, plain string, null",
+        "value": [
+          [],
+          "plain",
+          null
+        ]
+      },
+      "expected": [
+        []
+      ]
+    },
+    {
+      "name": "array shaped by its first item",
+      "input": {
+        "name": "array shaped by its first item",
+        "value": [
+          {
+            "a": 1
+          },
+          {
+            "b": "x"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "a": "<integer>"
+        }
+      ]
+    },
+    {
+      "name": "data keys",
+      "input": {
+        "name": "data keys",
+        "value": {
+          "maria.silva@gmail.com": {
+            "a": 1
+          },
+          "Maria Silva": 2,
+          "mc-test-a@example.com": 3,
+          "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": 4,
+          "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": 5,
+          "ok": 6
+        }
+      },
+      "expected": {
+        "<key>": "<integer>",
+        "mc-test-a@example.com": "<integer>",
+        "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": "<integer>",
+        "ok": "<integer>"
+      }
+    },
+    {
+      "name": "key length counts UTF-16 units",
+      "input": {
+        "name": "key length counts UTF-16 units",
+        "value": {
+          "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀": 1,
+          "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀": 2,
+          "naïve key": 3,
+          "tab\tkey": 4
+        }
+      },
+      "expected": {
+        "<key>": "<integer>",
+        "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀": "<integer>"
+      }
+    },
+    {
+      "name": "depth 8 stops",
+      "input": {
+        "name": "depth 8 stops",
+        "value": {
+          "a": {
+            "a": {
+              "a": {
+                "a": {
+                  "a": {
+                    "a": {
+                      "a": {
+                        "a": {
+                          "a": {
+                            "a": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "a": {
+          "a": {
+            "a": {
+              "a": {
+                "a": {
+                  "a": {
+                    "a": {
+                      "a": "<object>"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "vault": {
     "keyHex": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
-    "fileText": "{\"iv\":\"KSu9x44I6mooYq3W\",\"tag\":\"cA+24iA2XkIHWum8OyPwTg==\",\"data\":\"uWHyXXMOmi83NIOm5av87eFUZXLZCGnvKyriG/3VfP07KZXPmv/jJcNzw3j+ZmroVG8+93k7W1L5poFcCynMbUVCOfVfuenG2vTrfi9gX5TTTTNf/c2OA8mIIVPOXIyvJ5vNlIAtPOIQQUrScY+ngcBUvb5bVSqauTeApRJihehmcZBF/LUr99eCuLTzfW5r/4Uh1kKDN/BKd6oOW+VFOJJ8H4S1jHcVHrIyA1NhnjgAKca3Hf6khbKHFiE5FUHeFmXmCrbd22ujtHmrB/0E7QkDyoeu60M4J9p4IxYGnjErbVoSEbMOty4xOWaCLw4obw2ZNpPHyc00j1YTSJwmMefzGqInX5mS0ukSa9Kd5pVOOQ4woHDHcBlM5XpvltdLFhAkTA5YSvend5AJpT0BS8eC1I5756w/TElIZjHKlO2zSujImw5qa+vZbxpwUNSeDpQd7GCx0fcN+oJVBk3G4rFOmDtr/M/FhfxBA8Szy8P2rsdcz1RzrNFOeQVxl1IyWpxX+n9EmcbtKruICYvlyKhupWkIGGeDWZbDiJ3oAJagGlZp9/5knwbSL8shW8OlzPb74kDTgljCod+tO/S0/p23pZZT6z7QhiYXXGn2OZFhIXK0xYMz+BRNOz74zGRGdMkqJ4BL8wYcyCBIBk95IcrSF9Nw4F8OjC4ykgpcMrQofJ1uRpggPIe7zzcyjTFTu1M+RLYEy9GS4DU2WF9MSqZQC6ah0pd7cllBY6c7BzRLi2kOEVObOz4HC1pRpV7RlQpoS4Ua+ebvd6xnDQCBKrSQ0twAruqsHc72nwdqtugHHxiE4OMiATGEi+wTE7jcEXKpbDlR8zms89YVtCX0sCUJVaEtkT0baW5SDuaQiUwqKsI8oM5NjA1GuTbdTNRuayrqdEx795h5AQyEAbOzbd5nwlF8XUf5nVIntLYtL8NVRmdkU3gZOS/2kEWsNiLVItIoqQtYFLsZ2ZZeKxoZxBpmTdunP22PbFzGXSN0cB/UHqzD2L83iT7IG/T67M/Bre86bEItZ5l/pb6ZVYh2Pyn7rD4m1xK+WjkRMV6ZRu1GyMnoafgYTJgWB+Hv4ahMC8cu9gYCkO+5cEGgjDVJIN65oOV0Yz6AieOMwhr4PH5eGLlv94PegYiUgyMfkFrAXc95mDt2HfIdpY+Fp8gJ8/+jiek0ncdRyPkpaFQ9n5/jEAnmxVYC040VCioMsWwiTouiQctkaBEF5RJd4FHi9j+SvJcze8BC0W0zbjQzbY05kftNcB8xM9GRVVtqaZ0bMGo65xzUes825w2yiqVhu3gJExPPh5yj8Pr3PhsnyOxAHIIjwFG1orrhCAAb\"}",
+    "fileText": "{\"iv\":\"8HhhbMXSRHm8yO6n\",\"tag\":\"BKzQeDfc3uNKlD7qG829Jw==\",\"data\":\"VNBlnpCJp4wrVMwHjccAaMXkUgaPTKL1wn4P8K4NShIDx5ljJTvqLrnATeGbi7QY2dH04wG5jM7yJllEt+x2ZcnxCgFlwxmBThHpgPigcwPPC03DQXDUH1o+TRlW5kvIrFjRhPWlXOf3usJa+AervbBait87YKNvECg7YPC6tLyadIp66wrHzkcrbKMmcm99oGLfq4F+X7Abhmm+kHEgRDnvGpty1UmuCrZZsqXmJqTehYxDB40M5Xx5UCSLqC2DOmGU6Y7uyBKbhrMKzWo9fG3CCpcS0kmL4LI8Shexi0q2hbNYMz2ZEGuEzUCM/jg7pqhWwR3EOxuddyEcIqygbQg3jUpbQpiTXb20z1y/X/I8lW0hcGWCDdtqfu7YaEhW598O/kUmiIveLw+CceGN7SsuRGhGoa3HLVqwRgE2+9ub4egU0kw1cXeBJspDjxh+Ti3s2M/+Nfg4NRrEwLoux8/FHMtM7gHF2Luq8QCz/ZFE6efHUoQ5CZFpEPkYXb4NRXUn6OyiMJUqzzutIwQV0osFXI6KM2acB98e0DiNzSHm2eXfL+6wDebbpwSmaHkVmLrvwbYjtpWq1S3TwFSnrFonhK95fXHaoFHLXavipSp677xIndkRxWsfphR4HzNaFcyX2ijBD7+CNJpjlwOpmAqeO2SKNgky+1n8Hf7ZYfqbigeM+nu2VBjQUWc401YeGkyXC2yYwDy3N75KTm3MCROTxScJL7sVL/ofpnH07or97Rz9wcOV9xcTtKVI4IFhthg7bT55GCzFI4cTC3SDYH2jkWxhQzPWfTzEUxPSwpJu7pDA8KhcPDMHBa3/70/lCPTU0JP+n36ZWabDhe5dtbRms9bWNKEgbRGBmShCP5t2CqlqIMUnoSDtZich7SCEyP0pv0ihBi/XqGXj7/rXlAvA1sOCakpbhh/35D5iSNtp/HL9+SKKwZudo4Ukh8oEQD6Q97de2xWIkyjrnZDr+2bc2jSnd1L0J4IibjWytAYIObcNSjxq6qQDqGrq2e7V5oIPr/sLqIed8mRwCb4JzwGKpIUU9U6Jq+4XBesyRRxBhSeu+VUgGJTJibRo0EkMT3IO94vkfinQbe/fbBNBKKqhNYrtPvwNNc8G1PDPtl8eizh0dc82puz7pBGSrNzNn6gi60hL8HQLka1OcTr4JptA/kKNagbqs5Nvo+NbperNtnnRuQuw2L00KJJn317gaiygItyltgajhmNCOrjivmk0Mp2rh6aw3pCbEO8ve75vecQhHMQCOdlVw+hyewMIrJ9vt12GGSxl5LPj1B1slE+h5jyZ9uckycDn7uFfFZikpbdUZeqvPJUTu3k6\"}",
     "expected": {
       "brevo:apiKey": "xkeysib-THEKEY-fake-for-golden-tests",
       "brevo:storageState": "{\"cookies\":[{\"name\":\"XSRF-TOKEN\",\"value\":\"csrf-fake-111\",\"domain\":\".brevo.com\",\"path\":\"/\",\"expires\":-1,\"httpOnly\":false,\"secure\":true,\"sameSite\":\"Lax\"},{\"name\":\"sid\",\"value\":\"sid-fake-222\",\"domain\":\"app.brevo.com\",\"path\":\"/api\",\"expires\":4102444800,\"httpOnly\":true,\"secure\":true,\"sameSite\":\"Lax\"},{\"name\":\"old\",\"value\":\"old-fake-333\",\"domain\":\".brevo.com\",\"path\":\"/\",\"expires\":1000,\"httpOnly\":true,\"secure\":true,\"sameSite\":\"Lax\"},{\"name\":\"other\",\"value\":\"other-fake-444\",\"domain\":\"evil.example.com\",\"path\":\"/\",\"expires\":-1,\"httpOnly\":true,\"secure\":false,\"sameSite\":\"Lax\"}],\"origins\":[{\"origin\":\"https://app.brevo.com\",\"localStorage\":[{\"name\":\"authToken\",\"value\":\"tok-fake-555\"},{\"name\":\"theme\",\"value\":\"dark-mode\"}]}]}",
