@@ -31,7 +31,9 @@ export function formatSnapshot(s: Snapshot): string {
 
 export function explorerTools(b: Browserish, st: ToolState, onStep: (msg: string) => void) {
   /** Every call is one step; the session check and the budget note ride on every answer. */
-  const step = async <T>(label: string, f: () => Promise<T>): Promise<T | string> => {
+  const BUDGET_NOTE = "BUDGET REACHED: stop exploring. Delete every mc-test- object you created, then call finish.";
+  /** image: the answer is image data, so it is neither logged nor given the budget note (that goes beside it as text). */
+  const step = async <T>(label: string, f: () => Promise<T>, image = false): Promise<T | string> => {
     st.steps++;
     const out = await f();
     if (b.sessionExpired()) {
@@ -39,8 +41,8 @@ export function explorerTools(b: Browserish, st: ToolState, onStep: (msg: string
       onStep(`${label} → session expired`);
       return "SESSION_EXPIRED: the app shows its login page; the session ended. Stop now and call finish.";
     }
-    onStep(typeof out === "string" ? `${label} → ${out.split("\n")[0]}` : label);
-    if (st.wrapUp && typeof out === "string") return `${out}\nBUDGET REACHED: stop exploring. Delete every mc-test- object you created, then call finish.`;
+    onStep(typeof out === "string" && !image ? `${label} → ${out.split("\n")[0].slice(0, 200)}` : label);
+    if (st.wrapUp && typeof out === "string" && !image) return `${out}\n${BUDGET_NOTE}`;
     return out;
   };
   return [
@@ -53,9 +55,10 @@ export function explorerTools(b: Browserish, st: ToolState, onStep: (msg: string
       name: "screenshot", description: "A screenshot of the current page, when the snapshot is not enough.",
       inputSchema: z.object({}),
       run: async () => {
-        const out = await step("screenshot", async () => (await b.screenshot()).toString("base64"));
+        const out = await step("screenshot", async () => (await b.screenshot()).toString("base64"), true);
         if (st.expired) return out as string;
-        return [{ type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data: out as string } }];
+        const image = { type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data: out as string } };
+        return st.wrapUp ? [image, { type: "text" as const, text: BUDGET_NOTE }] : [image];
       },
     }),
     betaZodTool({
@@ -123,6 +126,8 @@ export async function runExplorer(
       if (st.expired) { stopped = "session_expired"; break; }
       if (tokens() >= opts.budget.maxTokens * TOKEN_HARD_FACTOR) break;
     }
+    // The runner can end right after the tool call that hit the login page (last iteration, or the model stops).
+    if (stopped === "finished" && st.expired) stopped = "session_expired";
     if (stopped === "finished" && budgetHit) stopped = budgetHit;
   } finally {
     storageState = await (b as ExplorerBrowser).close?.() ?? storageState;

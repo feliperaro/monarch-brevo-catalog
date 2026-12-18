@@ -65,3 +65,27 @@ test("runner request carries model, effort and fallbacks, no forced tool_choice"
   expect(runnerCalls[0].tool_choice).toBeUndefined();
   expect(runnerCalls[0].tools.map((t: any) => t.name).sort()).toEqual(["click", "fill", "finish", "goto", "screenshot", "snapshot"]);
 });
+
+test("after the budget, a screenshot is still a valid image, with the note as text beside it; the log stays short (review 2)", async () => {
+  const st: any = { steps: 0, wrapUp: true };
+  const logged: string[] = [];
+  const t = byName(explorerTools(fakeBrowser(), st, (m) => logged.push(m)));
+  const out = await t.screenshot.run({});
+  expect(out[0]).toMatchObject({ type: "image", source: { data: Buffer.from("jpg").toString("base64") } });
+  expect(out[1]).toMatchObject({ type: "text", text: expect.stringMatching(/BUDGET REACHED/) });
+  expect(logged).toEqual(["screenshot"]);
+});
+
+test("a session that expires on the run's last tool call is reported as session_expired (review 2)", async () => {
+  const runnerCalls: any[] = [];
+  const client = {
+    beta: { messages: {
+      create: async () => { throw new Error("unused"); },
+      toolRunner: (p: any) => { runnerCalls.push(p); return { async *[Symbol.asyncIterator]() { yield msg(); await p.tools.find((x: any) => x.name === "click").run({ n: 1 }); }, pushMessages() {} }; },
+    } },
+    messages: { parse: async () => { throw new Error("unused"); } },
+  } as unknown as LlmClient;
+  const launch = (async () => fakeBrowser({ expiredAfter: 0 })) as any;
+  const r = await runExplorer({ ...opts, budget: { maxSteps: 10, maxTokens: 1_000_000 } }, { client, launch, onStep: () => {} });
+  expect(r.stopped).toBe("session_expired");
+});

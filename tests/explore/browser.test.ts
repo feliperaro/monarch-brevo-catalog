@@ -92,7 +92,7 @@ test("a redirect is checked like the request it leads to (I5)", async () => {
   expect(await b.click(await el("Atalho duplo"))).toMatch(/blocked/);
   expect(hits).toEqual([]);
   expect(await b.click(await el("Ir"))).toBe(`now at ${base}/help`);
-  expect((await b.close()).cookies.map((c) => c.name)).toContain("seen"); // a redirect's cookies are kept
+  expect((await b.close())!.cookies.map((c) => c.name)).toContain("seen"); // a redirect's cookies are kept
   b = await ExplorerBrowser.launch({ startUrl: base + "/links", storageState: { cookies: [], origins: [] }, headless: true, guard, loginHosts: [new URL(base).host + "/login"], onExchange: (e) => ex.push(e) });
 });
 

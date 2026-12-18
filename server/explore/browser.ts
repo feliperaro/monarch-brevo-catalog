@@ -208,8 +208,9 @@ export class ExplorerBrowser {
     } catch { return false; }
   }
 
-  async close(): Promise<StorageState> {
-    const state = await this.context.storageState().catch(() => ({ cookies: [], origins: [] }) as StorageState);
+  /** The session at the end, or undefined when the browser can no longer give it (crashed, closed). */
+  async close(): Promise<StorageState | undefined> {
+    const state = await this.context.storageState().catch(() => undefined);
     await this.browser.close().catch(() => undefined);
     return state;
   }

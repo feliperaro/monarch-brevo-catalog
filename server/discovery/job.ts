@@ -291,11 +291,14 @@ export function startExploration(opts: { product: string; budget?: Partial<Explo
     );
     job.emit({ type: "log", level: "info", message: `Exploration ended (${r.stopped}) after ${r.steps} steps, ${r.usage.input + r.usage.output} tokens, ${r.exchanges.length} requests recorded.` });
     if (r.stopped === "session_expired") job.emit({ type: "log", level: "warn", message: "The session expired during exploration: reconnect the web session on the Connect page." });
-    // A signed-out browser state would replace a session that may still be good elsewhere: keep the stored one then.
-    else await deps.vault.set(refs.storageState(opts.product), JSON.stringify(r.storageState));
+    // A signed-out or empty browser state (expired, or the browser crashed before it could be read) would replace a
+    // session that may still be good: keep the stored one then.
+    const usable = r.stopped !== "session_expired" && r.storageState.cookies.length > 0;
+    if (usable) await deps.vault.set(refs.storageState(opts.product), JSON.stringify(r.storageState));
+    else if (r.stopped !== "session_expired") job.emit({ type: "log", level: "warn", message: "The browser's session could not be read at the end; the stored session was kept." });
     if (r.leftovers.length) job.emit({ type: "log", level: "warn", message: `Test objects the explorer created and did not delete (ids): ${r.leftovers.join(", ")}. Delete them in the app.` });
     check(job);
-    await processExchanges(job, r.exchanges, r.stopped === "session_expired" ? ss : r.storageState, appOrigin, deps, "explorer");
+    await processExchanges(job, r.exchanges, usable ? r.storageState : ss, appOrigin, deps, "explorer");
     await finish(job, deps.store, r.exchanges.length);
   })().catch((e) => fail(job, e));
   return job;

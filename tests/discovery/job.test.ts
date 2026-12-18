@@ -133,3 +133,11 @@ test("crawl marks its private actions discoveredBy crawl", async () => {
   await finished(job);
   expect((await store.load()).actions.find((a) => a.id === "segments.create")!.discoveredBy).toBe("crawl");
 });
+
+test("an exploration that ends with an empty browser state keeps the saved session (review 2)", async () => {
+  const { startExploration } = await import("../../server/discovery/job");
+  const before = vault.get("brevo:storageState");
+  const job = startExploration({ product: "brevo" }, { ...deps, explore: async () => ({ exchanges, storageState: { cookies: [], origins: [] }, leftovers: [], steps: 1, usage: { input: 1, output: 1 }, stopped: "finished" as const }) });
+  await finished(job);
+  expect(vault.get("brevo:storageState")).toBe(before);
+});

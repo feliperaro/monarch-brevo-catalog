@@ -14,8 +14,8 @@ RUN npx playwright install --with-deps chromium && chmod -R a+rx /ms-playwright
 COPY . .
 RUN npm run build
 
-# HOST=0.0.0.0 inside the container only: compose publishes the ports on the host's 127.0.0.1.
-ENV HOST=0.0.0.0 \
+# BIND_HOST=0.0.0.0 inside the container only: compose publishes the ports on the host's 127.0.0.1.
+ENV BIND_HOST=0.0.0.0 \
     DISPLAY=:99 \
     HOME=/tmp \
     VIEWER_URL="http://127.0.0.1:6080/vnc.html?autoconnect=1&resize=scale"

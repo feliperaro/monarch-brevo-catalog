@@ -87,3 +87,35 @@ test("typed text: every email in it must be a test address", () => {
   expect(checkTypedText("mc-test- , alice@realcustomer.com", { role: "textbox", name: "Recipients" }, s()).allow).toBe(false);
   expect(checkTypedText("mc-test-a@example.com", { role: "textbox", type: "email" }, s()).allow).toBe(true);
 });
+
+test("review 2: a 'create' whose body names real objects is a change to them", () => {
+  expect(allow(s(), "POST", "/contacts/bulk-update", '{"ids":[101,102,103],"attributes":{"FIRSTNAME":"mc-test-x"}}')).toBe(false);
+  expect(allow(s(), "POST", "/lists/add-contacts", '{"listId":55,"emails":["mc-test-1@example.com"]}')).toBe(false);
+  expect(allow(s(), "POST", "/api/graphql", '{"query":"mutation{x}","variables":{"name":"mc-test-x"}}')).toBe(false);
+  expect(allow(s(), "POST", "/api/contacts/import", '{"name":"mc-test-x"}')).toBe(false);
+  expect(allow(s(), "POST", "/api/contacts", '{"email":"mc-test-1@example.com","attributes":{"FIRSTNAME":"mc-test-x"}}')).toBe(true);
+});
+
+test("review 2: an id the request itself named never becomes own", () => {
+  const st = s();
+  noteResponse({ method: "POST", url: H + "/api/lists/copy-from", body: '{"sourceId":55,"name":"mc-test-x"}' }, 200, '{"id":55}', st);
+  expect(st.createdIds.has("55")).toBe(false);
+});
+
+test("review 2: ids in the body count even when the path names an own object", () => {
+  const st = s();
+  noteResponse({ method: "POST", url: H + "/api/folders", body: '{"name":"mc-test-f"}' }, 201, '{"id":900}', st);
+  expect(allow(st, "POST", "/api/folders/900/move", '{"campaignIds":[11,12]}')).toBe(false);
+  expect(allow(st, "PUT", "/api/folders/900", '{"name":"mc-test-g"}')).toBe(true);
+});
+
+test("review 2: read words count only as whole path segments", () => {
+  expect(allow(s(), "POST", "/account/search-settings", '{"defaultSort":"name"}')).toBe(false);
+  expect(allow(s(), "POST", "/segments/filter-update", '{"segmentId":7}')).toBe(false);
+  expect(allow(s(), "POST", "/contacts/search", '{"q":"x"}')).toBe(true);
+});
+
+test("review 2: an mc-test- email at a real domain is not a test email", () => {
+  expect(allow(s(), "POST", "/api/contacts", '{"email":"mc-test-1@gmail.com","name":"mc-test-x"}')).toBe(false);
+  expect(checkTypedText("mc-test-1@gmail.com", { role: "textbox", type: "email" }, s()).allow).toBe(false);
+});

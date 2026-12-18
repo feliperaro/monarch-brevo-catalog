@@ -38,7 +38,7 @@ const SEND_SEGMENT = /^(messages?|repl(y|ies)|sms|whatsapp)$/i;
 const SESSION_END = /^(logout|log-out|signout|sign-out|sign_out|sair|disconnect)(\.\w+)?$/i;
 /** Pages the explorer never opens: sign-out, billing, destructive pages. */
 const DENY_PAGE = /logout|log-out|signout|sign-out|disconnect|delete|remove|unsubscribe|cancel|deactivate|billing|upgrade|checkout|payment|invoice|subscription|plans?\b/i;
-/** POST endpoints that only read: whole path segments (or their -/_ parts), so "/contacts/lists" (a create) is not one. */
+/** POST endpoints that only read: whole path segments only, so "/contacts/lists" (a create) or "/search-settings" (a save) is not one. */
 const READ_WORD = /^(search|query|count|listing|filter|lookup|preview|validate|exists|stats|aggregate|suggest|autocomplete)$/i;
 /** First-party hosts that only collect telemetry (rum.brevo.com…). Path words like /events or /log exempt nothing: they can be real data. */
 const TELEMETRY_HOST = /^(rum|telemetry|metrics|analytics|sentry|stats|beacon|collector)\b/i;
@@ -47,6 +47,8 @@ const ANALYTICS_HOST = /(^|\.)(google-analytics\.com|googletagmanager\.com|doubl
 /** Path segments that name an action, not a collection: stripped to find the collection an object lives in. */
 const ACTION_SEGMENT = /^(create|new|add|save|update|edit|duplicate|copy|clone|bulk|batch|import|delete|remove|purge|archive|send\w*|schedule)$/i;
 const COPY_SEGMENT = /^(duplicate|copy|clone)$/i;
+/** POSTs that change many or unknown objects at once: never a create. */
+const CHANGE_SEGMENT = /^(graphql|bulk|batch|import|mass)([-_].*)?$|[-_](update|edit|save|set|move|assign|bulk|batch)$/i;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const TEST_EMAIL_DOMAIN = /@example\.(com|org|net)$/i;
 /** Keys that name objects: id, ids, listId, contact_ids, uuid… */
@@ -87,7 +89,8 @@ function collectionOf(segs: string[]): string {
   return "/" + s.join("/");
 }
 
-const isTestValue = (x: string) => x.startsWith(TEST_PREFIX) || TEST_EMAIL_DOMAIN.test(x.trim());
+/** Test data: an mc-test- value, or an email at example.com/.org/.net (mc-test-1@gmail.com is a real, deliverable address). */
+const isTestValue = (x: string) => (x.includes("@") ? TEST_EMAIL_DOMAIN.test(x.trim()) : x.startsWith(TEST_PREFIX));
 
 /** Values of id-like keys (and every email) anywhere in a JSON value. */
 function idValues(v: unknown, out: string[] = [], depth = 0): string[] {
@@ -105,17 +108,17 @@ type Target = { value: string; collection?: string };
 
 /**
  * The objects a request names: id segments of its path (each with the collection before it), id-like query values,
- * and, when the path names none, the ids and emails in its body.
+ * and the ids and emails in its body.
  */
 function targetsOf(r: GuardRequest, u: URL): Target[] {
   const segs = segmentsOf(u);
   const out: Target[] = [];
   segs.forEach((x, i) => { if (isIdSegment(x)) out.push({ value: x, collection: collectionOf(segs.slice(0, i)) }); });
-  const pathNamesOne = out.length > 0;
   const coll = collectionOf(segs);
   const query = Object.fromEntries(u.searchParams);
   for (const v of idValues(query)) out.push({ value: v, collection: coll });
-  if (!pathNamesOne) for (const v of idValues(parse(r.body))) out.push({ value: v, collection: coll });
+  // Body ids count too, even when the path names an own object: "/folders/900/move {campaignIds:[11]}" moves real campaigns.
+  for (const v of idValues(parse(r.body))) out.push({ value: v, collection: coll });
   return out;
 }
 
@@ -205,7 +208,10 @@ function decide(r: GuardRequest, s: GuardState): GuardDecision {
       const vals = values(parse(r.body));
       if (!vals.some((x) => x.startsWith(TEST_PREFIX))) return block(r, s, `creates must use ${TEST_PREFIX} names`);
       const emails = vals.flatMap((x) => x.match(EMAIL) ?? []).map((e) => e.toLowerCase());
-      if (emails.some((e) => !isTestValue(e) && e !== s.testEmail)) return block(r, s, "creates may hold only test emails (mc-test-…, @example.com) or TEST_EMAIL");
+      if (emails.some((e) => !isTestValue(e) && e !== s.testEmail)) return block(r, s, "creates may hold only test emails (@example.com) or TEST_EMAIL");
+      // A create may point only at the explorer's own objects: {"listId":55} would add to, or move into, a real one.
+      const refs = idValues(parse(r.body)).filter((x) => !x.includes("@"));
+      if (refs.some((x) => !isTestValue(x) && !s.owned.some((o) => o.host === u.host && o.id === x))) return block(r, s, "create that points at an object the explorer did not create");
       return ok;
     }
   }
@@ -217,8 +223,9 @@ function kindOf(r: GuardRequest, u: URL, segs: string[]): Kind {
   if (method === "DELETE" || DESTRUCTIVE.test(decode(u.pathname))) return "destructive";
   if (isSend(method, u, segs)) return "send";
   if (isRead(method)) return "read";
-  if (method === "POST" && segs.some((x) => READ_WORD.test(x) || x.split(/[-_]/).some((p) => READ_WORD.test(p)))) return "read";
   if (method !== "POST") return "change";
+  if (segs.some((x) => CHANGE_SEGMENT.test(x))) return "change";
+  if (segs.some((x) => READ_WORD.test(x))) return "read";
   const ids = segs.filter(isIdSegment);
   if (!ids.length) return "create";
   return COPY_SEGMENT.test(segs[segs.length - 1]) ? "create" : "change";
@@ -259,7 +266,9 @@ export function noteResponse(r: GuardRequest, status: number, body: string | und
     let parsed: unknown;
     try { parsed = body ? JSON.parse(body) : undefined; } catch { return; }
     const collection = collectionOf(segs);
-    for (const id of createdIdsIn(parsed)) {
+    // An id the request itself named (a source, a list it adds to) is never a new object.
+    const named = new Set([...segs, ...u.searchParams.values(), ...values(parse(r.body))]);
+    for (const id of createdIdsIn(parsed).filter((x) => !named.has(x))) {
       s.createdIds.add(id);
       s.owned.push({ host: u.host, collection, id });
     }
