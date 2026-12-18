@@ -1,0 +1,68 @@
+import type { Catalog, Capture, ReplayRun } from "../../server/catalog/schema";
+import type { AuthMethod } from "../../server/connect/authProbe";
+import type { DiscoveryEvent } from "../../server/discovery/job";
+import type { AgentEvent } from "../../server/agent/loop";
+
+export type { Catalog, Capture, ReplayRun, AuthMethod, DiscoveryEvent, AgentEvent };
+export type Status = { apiKey: boolean; session: { connected: boolean; appOrigin?: string }; anthropic: boolean };
+
+async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`);
+  return j as T;
+}
+
+export const api = {
+  probe: (url: string) => req<{ product: string; methods: AuthMethod[]; specUrls: string[]; publicActions: number }>("POST", "/api/probe", { url }),
+  status: (product: string) => req<Status>("GET", `/api/status/${product}`),
+  saveApiKey: (product: string, apiKey: string) => req<{ ok: boolean; validatedWith: string | null; note?: string }>("POST", "/api/connect/apikey", { product, apiKey }),
+  loginStart: (product: string, loginUrl: string) => req<{ loginId: string }>("POST", "/api/connect/login/start", { product, loginUrl }),
+  loginFinish: (loginId: string) => req<{ appOrigin: string; cookieCount: number }>("POST", "/api/connect/login/finish", { loginId }),
+  forget: (product: string, what: "apiKey" | "session") => req("POST", "/api/connect/forget", { product, what }),
+  startDiscovery: (product: string, productUrl: string, mode: "full" | "publicOnly", maxPages?: number) => req<{ jobId: string }>("POST", "/api/discovery", { product, productUrl, mode, maxPages }),
+  cancelDiscovery: (jobId: string) => req("POST", `/api/discovery/${jobId}/cancel`),
+  recordStart: (product: string) => req<{ jobId: string }>("POST", "/api/record/start", { product }),
+  recordStop: (jobId: string) => req("POST", "/api/record/stop", { jobId }),
+  catalog: (product: string) => req<Catalog>("GET", `/api/catalog/${product}`),
+  capture: (product: string, id: string) => req<Capture>("GET", `/api/captures/${product}/${id}`),
+  replay: (product: string, runId: string) => req<ReplayRun>("GET", `/api/replays/${product}/${runId}`),
+  newChat: (product: string) => req<{ chatId: string }>("POST", "/api/chats", { product }),
+  approve: (chatId: string, toolId: string, approve: boolean) => req("POST", `/api/chats/${chatId}/approvals/${toolId}`, { approve }),
+};
+
+export function jobEvents(jobId: string, onEvent: (e: DiscoveryEvent) => void): () => void {
+  const es = new EventSource(`/api/discovery/${jobId}/events`);
+  es.onmessage = (m) => {
+    const e = JSON.parse(m.data) as DiscoveryEvent;
+    onEvent(e);
+    if (e.type === "done" || e.type === "error") es.close();
+  };
+  es.onerror = () => es.close();
+  return () => es.close();
+}
+
+/** POST that answers with text/event-stream (chat turns). */
+export async function sendChat(chatId: string, text: string, onEvent: (e: AgentEvent) => void): Promise<void> {
+  const r = await fetch(`/api/chats/${chatId}/messages`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
+  if (!r.ok || !r.body) {
+    const j = await r.json().catch(() => ({}));
+    onEvent({ type: "error", message: j.error ?? `HTTP ${r.status}` });
+    return;
+  }
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i: number;
+    while ((i = buf.indexOf("\n\n")) >= 0) {
+      const chunk = buf.slice(0, i);
+      buf = buf.slice(i + 2);
+      const data = chunk.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trimStart()).join("\n");
+      if (data) onEvent(JSON.parse(data));
+    }
+  }
+}
