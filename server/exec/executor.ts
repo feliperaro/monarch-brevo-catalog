@@ -27,7 +27,8 @@ export function pickBinding(a: Action, prefer?: "public" | "private"): Binding {
   return a.bindings.find((b) => b.kind === prefer) ?? a.bindings.find((b) => b.kind === "public") ?? a.bindings[0];
 }
 
-function validate(b: Binding, params: Record<string, unknown>): string | null {
+/** Validate params against the binding's input schema, coercing types in place ("3" -> 3); null when valid. */
+export function validateParams(b: Pick<Binding, "inputSchema">, params: Record<string, unknown>): string | null {
   let fn = compiled.get(b.inputSchema as object);
   if (!fn) { fn = ajv.compile(b.inputSchema); compiled.set(b.inputSchema as object, fn); }
   if (fn(params)) return null;
@@ -157,7 +158,7 @@ export async function executeAction(
   const base = { binding: b.kind, truncated: false } as const;
   const emptyReq = { method: b.method, url: `${b.baseUrl}${b.pathTemplate}`, headers: {} };
 
-  const invalid = validate(b, params2);
+  const invalid = validateParams(b, params2);
   if (invalid) return { ...base, ok: false, status: 0, request: emptyReq, body: null, error: { code: "VALIDATION", message: `Invalid params for ${a.id}: ${invalid}. Use describe_action to see the input schema; look up ids with a read action instead of guessing.` } };
 
   const apiKey = b.auth.type === "apiKey" ? deps.vault.get(b.auth.ref) : undefined;
