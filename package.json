@@ -19,6 +19,7 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@anthropic-ai/bedrock-sdk": "^1.4.0",
     "@anthropic-ai/sdk": "^1.22.0",
     "@hono/node-server": "^2.1.13",
     "ajv": "^8.20.0",

@@ -32,6 +32,30 @@ npm run dev            # API on 127.0.0.1:5174, UI on http://127.0.0.1:5173
 2. **Catalog:** click **Run discovery** for the public spec, a read-only crawl and Claude labelling, and follow the phases and live log. Then click **● Record a flow**, do a few real tasks in the window that opens (create a list, create a segment, duplicate a campaign draft, rename a template, change a setting), and click **■ Stop**. Filter by visibility (public / private / both) and replay status. Click an action to see its bindings, input schema, **captures** (redacted request/response) and **replay runs**.
 3. **Chat:** click **New chat (fresh agent)** and ask in plain language. For example: *"Create a contact for Eduardo (eduardo@example.com) and add him to the Newsletter list."* Tool cards show every request and response. A green "verified" chip appears when a write is confirmed by a later read of the same resource: a create by the new id (or a distinctive value it sent) in the read, an update by its new values, a delete by a lookup of the item that answers 404 or no longer contains it. Deletes and sends wait for your approval, and so does any HTTP DELETE request or action whose verb is "other" (a private action's verb comes from Claude's label, so the request method is checked too). Public operations that delete through POST (`deleteHardbounces`, `.../remove`) are catalogued as deletes.
 
+## Run with Docker
+
+The image holds the app, Chromium and a virtual display. The app's browser (login, recording, Claude exploring) shows inside the web page through noVNC, so you can sign in there.
+
+```bash
+npm run setup                      # once, for .env and APP_SECRET (or copy .env.example and fill it in)
+UID=$(id -u) GID=$(id -g) docker compose up --build
+```
+
+Open http://127.0.0.1:5174. Both ports are published on `127.0.0.1` only. The container runs as your user, so `data/` (the encrypted vault) and `catalog/` stay yours and still work with `npm run dev`. Inside the container, Claude needs `ANTHROPIC_API_KEY` in `.env`: an `ant auth login` profile on the host is not visible to it.
+
+## Run on AWS
+
+Claude can run in Amazon Bedrock (AWS credentials, billing and region) instead of the Claude API:
+
+1. In the Bedrock console, request access to Claude Opus 5.5 in your region (`anthropic.claude-opus-5-5`).
+2. In `.env`: `CLAUDE_PROVIDER=bedrock` and `AWS_REGION=us-east-1` (or your region). Leave `ANTHROPIC_API_KEY` empty.
+3. Start one EC2 instance with Docker and an instance role allowed to call `bedrock-mantle:CreateInference` on that model. Copy the repo and `.env`, then run `docker compose up -d`.
+4. Nothing is exposed publicly: reach it through SSH, `ssh -L 5174:127.0.0.1:5174 -L 6080:127.0.0.1:6080 ec2-user@<host>`, then open http://127.0.0.1:5174 on your machine.
+
+On Bedrock the server-side refusal fallback (`fallbacks`) is not available, so a refused request ends that turn. Everything else (the chat agent, structured-output labelling and the explorer's tool runner) uses the same code through `AnthropicBedrockMantle` from `@anthropic-ai/bedrock-sdk`.
+
+A hosted, multi-user version is out of scope on purpose. Each user's vault holds their own session cookies and API key. Hosting it would need per-user isolation of vaults and browsers, real authentication in front of the API, and a review of what may run against other people's accounts. A single-user instance reached over SSH avoids all of that.
+
 ## Proving it end to end
 
 - **Fresh agent + private action:** after discovery, open a new chat and ask for a private-only action (filter the catalog by `private`). The agent calls `execute_action` with `binding: "private"`, which is an HTTP request built from the capture, then verifies with a read. Check the result in the Brevo UI too.

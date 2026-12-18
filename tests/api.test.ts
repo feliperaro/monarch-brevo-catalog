@@ -114,3 +114,9 @@ test("status carries viewerUrl from VIEWER_URL, null without it", async () => {
 test("Host check still refuses a foreign Host when bound to 0.0.0.0", async () => {
   expect((await app.request("/api/status/brevo", { headers: { host: "evil.test" } })).status).toBe(403);
 });
+
+test("on Bedrock, Claude counts as configured when AWS_REGION is set", async () => {
+  const { anthropicConfigured } = await import("../server/app");
+  expect(anthropicConfigured({ CLAUDE_PROVIDER: "bedrock", AWS_REGION: "us-east-1" })).toBe(true);
+  expect(anthropicConfigured({ CLAUDE_PROVIDER: "bedrock", ANTHROPIC_API_KEY: "x" })).toBe(false);
+});

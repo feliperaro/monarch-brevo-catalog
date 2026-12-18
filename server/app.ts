@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { Vault } from "./vault";
 import type { CatalogStore } from "./catalog/store";
 import { CatalogIndex } from "./catalog/search";
-import type { LlmClient } from "./llm";
+import { provider, type LlmClient } from "./llm";
 import { probeAuth } from "./connect/authProbe";
 import { startLogin, finishLogin, cancelLogin, sessionStatus, refs } from "./connect/session";
 import { openApiToActions } from "./discovery/openapi";
@@ -40,6 +40,8 @@ function anthropicConfigDir(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): 
 }
 
 export function anthropicConfigured(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): boolean {
+  // Bedrock credentials come from the AWS chain (often an instance role), which cannot be checked without a call.
+  if (provider(env) === "bedrock") return Boolean(env.AWS_REGION?.trim());
   if (env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN) return true;
   const dir = anthropicConfigDir(env, platform);
   return Boolean(dir && existsSync(dir));
