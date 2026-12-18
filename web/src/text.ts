@@ -8,7 +8,9 @@ const strip = (s: string) => s.replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").tr
  */
 export function plainBlocks(md: string): TextBlock[] {
   const out: TextBlock[] = [];
-  for (const raw of md.split(/\n/)) {
+  // A bold "Heading:" that does not follow a sentence end ("…ids **Key info:** - …") starts its own block.
+  const lines = md.replace(/([^.!?:\s])\s+(\*\*|__)([^*_\n]+:)\2/g, "$1\n$3").split(/\n/);
+  for (const raw of lines) {
     const line = strip(raw);
     if (!line) continue;
     const item = line.match(/^[-*]\s+(.*)$/);

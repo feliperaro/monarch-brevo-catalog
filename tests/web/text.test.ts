@@ -17,3 +17,10 @@ test("hyphenated words and ranges are not list items", () => {
   expect(plainBlocks("Double opt-in for e-mail, 1 - 10 items")).toEqual([{ kind: "p", text: "Double opt-in for e-mail, 1 - 10 items" }]);
   expect(plainBlocks("")).toEqual([]);
 });
+
+test("a bold heading inside an inline list starts a new paragraph", () => {
+  expect(plainBlocks("Use this to: - Get info - Access ids **Key information returned:** - Account details")).toEqual([
+    { kind: "p", text: "Use this to:" }, { kind: "li", text: "Get info" }, { kind: "li", text: "Access ids" },
+    { kind: "p", text: "Key information returned:" }, { kind: "li", text: "Account details" },
+  ]);
+});
