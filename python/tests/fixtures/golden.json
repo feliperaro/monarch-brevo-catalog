@@ -4002,6 +4002,47 @@
         }
       },
       "expected": true
+    },
+    {
+      "name": "delete: targeted empty text body",
+      "input": {
+        "name": "delete: targeted empty text body",
+        "write": {
+          "params": {
+            "id": 77
+          },
+          "resource": "contacts",
+          "verb": "delete"
+        },
+        "read": {
+          "body": "",
+          "resource": "contacts",
+          "params": {
+            "id": 77
+          }
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "create: null status",
+      "input": {
+        "name": "create: null status",
+        "write": {
+          "params": {
+            "email": "mc-test-3@example.com"
+          },
+          "resource": "contacts"
+        },
+        "read": {
+          "body": {
+            "email": "mc-test-3@example.com"
+          },
+          "resource": "contacts",
+          "status": null
+        }
+      },
+      "expected": false
     }
   ],
   "redact": [
@@ -4220,7 +4261,7 @@
   ],
   "vault": {
     "keyHex": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
-    "fileText": "{\"iv\":\"vd8G4Ty1A097dvpF\",\"tag\":\"ZU6+MERLX34JnhM8bxH6pg==\",\"data\":\"3fn69eN5KfLE+kDRGTX+6JFjJgzEYKPftCzzr9sblRxvHIgDZPOr1USEaSt0fRCutYPxGzvdeEJD/WcD0WHeFB1qnz2myr+arqSSJjNHrea94/wma85c49OCJUrS4HxHyaGp72RLp0uCDThoeDSCM3wFbYUXnYeRGB62SfQGoDF7yOzXWC4r6wsCAbK0wQ1OdA35pndfY1idDGvI6KA30IyfMXUVrjr70zPkmJc4UNTJYP31GxhORSjzXCSycj67eESvPCycLI9UvB4cE3pnMP9iwgSHMZIOBZUb5tNyFi78QwY4pr/vZKnhnQXwZ3Sd9eqB2T+3txBT9MfTc7l6c36jZUqo8UJuQzOdIvqfy75LSBM6Py6sg7gzfjgbGRxrMnFwn2O7MrUOwBttjGivDgNzFk79groeqyRa9eUhqfC117efev7BO23iOzmiUqZ493/RRLzJyNY6vNiHa8U2gIBTWjOWyAZHr85oBjQVjAuGWJ4pV/6sgiFBfx6qv+pGvguQBcM12eR1mS2JCL1bX4hqhTlm8JX2pnWHMQYnQKIkAgaSIJq1PpNyvEURNr3/mHj657eTYpJ0/1SnFE1wuxCYz1wnnto9QotUf7U4lylKaxfng8fIUcczcUbs4xkAUsM0X7e4IAAZ+YT+CPTAP+14NPVAXCpJRfAAb0SU6dJmIaZdBUj3gUp3L7dWA5afknso7e2RGVwWdgX6QC0kQR/tzmYqcMJUMuzyicHYTrb7Fyd5vvS0FC1EhErtCzDaO3uLezD5jurmtvpcIFf06u/sOhoTrZrZPGexAl7nQICWOdxLjaPk33iAII5mT0YCmTY3EmKAu0O0XIjSUks94DP/ym09KYnDXgw8Ld7swnPzK1/IaIkjfir2YFnmkG4duts6xZTNoa0pYPDd+CilD7n1k76AbIaMk8FffQzyNMjn4L7X/qEivlBvXw7pLAwyUM1BCRCPIhXTjgk3BYyFi8kC6kk3F/XpN2uGGo/wwErKGvTIbn3G2N5jYJFnr5jS4iXEljlOvLfkwEPX5ZHf8LOtTxmaD50pKBn5fCStpSubx9VomGL1W6OMnyC/xfkTVJYgzW4RVyzc7GASjD6mHplZmsL2q6HrSCPrzP9rJNN0J81UtrKvpwPiQqJwmpj3hlbcaedkygRWtmG1an7piqAFrq0u5+KkeC8uu1wbrTJgLlOPsKuPY0GaPlN2sIIHInekkZQqAGbwGqXPMQcKpdrikWcABo6o540RGOONpYLFNUZ+evU5MOx2BJeeCVU8hDZHK1/ggeR4oJztHqYR8jCyuchSu8GfwNiXIrYdZwyyjSs3fUweA0gQoV5l\"}",
+    "fileText": "{\"iv\":\"KSu9x44I6mooYq3W\",\"tag\":\"cA+24iA2XkIHWum8OyPwTg==\",\"data\":\"uWHyXXMOmi83NIOm5av87eFUZXLZCGnvKyriG/3VfP07KZXPmv/jJcNzw3j+ZmroVG8+93k7W1L5poFcCynMbUVCOfVfuenG2vTrfi9gX5TTTTNf/c2OA8mIIVPOXIyvJ5vNlIAtPOIQQUrScY+ngcBUvb5bVSqauTeApRJihehmcZBF/LUr99eCuLTzfW5r/4Uh1kKDN/BKd6oOW+VFOJJ8H4S1jHcVHrIyA1NhnjgAKca3Hf6khbKHFiE5FUHeFmXmCrbd22ujtHmrB/0E7QkDyoeu60M4J9p4IxYGnjErbVoSEbMOty4xOWaCLw4obw2ZNpPHyc00j1YTSJwmMefzGqInX5mS0ukSa9Kd5pVOOQ4woHDHcBlM5XpvltdLFhAkTA5YSvend5AJpT0BS8eC1I5756w/TElIZjHKlO2zSujImw5qa+vZbxpwUNSeDpQd7GCx0fcN+oJVBk3G4rFOmDtr/M/FhfxBA8Szy8P2rsdcz1RzrNFOeQVxl1IyWpxX+n9EmcbtKruICYvlyKhupWkIGGeDWZbDiJ3oAJagGlZp9/5knwbSL8shW8OlzPb74kDTgljCod+tO/S0/p23pZZT6z7QhiYXXGn2OZFhIXK0xYMz+BRNOz74zGRGdMkqJ4BL8wYcyCBIBk95IcrSF9Nw4F8OjC4ykgpcMrQofJ1uRpggPIe7zzcyjTFTu1M+RLYEy9GS4DU2WF9MSqZQC6ah0pd7cllBY6c7BzRLi2kOEVObOz4HC1pRpV7RlQpoS4Ua+ebvd6xnDQCBKrSQ0twAruqsHc72nwdqtugHHxiE4OMiATGEi+wTE7jcEXKpbDlR8zms89YVtCX0sCUJVaEtkT0baW5SDuaQiUwqKsI8oM5NjA1GuTbdTNRuayrqdEx795h5AQyEAbOzbd5nwlF8XUf5nVIntLYtL8NVRmdkU3gZOS/2kEWsNiLVItIoqQtYFLsZ2ZZeKxoZxBpmTdunP22PbFzGXSN0cB/UHqzD2L83iT7IG/T67M/Bre86bEItZ5l/pb6ZVYh2Pyn7rD4m1xK+WjkRMV6ZRu1GyMnoafgYTJgWB+Hv4ahMC8cu9gYCkO+5cEGgjDVJIN65oOV0Yz6AieOMwhr4PH5eGLlv94PegYiUgyMfkFrAXc95mDt2HfIdpY+Fp8gJ8/+jiek0ncdRyPkpaFQ9n5/jEAnmxVYC040VCioMsWwiTouiQctkaBEF5RJd4FHi9j+SvJcze8BC0W0zbjQzbY05kftNcB8xM9GRVVtqaZ0bMGo65xzUes825w2yiqVhu3gJExPPh5yj8Pr3PhsnyOxAHIIjwFG1orrhCAAb\"}",
     "expected": {
       "brevo:apiKey": "xkeysib-THEKEY-fake-for-golden-tests",
       "brevo:storageState": "{\"cookies\":[{\"name\":\"XSRF-TOKEN\",\"value\":\"csrf-fake-111\",\"domain\":\".brevo.com\",\"path\":\"/\",\"expires\":-1,\"httpOnly\":false,\"secure\":true,\"sameSite\":\"Lax\"},{\"name\":\"sid\",\"value\":\"sid-fake-222\",\"domain\":\"app.brevo.com\",\"path\":\"/api\",\"expires\":4102444800,\"httpOnly\":true,\"secure\":true,\"sameSite\":\"Lax\"},{\"name\":\"old\",\"value\":\"old-fake-333\",\"domain\":\".brevo.com\",\"path\":\"/\",\"expires\":1000,\"httpOnly\":true,\"secure\":true,\"sameSite\":\"Lax\"},{\"name\":\"other\",\"value\":\"other-fake-444\",\"domain\":\"evil.example.com\",\"path\":\"/\",\"expires\":-1,\"httpOnly\":true,\"secure\":false,\"sameSite\":\"Lax\"}],\"origins\":[{\"origin\":\"https://app.brevo.com\",\"localStorage\":[{\"name\":\"authToken\",\"value\":\"tok-fake-555\"},{\"name\":\"theme\",\"value\":\"dark-mode\"}]}]}",

@@ -264,6 +264,8 @@ export const verifyCases: { name: string; write: object; read: object }[] = [
   { name: "delete: targeted array without the id", write: w({ id: 77 }, { verb: "delete" }), read: r({ lists: [{ id: 78 }] }, { params: { id: 77 } }) },
   { name: "delete: targeted array with the id", write: w({ id: 77 }, { verb: "delete" }), read: r({ lists: [{ id: 77 }] }, { params: { id: 77 } }) },
   { name: "resource case-insensitive", write: w({ email }), read: { body: { email }, resource: "Contacts" } },
+  { name: "delete: targeted empty text body", write: w({ id: 77 }, { verb: "delete" }), read: r("", { params: { id: 77 } }) },
+  { name: "create: null status", write: w({ email }), read: r({ email }, { status: null }) },
 ];
 
 const KNOWN = ["secretvalue123", "abc"];
