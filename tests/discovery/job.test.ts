@@ -102,3 +102,17 @@ test("guided recording: stop() processes what was recorded and refreshes the ses
   expect((await store.load()).actions.some((a) => a.id === "segments.create")).toBe(true);
   expect(vault.get("brevo:storageState")).toContain("fresh");
 });
+
+test("saved captures carry request test values and response shapes only", async () => {
+  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps);
+  await finished(job);
+  const d = join(dir, "catalog", "captures");
+  const caps = readdirSync(d).map((f) => JSON.parse(readFileSync(join(d, f), "utf8")));
+  expect(caps.length).toBeGreaterThan(0);
+  for (const cap of caps) {
+    expect(JSON.stringify(cap.response.bodySample ?? null)).not.toMatch(/Newsletter|VIP|Openers|Clickers/);
+    expect(JSON.stringify(cap.request.body ?? null)).not.toMatch(/Openers|Clickers/);
+  }
+  const seg = caps.find((c) => c.request.url.endsWith("/api/segments"));
+  expect(seg.response.bodySample).toEqual({ id: "<integer>", name: "<string>" });
+});

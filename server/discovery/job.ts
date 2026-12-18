@@ -8,6 +8,7 @@ import type { LlmClient } from "../llm";
 import { loadStorageState, refs, type StorageState } from "../connect/session";
 import { findOpenApiSpecs, openApiToActions, type OpenAPIDoc } from "./openapi";
 import { crawl, startGuidedRecording } from "./crawler";
+import { keepTestValues, shapeOf } from "../catalog/shape";
 import { clusterExchanges, parsedRequestBody, parsedResponseBody, type Cluster, type RawExchange } from "./normalize";
 import { bodySecretRecipes, headerRecipes, urlSecretRecipes } from "./authRecipe";
 import { clusterToAction, labelCluster, mapLimit, type Label } from "./label";
@@ -66,8 +67,9 @@ function captureFrom(e: RawExchange, clusterKey: string, i: number): Capture {
   const resBody = parsedResponseBody(e);
   return {
     id, at: e.at, pageUrl: e.pageUrl,
-    request: { method: e.method, url: e.url, headers: e.requestHeaders, ...(reqBody !== undefined ? { body: reqBody } : {}) },
-    response: { status: e.status, contentType: ct, ...(resBody !== undefined ? { bodySample: sample(resBody) } : {}) },
+    // Committed evidence: what was sent (test values only) and the shape of the answer, never the user's data.
+    request: { method: e.method, url: e.url, headers: e.requestHeaders, ...(reqBody !== undefined ? { body: keepTestValues(reqBody) } : {}) },
+    response: { status: e.status, contentType: ct, ...(resBody !== undefined ? { bodySample: shapeOf(sample(resBody)) } : {}) },
   };
 }
 

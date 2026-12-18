@@ -9,7 +9,8 @@ import { MAX_RESULT_CHARS, pickBinding, truncate } from "../exec/executor";
 import { model, type LlmClient } from "../llm";
 import { TOOLS, describeTool, searchTool } from "./tools";
 import { systemPrompt } from "./prompt";
-import { isVerifiedBy } from "./verify";
+import { verificationEvidence } from "./verify";
+import { shapeOf } from "../catalog/shape";
 
 type BetaMessageParam = Anthropic.Beta.Messages.BetaMessageParam;
 type ToolResult = Anthropic.Beta.Messages.BetaToolResultBlockParam;
@@ -106,7 +107,8 @@ async function runTool(chat: ChatState, block: Anthropic.Beta.Messages.BetaToolU
   }
   const known = expandSecrets(deps.secrets?.() ?? []);
   // Redact by key on the whole body first, then cut: cutting first would turn it into a string with nothing left to redact by key.
-  const storedBody = truncate(redactValue(r.rawBody !== undefined ? r.rawBody : r.body, known)).body;
+  // Committed replays keep the shape of the answer, not the user's data; verification below uses the full body in memory.
+  const storedBody = truncate(shapeOf(redactValue(r.rawBody !== undefined ? r.rawBody : r.body, known))).body;
   const run: ReplayRun = {
     runId: randomUUID(), chatId: chat.id, at: new Date().toISOString(), actionId: action.id, binding: r.binding, freshAgent: true,
     params: redactValue(params, known), request: r.request, response: { status: r.status, body: storedBody }, ok: r.ok,
@@ -123,8 +125,11 @@ async function runTool(chat: ChatState, block: Anthropic.Beta.Messages.BetaToolU
     for (const w of chat.writes) {
       if (!r.ok && w.verb !== "delete") continue;
       const wr = chat.runs.find((x) => x.runId === w.runId)!;
-      if (wr.verifiedBy || !isVerifiedBy(w, read)) continue;
+      if (wr.verifiedBy) continue;
+      const evidence = verificationEvidence(w, read);
+      if (evidence === null) continue;
       wr.verifiedBy = { runId: run.runId, actionId: action.id };
+      wr.evidence = evidence;
       await deps.store.saveReplay(wr);
       await deps.store.recordReplay(w.actionId, { runId: wr.runId, at: wr.at, ok: true, freshAgent: true, verified: true, binding: wr.binding });
       deps.emit({ type: "verified", writeRunId: wr.runId, readRunId: run.runId, writeActionId: w.actionId, readActionId: action.id });

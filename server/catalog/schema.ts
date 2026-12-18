@@ -100,6 +100,8 @@ export const ReplayRunSchema = z.object({
   response: z.object({ status: z.number(), body: z.unknown() }),
   ok: z.boolean(),
   verifiedBy: z.object({ runId: z.string(), actionId: z.string() }).optional(),
+  /** The distinctive test value (or id) in the verifying read that proved the write. */
+  evidence: z.string().optional(),
 });
 
 export type Visibility = z.infer<typeof VisibilitySchema>;

@@ -140,7 +140,8 @@ function Detail({ product, a, onClose }: { product: string; a: Action; onClose: 
           <li key={r.runId}><button className="small" onClick={async () => setShown({ title: `Replay ${r.runId}`, data: await api.replay(product, r.runId) })}>{r.at.slice(0, 19).replace("T", " ")}</button>{" "}{r.binding ? <span className="muted">{r.binding} · </span> : null}
             {r.ok ? "ok" : "failed"}{r.verified ? " · verified ✓" : ""}{r.freshAgent ? " · fresh agent" : ""}</li>))}</ul>
       )}
-      {shown && <><h4>{shown.title}</h4><pre>{JSON.stringify(shown.data, null, 2)}</pre></>}
+      {shown && <><h4>{shown.title}</h4>{"verifiedBy" in shown.data && shown.data.verifiedBy && (
+        <p className="small">verified by {shown.data.verifiedBy.actionId}{shown.data.evidence ? `: ${shown.data.evidence}` : ""}</p>)}<pre>{JSON.stringify(shown.data, null, 2)}</pre></>}
     </aside>
   );
 }

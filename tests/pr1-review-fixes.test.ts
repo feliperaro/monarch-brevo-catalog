@@ -131,7 +131,8 @@ describe("E · large responses keep key-based redaction", () => {
     const { store } = await chatOnce(a, {}, (x, p) => executeAction(x, p, { vault, product: "brevo", fetch: fetchFn }));
     const raw = JSON.stringify(await store.listReplays());
     expect(raw).not.toContain("plain-token-value-zz");
-    expect(raw).toContain("truncated");
+    // Replays now store the shape of the answer (Task 2 of the explorer plan): small, so no longer cut.
+    expect((await store.listReplays())[0].response.body).toEqual({ token: "<string>", items: ["<string>"] });
   });
 });
 
