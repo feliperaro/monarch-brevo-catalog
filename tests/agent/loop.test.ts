@@ -143,3 +143,14 @@ test("stored replay body is a shape, yet the write is verified with evidence", a
   expect(read.response.body).toEqual({ contacts: [{ email: "<string>", firstName: "<string>" }] });
   expect(write).toMatchObject({ verifiedBy: { actionId: "contacts.getContactInfo" }, evidence: "eduardo@example.com" });
 });
+
+test("chat.usage adds up every response's tokens", async () => {
+  const usage = { input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 50 };
+  const { client } = scriptedClient([
+    { ...toolUse("search_catalog", { query: "contact" }), usage },
+    { ...endTurn("done"), usage },
+  ]);
+  const chat = newChat("brevo");
+  await runAgentTurn(chat, "find contacts", { ...deps, client });
+  expect(chat.usage).toEqual({ input: 200, output: 20, cacheRead: 100 });
+});

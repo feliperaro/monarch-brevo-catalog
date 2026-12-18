@@ -10,6 +10,7 @@ import { fallbackParams, model, type LlmClient } from "../llm";
 import { TOOLS, describeTool, searchTool } from "./tools";
 import { systemPrompt } from "./prompt";
 import { verificationEvidence } from "./verify";
+import type { Usage } from "./cost";
 import { shapeOf } from "../catalog/shape";
 
 type BetaMessageParam = Anthropic.Beta.Messages.BetaMessageParam;
@@ -19,6 +20,8 @@ export type ChatState = {
   id: string; product: string; createdAt: string; messages: BetaMessageParam[]; runs: ReplayRun[];
   /** in-memory only: unredacted params of successful writes, for verification */
   writes: { runId: string; actionId: string; verb: string; resource: string; params: unknown; responseBody: unknown }[];
+  /** Tokens across every model response of this chat (input excludes cache reads, as the API reports it). */
+  usage: Usage;
 };
 
 export type AgentEvent =
@@ -43,7 +46,7 @@ const MAX_ITERATIONS = 25;
 const NEEDS_APPROVAL = new Set(["delete", "send"]);
 
 export function newChat(product: string): ChatState {
-  return { id: randomUUID(), product, createdAt: new Date().toISOString(), messages: [], runs: [], writes: [] };
+  return { id: randomUUID(), product, createdAt: new Date().toISOString(), messages: [], runs: [], writes: [], usage: { input: 0, output: 0, cacheRead: 0 } };
 }
 
 /** For runs that must not change anything (the replay suite without --writes): only read actions reach the product. */
@@ -154,6 +157,9 @@ export async function runAgentTurn(chat: ChatState, userText: string, deps: Agen
         ...fallbackParams(),
         output_config: { effort: "medium" }, cache_control: { type: "ephemeral" },
       });
+      chat.usage.input += res.usage?.input_tokens ?? 0;
+      chat.usage.output += res.usage?.output_tokens ?? 0;
+      chat.usage.cacheRead += res.usage?.cache_read_input_tokens ?? 0;
       if (res.stop_reason === "refusal") {
         deps.emit({ type: "error", message: "The model declined this request." });
         return;

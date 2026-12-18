@@ -16,6 +16,7 @@ import { CatalogIndex } from "../server/catalog/search";
 import { createClient } from "../server/llm";
 import { executeAction } from "../server/exec/executor";
 import { newChat, readsOnly, runAgentTurn } from "../server/agent/loop";
+import { estimateCostUsd, type Usage } from "../server/agent/cost";
 import type { Action, ReplayRun } from "../server/catalog/schema";
 
 loadEnv();
@@ -41,7 +42,7 @@ const selected = catalog.actions
   .slice(0, only ? undefined : limit);
 
 console.log(`Replaying ${selected.length} actions with fresh agents…`);
-const rows: { a: Action; run?: ReplayRun; answer: string }[] = [];
+const rows: { a: Action; run?: ReplayRun; answer: string; usage: Usage; seconds: number }[] = [];
 for (const [i, a] of selected.entries()) {
   const chat = newChat(product);
   let answer = "";
@@ -50,6 +51,7 @@ for (const [i, a] of selected.entries()) {
     `If it needs ids or other inputs, look them up with read actions first, or pick sensible test values. ` +
     `For anything you create, use names prefixed "mc-test-" and emails at example.com. After a write, verify it with a read action. ` +
     `Finish with one line: "RESULT: ok" or "RESULT: failed - <reason>".`;
+  const started = Date.now();
   await runAgentTurn(chat, prompt, {
     client, index, store,
     // Without --writes nothing but reads reaches Brevo, whatever the agent decides to call along the way.
@@ -60,8 +62,18 @@ for (const [i, a] of selected.entries()) {
   });
   const runs = chat.runs.filter((r) => r.actionId === a.id);
   const run = runs.find((r) => r.verifiedBy) ?? runs.find((r) => r.ok) ?? runs.at(-1);
-  rows.push({ a, run, answer: answer.split("\n").filter(Boolean).at(-1) ?? "" });
+  rows.push({ a, run, answer: answer.split("\n").filter(Boolean).at(-1) ?? "", usage: chat.usage, seconds: (Date.now() - started) / 1000 });
   console.log(`[${i + 1}/${selected.length}] ${a.id}: ${run ? (run.ok ? "ok" : "failed") : "not executed"}${run?.verifiedBy || (run?.ok && a.verb === "read") ? " ✓" : ""}`);
+}
+
+/** Success = the action ran and, for a write, a later read verified it. */
+function totalsLine(rs: typeof rows): string {
+  const ok = rs.filter(({ a, run }) => run?.ok && (a.verb === "read" || run.verifiedBy)).length;
+  const u = rs.reduce((t, r) => ({ input: t.input + r.usage.input, output: t.output + r.usage.output, cacheRead: t.cacheRead + r.usage.cacheRead }), { input: 0, output: 0, cacheRead: 0 });
+  const secs = rs.reduce((t, r) => t + r.seconds, 0);
+  const pct = rs.length ? Math.round((100 * ok) / rs.length) : 0;
+  const per = rs.length ? (secs / rs.length).toFixed(1) : "0";
+  return `**Totals:** ${ok}/${rs.length} succeeded (${pct}%) · ${u.input + u.cacheRead} tokens in (${u.cacheRead} from cache) / ${u.output} out · est. $${estimateCostUsd(u).toFixed(2)} at Claude Opus 5.5 rates · ${secs.toFixed(0)} s (${per} s per action)`;
 }
 
 const fresh = await store.load();
@@ -74,12 +86,14 @@ const lines = [
   "",
   `Catalog: ${fresh.actions.length} actions · verified ${fresh.actions.filter((a) => a.replay.status === "verified").length} · failed ${fresh.actions.filter((a) => a.replay.status === "failed").length}`,
   "",
-  "| Action | Visibility | Verb | Binding used | Result | Verified by | Status per binding | Replay run | Captures | Agent's last line |",
-  "|---|---|---|---|---|---|---|---|---|---|",
-  ...rows.map(({ a, run, answer }) => {
+  "| Action | Visibility | Verb | Binding used | Result | Verified by | Status per binding | Replay run | Captures | tokens in/out | est. $ | seconds | Agent's last line |",
+  "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+  ...rows.map(({ a, run, answer, usage, seconds }) => {
     const caps = a.bindings.flatMap((b) => (b.source.type === "capture" ? b.source.captureIds : []));
-    return `| ${cell(a.name)} (\`${a.id}\`) | ${a.visibility} | ${a.verb} | ${run?.binding ?? "-"} | ${run ? (run.ok ? "ok" : `failed (${run.response.status})`) : "not executed"} | ${run?.verifiedBy ? `\`${run.verifiedBy.actionId}\`` : run?.ok && a.verb === "read" ? "(read)" : "-"} | ${Object.entries(fresh.actions.find((x) => x.id === a.id)?.replay.byBinding ?? {}).map(([k, v]) => `${k}: ${v}`).join(", ")} | ${run ? `[${run.runId.slice(0, 8)}](replays/${run.runId}.json)` : "-"} | ${caps.map((c) => `[${c.slice(-6)}](captures/${c}.json)`).join(" ") || "-"} | ${cell(answer)} |`;
+    return `| ${cell(a.name)} (\`${a.id}\`) | ${a.visibility} | ${a.verb} | ${run?.binding ?? "-"} | ${run ? (run.ok ? "ok" : `failed (${run.response.status})`) : "not executed"} | ${run?.verifiedBy ? `\`${run.verifiedBy.actionId}\`` : run?.ok && a.verb === "read" ? "(read)" : "-"} | ${Object.entries(fresh.actions.find((x) => x.id === a.id)?.replay.byBinding ?? {}).map(([k, v]) => `${k}: ${v}`).join(", ")} | ${run ? `[${run.runId.slice(0, 8)}](replays/${run.runId}.json)` : "-"} | ${caps.map((c) => `[${c.slice(-6)}](captures/${c}.json)`).join(" ") || "-"} | ${usage.input + usage.cacheRead}/${usage.output} | ${estimateCostUsd(usage).toFixed(3)} | ${seconds.toFixed(1)} | ${cell(answer)} |`;
   }),
+  "",
+  totalsLine(rows),
   "",
   `Status after this run: ${[...status.values()].filter((s) => s === "verified").length} actions verified in total.`,
 ];
