@@ -83,18 +83,21 @@ export function openApiToActions(spec: OpenAPIDoc, opts: { product: string; docs
       const properties: Record<string, JSONSchema7> = {};
       const required: string[] = [];
       const params: ParamMapping[] = [];
-      for (const p of [...(item.parameters ?? []), ...(op.parameters ?? [])].map((x: any) => (x.$ref ? resolveSchema(spec, x) : x)) as any[]) {
+      // Path-level parameters apply to every operation; an operation-level one with the same name and location overrides it.
+      const merged = new Map<string, any>();
+      for (const p of [...(item.parameters ?? []), ...(op.parameters ?? [])].map((x: any) => (x.$ref ? resolveSchema(spec, x) : x)) as any[]) merged.set(`${p.in} ${p.name}`, p);
+      for (const p of merged.values()) {
         if (p.in !== "path" && p.in !== "query") continue;
         properties[p.name] = { ...resolveSchema(spec, p.schema ?? { type: "string" }), ...(p.description ? { description: p.description } : {}) };
-        if (p.required || p.in === "path") required.push(p.name);
-        params.push({ name: p.name, in: p.in, pointer: p.name });
+        if ((p.required || p.in === "path") && !required.includes(p.name)) required.push(p.name);
+        if (!params.some((x) => x.name === p.name)) params.push({ name: p.name, in: p.in, pointer: p.name });
       }
 
       let contentType: Binding["contentType"];
       const content = op.requestBody?.content ?? {};
       const media = content["application/json"] ? "application/json" : Object.keys(content)[0];
       if (media) {
-        contentType = media === "multipart/form-data" || media === "application/x-www-form-urlencoded" ? "form" : "json";
+        contentType = media === "multipart/form-data" ? "multipart" : media === "application/x-www-form-urlencoded" ? "form" : "json";
         const body = resolveSchema(spec, content[media].schema ?? {});
         if (body.properties && Object.keys(body.properties).length) {
           for (const [k, v] of Object.entries(body.properties)) {

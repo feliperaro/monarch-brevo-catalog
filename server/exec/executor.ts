@@ -125,9 +125,9 @@ export function buildRequest(b: Binding, params: Record<string, unknown>, creds:
 
   let payload: BodyInit | undefined;
   if (body !== undefined && b.method !== "GET") {
-    if (b.contentType === "form" && body && typeof body === "object") {
+    if ((b.contentType === "form" || b.contentType === "multipart") && body && typeof body === "object") {
       const entries = Object.entries(body as Record<string, unknown>).map(([k, v]) => [k, typeof v === "object" ? JSON.stringify(v) : String(v)]);
-      if (b.kind === "public") { const fd = new FormData(); entries.forEach(([k, v]) => fd.append(k, v)); payload = fd; headers.delete("content-type"); }
+      if (b.contentType === "multipart") { const fd = new FormData(); entries.forEach(([k, v]) => fd.append(k, v)); payload = fd; headers.delete("content-type"); }
       else { payload = new URLSearchParams(entries).toString(); headers.set("content-type", "application/x-www-form-urlencoded"); }
     } else {
       payload = JSON.stringify(body);

@@ -1,6 +1,6 @@
 {
   "product": "brevo",
-  "generatedAt": "2026-12-17T23:53:43.951Z",
+  "generatedAt": "2026-12-18T00:11:23.999Z",
   "actions": [
     {
       "id": "account.getAccount",
@@ -3654,7 +3654,7 @@
           "method": "POST",
           "baseUrl": "https://api.brevo.com/v3",
           "pathTemplate": "/companies/import",
-          "contentType": "form",
+          "contentType": "multipart",
           "auth": {
             "type": "apiKey",
             "header": "api-key",
@@ -9314,7 +9314,7 @@
           "method": "POST",
           "baseUrl": "https://api.brevo.com/v3",
           "pathTemplate": "/crm/deals/import",
-          "contentType": "form",
+          "contentType": "multipart",
           "auth": {
             "type": "apiKey",
             "header": "api-key",
@@ -16228,7 +16228,7 @@
           "method": "POST",
           "baseUrl": "https://api.brevo.com/v3",
           "pathTemplate": "/crm/files",
-          "contentType": "form",
+          "contentType": "multipart",
           "auth": {
             "type": "apiKey",
             "header": "api-key",

@@ -95,7 +95,7 @@ test("verbs use the same rule as OpenAPI (POST …/remove is a delete); ids are 
   expect(new Set(ids).size).toBe(ids.length);
   expect(ids.some((id) => id.startsWith("reseller.getAChildAccountsDetails"))).toBe(false); // same operation as an existing action
   const upload = actions.find((a) => a.bindings[0].pathTemplate === "/files")!;
-  expect(upload.bindings[0].contentType).toBe("form");
+  expect(upload.bindings[0].contentType).toBe("multipart");
 });
 
 test("an imported action builds a real Brevo request and shows its source to the agent", () => {

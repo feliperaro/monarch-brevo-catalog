@@ -1,6 +1,7 @@
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { createHash, randomUUID } from "node:crypto";
 import type { Vault } from "../vault";
+import { registrableDomain } from "../config";
 
 export type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
 
@@ -50,29 +51,53 @@ export function loadStorageState(product: string, vault: Vault): StorageState | 
   return raw ? JSON.parse(raw) : undefined;
 }
 
-type Pending = { product: string; browser: Browser; context: BrowserContext; page: Page; loginHost: string };
+type Pending = { product: string; browser: Browser; context: BrowserContext; page: Page; loginHost: string; loginUrl: string };
 const pending = new Map<string, Pending>();
 
 /** Opens a visible browser on the login page. The user signs in themselves (handles 2FA, captchas, SSO). */
-export async function startLogin(product: string, loginUrl: string): Promise<{ loginId: string }> {
-  const browser = await chromium.launch({ headless: false });
-  const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
-  const page = await context.newPage();
-  await page.goto(loginUrl, { waitUntil: "domcontentloaded", timeout: 60_000 }).catch(() => undefined);
-  const loginId = randomUUID();
-  pending.set(loginId, { product, browser, context, page, loginHost: new URL(loginUrl).hostname });
-  browser.on("disconnected", () => pending.delete(loginId));
-  return { loginId };
+export async function startLogin(product: string, loginUrl: string, launch: () => Promise<Browser> = () => chromium.launch({ headless: false })): Promise<{ loginId: string }> {
+  // Check the URL before a window opens: a window opened for a bad URL would be left with nothing to close it.
+  let url: URL;
+  try { url = new URL(loginUrl); } catch { throw new Error(`Not a valid login URL: "${loginUrl}". Use a full address such as https://login.example.com/`); }
+  if (!/^https?:$/.test(url.protocol)) throw new Error(`Not a valid login URL: "${loginUrl}" (needs http or https).`);
+  const browser = await launch();
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+    const page = await context.newPage();
+    await page.goto(url.toString(), { waitUntil: "domcontentloaded", timeout: 60_000 }).catch(() => undefined);
+    const loginId = randomUUID();
+    pending.set(loginId, { product, browser, context, page, loginHost: url.hostname, loginUrl: url.toString() });
+    browser.on("disconnected", () => pending.delete(loginId));
+    return { loginId };
+  } catch (e) {
+    await browser.close().catch(() => undefined);
+    throw e;
+  }
+}
+
+/**
+ * The app page to take the session origin from: the most recent http(s) page on the product's domain that has left the
+ * login host. Blank tabs, browser error pages and SSO popups (accounts.google.com…) never count.
+ */
+export function pickAppPage(urls: string[], loginUrl: string): string | undefined {
+  const login = new URL(loginUrl);
+  const domain = registrableDomain(login.toString());
+  return [...urls].reverse().find((u) => {
+    try {
+      const x = new URL(u);
+      return /^https?:$/.test(x.protocol) && x.hostname !== login.hostname && registrableDomain(x.toString()) === domain;
+    } catch { return false; }
+  });
 }
 
 /** Saves the signed-in session (cookies + localStorage) into the vault and closes the window. */
 export async function finishLogin(loginId: string, vault: Vault): Promise<{ appOrigin: string; cookieCount: number }> {
   const p = pending.get(loginId);
   if (!p) throw new Error("login window not found: it was closed or the server restarted. Start again.");
-  // Use the most recently opened page that has left the login host (SSO flows can open popups).
-  const pages = p.context.pages();
-  const page = [...pages].reverse().find((x) => { try { return new URL(x.url()).hostname !== p.loginHost; } catch { return false; } }) ?? p.page;
-  const appOrigin = new URL(page.url()).origin;
+  // The product's own app page, not a blank tab or an SSO popup that is still open.
+  const appUrl = pickAppPage(p.context.pages().map((x) => x.url()), p.loginUrl);
+  if (!appUrl) throw new Error(`No page of ${registrableDomain(p.loginUrl)} outside the login page is open in the login window. Finish signing in until the app shows, then click "I'm signed in" again.`);
+  const appOrigin = new URL(appUrl).origin;
   const state = await p.context.storageState();
   await vault.set(refs.storageState(p.product), JSON.stringify(state));
   await vault.set(refs.appOrigin(p.product), appOrigin);

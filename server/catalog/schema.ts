@@ -32,7 +32,8 @@ export const BindingSchema = z.object({
   method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
   baseUrl: z.string(),
   pathTemplate: z.string(),
-  contentType: z.enum(["json", "form"]).optional(),
+  /** form = application/x-www-form-urlencoded, multipart = multipart/form-data */
+  contentType: z.enum(["json", "form", "multipart"]).optional(),
   auth: z.discriminatedUnion("type", [
     z.object({ type: z.literal("apiKey"), header: z.string(), ref: z.string() }),
     z.object({ type: z.literal("session"), ref: z.string(), headers: z.array(HeaderRecipeSchema) }),

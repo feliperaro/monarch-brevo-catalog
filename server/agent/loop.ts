@@ -17,7 +17,7 @@ type ToolResult = Anthropic.Beta.Messages.BetaToolResultBlockParam;
 export type ChatState = {
   id: string; product: string; createdAt: string; messages: BetaMessageParam[]; runs: ReplayRun[];
   /** in-memory only: unredacted params of successful writes, for verification */
-  writes: { runId: string; actionId: string; resource: string; params: unknown; responseBody: unknown }[];
+  writes: { runId: string; actionId: string; verb: string; resource: string; params: unknown; responseBody: unknown }[];
 };
 
 export type AgentEvent =
@@ -49,10 +49,11 @@ export function newChat(product: string): ChatState {
 export function readsOnly(exec: AgentDeps["exec"]): AgentDeps["exec"] {
   return async (a, p, prefer) => {
     const b = pickBinding(a, prefer);
-    if (a.verb === "read" && b.method !== "DELETE") return exec(a, p, prefer);
+    // GET only: a private action's verb comes from Claude's label, so a "read" that POSTs could still change data.
+    if (a.verb === "read" && b.method === "GET") return exec(a, p, prefer);
     return {
       ok: false, status: 0, binding: b.kind, request: { method: b.method, url: `${b.baseUrl}${b.pathTemplate}`, headers: {} }, body: null, truncated: false,
-      error: { code: "BLOCKED", message: `This run is reads-only, so ${a.id} (${a.verb}) was not run. Use read actions only; if an input can't be found with reads, say so.` },
+      error: { code: "BLOCKED", message: `This run is reads-only, so ${a.id} (${a.verb}, ${b.method}) was not run. Use read actions only; if an input can't be found with reads, say so.` },
     };
   };
 }
@@ -115,11 +116,14 @@ async function runTool(chat: ChatState, block: Anthropic.Beta.Messages.BetaToolU
   const readOk = r.ok && action.verb === "read";
   await deps.store.recordReplay(action.id, { runId: run.runId, at: run.at, ok: r.ok, freshAgent: true, verified: readOk, binding: r.binding });
 
-  if (r.ok && action.verb !== "read") chat.writes.push({ runId: run.runId, actionId: action.id, resource: action.resource, params, responseBody: r.rawBody !== undefined ? r.rawBody : r.body });
-  if (readOk) {
+  if (r.ok && action.verb !== "read") chat.writes.push({ runId: run.runId, actionId: action.id, verb: action.verb, resource: action.resource, params, responseBody: r.rawBody !== undefined ? r.rawBody : r.body });
+  // A read can verify earlier writes; a 404 lookup counts only as evidence that something was deleted.
+  if (action.verb === "read" && (r.ok || r.status === 404)) {
+    const read = { body: r.rawBody !== undefined ? r.rawBody : r.body, resource: action.resource, params, status: r.status };
     for (const w of chat.writes) {
+      if (!r.ok && w.verb !== "delete") continue;
       const wr = chat.runs.find((x) => x.runId === w.runId)!;
-      if (wr.verifiedBy || !isVerifiedBy(w, { body: r.body, resource: action.resource, params })) continue;
+      if (wr.verifiedBy || !isVerifiedBy(w, read)) continue;
       wr.verifiedBy = { runId: run.runId, actionId: action.id };
       await deps.store.saveReplay(wr);
       await deps.store.recordReplay(w.actionId, { runId: wr.runId, at: wr.at, ok: true, freshAgent: true, verified: true, binding: wr.binding });

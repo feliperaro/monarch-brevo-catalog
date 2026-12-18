@@ -138,7 +138,7 @@ export function postmanToActions(
           params.push({ name: "body", in: "body", pointer: "" });
         }
       } else if (body?.mode === "formdata" || body?.mode === "urlencoded") {
-        contentType = "form";
+        contentType = body.mode === "formdata" ? "multipart" : "form";
         for (const f of (body.mode === "formdata" ? body.formdata : body.urlencoded) ?? []) {
           if (!f.key || properties[f.key]) continue;
           const file = (f as { type?: string }).type === "file";

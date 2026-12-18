@@ -116,14 +116,31 @@ export function scanForSecrets(text: string, knownSecrets: string[]): string[] {
 const PUBLIC_COOKIE = /^(locale|lang|language|i18n|country|currency|timezone|tz|theme|consent|cookie_?consent\w*|optanon\w*|_ga\w*|_gid|_gat\w*|_gcl\w*|_fbp|_hj\w*|ajs_\w+|intercom-\w+)$/i;
 
 /** Vault values plus the individual cookie / localStorage values inside stored session JSON. */
+/** Names that hold credentials: authToken, XSRF-TOKEN, sessionId, jwt, apiKey, refresh… */
+const CREDENTIAL_NAME = /(token|auth|session|sess|sid|jwt|secret|key|csrf|xsrf|bearer|access|refresh|cred|passw|signature)/i;
+/** Values that look like a credential whatever their name: a JWT, or a long unbroken run of letters and digits. */
+const looksLikeToken = (v: string) =>
+  /^eyJ[\w-]+\.[\w-]+\.[\w-]*$/.test(v) || (v.length >= 20 && !/\s/.test(v) && /[A-Za-z]/.test(v) && /\d/.test(v));
+
+/**
+ * The values to treat as secrets: each given value, plus, when it is a saved browser session, the session values that
+ * are credentials. httpOnly cookies always count; other cookies and localStorage entries only with a credential-like
+ * name or a token-like value. Plain UI state ("contacts", "dark-mode") is not a secret, and treating it as one would
+ * redact ordinary words everywhere and turn them into session values inside paths.
+ */
 export function expandSecrets(values: string[]): string[] {
   const out = new Set<string>();
   for (const v of values) {
     out.add(v);
     try {
       const j = JSON.parse(v);
-      for (const c of j?.cookies ?? []) if (typeof c.value === "string" && !PUBLIC_COOKIE.test(String(c.name))) out.add(c.value);
-      for (const o of j?.origins ?? []) for (const x of o.localStorage ?? []) if (typeof x.value === "string") out.add(x.value);
+      for (const c of j?.cookies ?? []) {
+        if (typeof c.value !== "string" || PUBLIC_COOKIE.test(String(c.name))) continue;
+        if (c.httpOnly || CREDENTIAL_NAME.test(String(c.name)) || looksLikeToken(c.value)) out.add(c.value);
+      }
+      for (const o of j?.origins ?? []) for (const x of o.localStorage ?? []) {
+        if (typeof x.value === "string" && (CREDENTIAL_NAME.test(String(x.name)) || looksLikeToken(x.value))) out.add(x.value);
+      }
     } catch { /* not JSON */ }
   }
   return [...out].filter((s) => s.length >= 6);

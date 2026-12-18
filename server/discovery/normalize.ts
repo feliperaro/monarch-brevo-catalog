@@ -16,8 +16,12 @@ const NON_API_TYPES = /text\/html|javascript|text\/css|^image\/|^font\/|^video\/
 const header = (h: Record<string, string>, name: string) => Object.entries(h).find(([k]) => k.toLowerCase() === name)?.[1] ?? "";
 
 /** First-party XHR/fetch calls that look like API traffic (not pages, assets, telemetry, aborted requests). */
+/** The methods a catalog binding can replay; HEAD, OPTIONS and the like are never business actions. */
+const REPLAYABLE = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
+
 export function isApiExchange(e: RawExchange, appOrigin: string): boolean {
   if (!["xhr", "fetch"].includes(e.resourceType)) return false;
+  if (!REPLAYABLE.has(e.method.toUpperCase())) return false;
   if (!e.status) return false;
   let u: URL;
   try { u = new URL(e.url); } catch { return false; }

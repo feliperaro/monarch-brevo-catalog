@@ -82,7 +82,7 @@ describe("3 · a reads-only run cannot write", () => {
     let called = 0;
     const exec = readsOnly(async () => { called++; return okResult({}); });
     const w = action({ id: "lists.create", verb: "create" });
-    const r = action({ id: "lists.get", verb: "read" });
+    const r = action({ id: "lists.get", verb: "read", bindings: [pubBinding({ method: "GET" })] });
     const { store } = await chat([w, r], [["lists.create", { email: "a@example.com" }], ["lists.get", {}]], { exec });
     expect(called).toBe(1);
     const acts = (await store.load()).actions;

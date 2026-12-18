@@ -1,6 +1,6 @@
 # Postman import: brevo
 
-Generated 2026-12-17T23:53:43.962Z by `npm run import:postman` from the collection "API documentation" (base URL https://api.brevo.com/v3).
+Generated 2026-12-18T00:11:24.010Z by `npm run import:postman` from the collection "API documentation" (base URL https://api.brevo.com/v3).
 The collection's requests were compared with the catalog by method and path; only operations the OpenAPI specs do not have were added.
 
 - requests read: 262

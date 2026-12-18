@@ -120,6 +120,7 @@ export function createApp(deps: AppDeps) {
 
   app.post("/api/connect/login/start", async (c) => {
     const { product, loginUrl } = await c.req.json<{ product: string; loginUrl: string }>();
+    try { new URL(loginUrl); } catch { throw new BadRequest(`Not a valid login URL: "${loginUrl}". Use a full address such as https://login.example.com/`); }
     return c.json(await startLogin(product, loginUrl));
   });
   app.post("/api/connect/login/finish", async (c) => {
