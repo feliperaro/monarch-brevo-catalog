@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { plainBlocks } from "../text";
 import { api, jobEvents, type Catalog, type Capture, type DiscoveryEvent, type ReplayRun, type Status } from "../api";
 
 type Action = Catalog["actions"][number];
@@ -139,6 +140,17 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
   );
 }
 
+/** A spec description as plain paragraphs and lists (no raw markdown). */
+function Description({ text }: { text: string }) {
+  const groups: { kind: "p" | "li"; texts: string[] }[] = [];
+  for (const b of plainBlocks(text)) {
+    const last = groups[groups.length - 1];
+    if (b.kind === "li" && last?.kind === "li") last.texts.push(b.text);
+    else groups.push({ kind: b.kind, texts: [b.text] });
+  }
+  return <div className="desc">{groups.map((g, i) => g.kind === "p" ? <p key={i}>{g.texts[0]}</p> : <ul key={i}>{g.texts.map((t, j) => <li key={j}>{t}</li>)}</ul>)}</div>;
+}
+
 export const Badge = ({ v }: { v: string }) => <span className={`badge ${v}`}>{v}</span>;
 
 function Detail({ product, a, onClose }: { product: string; a: Action; onClose: () => void }) {
@@ -148,7 +160,7 @@ function Detail({ product, a, onClose }: { product: string; a: Action; onClose: 
     <aside className="detail">
       <div className="row"><h3 className="grow">{a.name}</h3><button onClick={onClose}>×</button></div>
       <p className="mono small">{a.id} · <Badge v={a.visibility} /> · {a.verb}{a.discoveredBy ? ` · found by ${a.discoveredBy}` : ""}</p>
-      <p>{a.description}</p>
+      <Description text={a.description} />
       {a.bindings.map((b) => (
         <div key={b.kind} className="binding">
           <h4>{b.kind === "public" ? "Public API" : "Private web-app request"}</h4>
