@@ -81,7 +81,6 @@ function ApiKeyCard({ m, product, status, refresh }: { m: Extract<AuthMethod, { 
           <button className="primary" onClick={save} disabled={!key}>Save</button>
         </div>
       )}
-      {loginId && <Viewer url={status?.viewerUrl} label="Login browser (sign in here)" />}
       {msg && <p className="ok-text">{msg}</p>}
       {err && <p className="error">{err}</p>}
     </div>
