@@ -38,6 +38,7 @@ The image holds the app, Chromium and a virtual display. The app's browser (logi
 
 ```bash
 npm run setup                      # once, for .env and APP_SECRET (or copy .env.example and fill it in)
+mkdir -p data                      # owned by you; Docker would create it as root
 export UID GID=$(id -g)            # bash does not export UID; compose reads both to run as you
 docker compose up --build
 ```
@@ -50,7 +51,7 @@ Claude can run in Amazon Bedrock (AWS credentials, billing and region) instead o
 
 1. In the Bedrock console, request access to Claude Opus 5.5 in your region (`anthropic.claude-opus-5-5`).
 2. In `.env`: `CLAUDE_PROVIDER=bedrock` and `AWS_REGION=us-east-1` (or your region). Leave `ANTHROPIC_API_KEY` empty.
-3. Start one EC2 instance with Docker and an instance role allowed to call `bedrock-mantle:CreateInference` on that model. Copy the repo and `.env`, then run `docker compose up -d`.
+3. Start one EC2 instance with Docker and an instance role allowed to call `bedrock-mantle:CreateInference` on that model. Copy the repo and `.env`, then run `mkdir -p data` and `docker compose up -d`.
 4. Nothing is exposed publicly: reach it through SSH, `ssh -L 5174:127.0.0.1:5174 -L 6080:127.0.0.1:6080 ec2-user@<host>`, then open http://127.0.0.1:5174 on your machine.
 
 On Bedrock the server-side refusal fallback (`fallbacks`) is not available, so a refused request ends that turn. Everything else (the chat agent, structured-output labelling and the explorer's tool runner) uses the same code through `AnthropicBedrockMantle` from `@anthropic-ai/bedrock-sdk`.

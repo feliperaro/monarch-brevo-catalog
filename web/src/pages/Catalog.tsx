@@ -85,7 +85,7 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
           <ul>
             <li>It types only values starting with <code>mc-test-</code> (search boxes excepted).</li>
             <li>It changes or deletes only objects it created in this run; any other change or delete is blocked before it leaves the browser.</li>
-            <li>It sends nothing, except one test email to <code>TEST_EMAIL</code> from your .env, if set.</li>
+            <li>It sends nothing, except one test email of a campaign it created, to <code>TEST_EMAIL</code> from your .env alone, if set.</li>
             <li>It never opens sign-out, billing or other domains. Blocked requests are listed in the log.</li>
           </ul>
           <div className="row wrap">

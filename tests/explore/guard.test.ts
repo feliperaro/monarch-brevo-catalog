@@ -37,10 +37,11 @@ test("a delete of a real object is blocked even with a body", () => {
   expect(guardRequest({ method: "POST", url: "https://contacts-api.brevo.com/lists/delete", body: '{"ids":[12]}' }, s()).allow).toBe(false);
 });
 
-test("send only to TEST_EMAIL, alone", () => {
+test("send only to TEST_EMAIL, alone, from an own campaign", () => {
   const st = s();
-  expect(guardRequest({ method: "POST", url: "https://campaign-api.brevo.com/campaign/5/sendTest", body: '{"emails":["me@mine.dev"]}' }, st).allow).toBe(true);
+  noteResponse({ method: "POST", url: "https://campaign-api.brevo.com/campaign", body: '{"name":"mc-test-c"}' }, 201, '{"id":5}', st);
   expect(guardRequest({ method: "POST", url: "https://campaign-api.brevo.com/campaign/5/sendTest", body: '{"emails":["me@mine.dev","x@acme.io"]}' }, st).allow).toBe(false);
+  expect(guardRequest({ method: "POST", url: "https://campaign-api.brevo.com/campaign/5/sendTest", body: '{"emails":["me@mine.dev"]}' }, st).allow).toBe(true);
   const none = newGuardState("brevo.com");
   const d = guardRequest({ method: "POST", url: "https://campaign-api.brevo.com/campaign/5/send", body: "{}" }, none);
   expect(d).toEqual({ allow: false, reason: expect.stringMatching(/TEST_EMAIL/) });

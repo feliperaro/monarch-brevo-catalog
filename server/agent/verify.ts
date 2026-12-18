@@ -80,7 +80,13 @@ export function isVerifiedBy(w: WriteEvidence, r: ReadEvidence): boolean {
   return verificationEvidence(w, r) !== null;
 }
 
-/** What made the read verify the write ("eduardo@example.com", "id 42", "lookup answered 404"), or null when it does not. */
+/** Test data (mc-test-…, @example.com) can be shown as evidence; any other value the write sent is the user's data. */
+const isTestNeedle = (n: string) => n.startsWith("mc-test-") || /@example\.(com|org|net)$/.test(n);
+
+/**
+ * What made the read verify the write ("eduardo@example.com", "id 42", "lookup answered 404"), or null when it does not.
+ * It is committed with the replay, so a matching value that is not test data is never repeated: an id is named instead.
+ */
 export function verificationEvidence(w: WriteEvidence, r: ReadEvidence): string | null {
   if (w.resource.toLowerCase() !== r.resource.toLowerCase()) return null;
   if (w.verb === "delete") return deleteVerified(w, r) ? (r.status === 404 ? "lookup answered 404" : "lookup no longer contains it") : null;
@@ -88,10 +94,11 @@ export function verificationEvidence(w: WriteEvidence, r: ReadEvidence): string 
   const asked = text(r.params);
   const hay = text(r.body);
   const value = needles(w.params).find((n) => hay.includes(n) && !asked.includes(n));
-  if (w.verb === "update") return value ?? null;
+  const shown = value === undefined ? undefined : isTestNeedle(value) ? value : "a value it sent";
+  if (w.verb === "update") return shown ?? null;
   if (typeof r.body !== "string") {
     const seen = ids(r.body);
-    for (const id of ids(w.responseBody)) if (seen.has(id)) return value ?? `id ${id}`;
+    for (const id of ids(w.responseBody)) if (seen.has(id)) return value !== undefined && isTestNeedle(value) ? value : `id ${id}`;
   }
-  return value ?? null;
+  return shown ?? null;
 }

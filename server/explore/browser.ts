@@ -1,4 +1,4 @@
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { chromium, type Browser, type BrowserContext, type Page, type Route } from "playwright";
 import type { StorageState } from "../connect/session";
 import { attachRecorder } from "../discovery/recorder";
 import { DENY } from "../discovery/crawler";
@@ -33,10 +33,22 @@ function describePage(max: number): { elements: Omit<SnapshotEl, "n">[]; text: s
     if (tag === "input") return type === "search" ? "searchbox" : ["checkbox", "radio"].includes(type) ? type : ["button", "submit"].includes(type) ? "button" : "textbox";
     return tag;
   };
+  /** Covered by something else (a modal's backdrop): clicking it would hit the cover. Off-screen elements are kept (a click scrolls). */
+  const covered = (e: Element) => {
+    const r = e.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false;
+    const hit = document.elementFromPoint(x, y);
+    return !!hit && hit !== e && !e.contains(hit) && !hit.contains(e);
+  };
+  // An open dialog's elements come first, so a confirm modal at the end of a long page is never cut off.
+  const dialogs = Array.from(document.querySelectorAll("[role=dialog], [role=alertdialog], [aria-modal=true], dialog[open]")).filter(visible);
+  const all = Array.from(document.querySelectorAll(sel));
+  const inDialog = (e: Element) => dialogs.some((d) => d.contains(e));
   const elements: Omit<SnapshotEl, "n">[] = [];
-  for (const e of Array.from(document.querySelectorAll(sel))) {
+  for (const e of [...all.filter(inDialog), ...all.filter((x) => !inDialog(x))]) {
     if (elements.length >= max) break;
-    if (!visible(e)) continue;
+    if (!visible(e) || covered(e)) continue;
     const h = e as HTMLElement;
     const name = (e.getAttribute("aria-label") || h.innerText || e.getAttribute("placeholder") || e.getAttribute("title") || (e as HTMLInputElement).value || "").trim().replace(/\s+/g, " ").slice(0, 80);
     e.setAttribute("data-mc-n", String(elements.length + 1));
@@ -57,23 +69,20 @@ function describePage(max: number): { elements: Omit<SnapshotEl, "n">[]; text: s
 export class ExplorerBrowser {
   private last = new Map<number, SnapshotEl>();
   private pendingBlocked: string[] = [];
+  /** A page load started to follow an allowed redirect. */
+  private pendingNav: Promise<void> | null = null;
 
   private constructor(private browser: Browser, private context: BrowserContext, private guard: GuardState, private loginHosts: string[]) {}
 
   static async launch(opts: { startUrl: string; storageState: StorageState; headless: boolean; guard: GuardState; loginHosts: string[]; onExchange: (e: RawExchange) => void }): Promise<ExplorerBrowser> {
     const browser = await chromium.launch({ headless: opts.headless });
     try {
-      const context = await browser.newContext({ storageState: opts.storageState, viewport: { width: 1366, height: 900 } });
+      // Service workers could send requests the route does not see.
+      const context = await browser.newContext({ storageState: opts.storageState, viewport: { width: 1366, height: 900 }, serviceWorkers: "block" });
       const b = new ExplorerBrowser(browser, context, opts.guard, opts.loginHosts);
-      await context.route("**/*", async (route) => {
-        const req = route.request();
-        const d = guardRequest({ method: req.method(), url: req.url(), body: req.postData() ?? undefined }, opts.guard);
-        if (!d.allow) {
-          b.pendingBlocked.push(`blocked: ${d.reason} (${req.method()} ${req.url().split("?")[0]})`);
-          return route.abort("blockedbyclient").catch(() => undefined);
-        }
-        return route.continue().catch(() => undefined);
-      });
+      await context.route("**/*", (route) => b.guardRoute(route));
+      // WebSockets are not routed: nothing the app does over one could be checked, so none is opened.
+      await context.routeWebSocket(/.*/, (ws) => { b.noteBlocked(`blocked: WebSocket ${ws.url().split("?")[0]} (not checkable)`); return ws.close(); });
       attachRecorder(context, (e) => {
         opts.onExchange(e);
         noteResponse({ method: e.method, url: e.url, body: e.requestBody }, e.status, e.responseBody, opts.guard);
@@ -88,6 +97,47 @@ export class ExplorerBrowser {
     }
   }
 
+  private noteBlocked(m: string): void {
+    if (!this.pendingBlocked.includes(m)) this.pendingBlocked.push(m);
+  }
+
+  /**
+   * Every request passes the guard; any error ends in an abort, never a crash. Page loads are fetched here without
+   * following redirects, so each redirect target is checked too (the route sees only the first URL of a redirect chain).
+   */
+  private async guardRoute(route: Route): Promise<void> {
+    const req = route.request();
+    try {
+      let navigation = false;
+      try { navigation = req.isNavigationRequest() && req.frame().parentFrame() === null; } catch { /* service worker request */ }
+      const r = { method: req.method(), url: req.url(), body: req.postData() ?? undefined, navigation };
+      const d = guardRequest(r, this.guard);
+      // A blocked page load is answered 204 No Content: the browser stays on the current page instead of an error page.
+      const refuse = () => (navigation ? route.fulfill({ status: 204, body: "" }) : route.abort("blockedbyclient"));
+      if (!d.allow) { this.noteBlocked(`blocked: ${d.reason} (${r.method} ${r.url.split("?")[0]})`); await refuse(); return; }
+      if (!navigation) { await route.continue(); return; }
+      const res = await route.fetch({ maxRedirects: 0 });
+      const loc = res.headers()["location"];
+      if (res.status() >= 300 && res.status() < 400 && loc) {
+        // The browser would follow the rest of the chain unrouted. So the redirect ends here and the page loads its
+        // target as a new navigation, which is routed and checked like any other (and so is each next hop).
+        const next = new URL(loc, r.url).toString();
+        if ((res.status() === 307 || res.status() === 308) && r.method !== "GET") {
+          this.noteBlocked(`blocked: ${res.status()} redirect of a ${r.method} to ${next.split("?")[0]} (not checkable)`);
+          await refuse(); return;
+        }
+        // route.fetch ran in this context, so cookies the redirect set are already in its jar.
+        await route.fulfill({ status: 204, body: "" });
+        const page = req.frame().page();
+        this.pendingNav = page.goto(next, { waitUntil: "domcontentloaded", timeout: 30_000 }).then(() => undefined, () => undefined);
+        return;
+      }
+      await route.fulfill({ response: res });
+    } catch {
+      await route.abort("failed").catch(() => undefined);
+    }
+  }
+
   /** The newest open tab: a click that opens a new tab moves the explorer there. */
   private get page(): Page {
     const open = this.context.pages().filter((p) => !p.isClosed());
@@ -96,6 +146,7 @@ export class ExplorerBrowser {
 
   private async settle(): Promise<void> {
     await new Promise((r) => setTimeout(r, 300)); // let a popup open
+    while (this.pendingNav) { const p = this.pendingNav; this.pendingNav = null; await p; await new Promise((r) => setTimeout(r, 100)); }
     await this.page.waitForLoadState("domcontentloaded", { timeout: 10_000 }).catch(() => undefined);
     await this.page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined);
   }

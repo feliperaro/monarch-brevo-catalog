@@ -6,9 +6,11 @@ services:
     ports:
       - "127.0.0.1:5174:5174"
       - "127.0.0.1:6080:6080"
+    # Docker would create a missing ./data as root, and the container (running as you) could not write to it.
+    # create_host_path: false makes a missing folder an error instead: run `mkdir -p data` first.
     volumes:
-      - ./data:/app/data
-      - ./catalog:/app/catalog
+      - { type: bind, source: ./data, target: /app/data, bind: { create_host_path: false } }
+      - { type: bind, source: ./catalog, target: /app/catalog, bind: { create_host_path: false } }
     # Run as you, so data/ and catalog/ stay owned by your user after the container stops.
     user: "${UID:-1000}:${GID:-1000}"
     shm_size: "1gb"
