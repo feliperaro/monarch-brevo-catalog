@@ -14,6 +14,8 @@
     "check:secrets": "tsx scripts/check-secrets.ts",
     "replay:suite": "tsx scripts/replay-suite.ts",
     "import:postman": "tsx scripts/import-postman.ts",
+    "export:golden": "tsx scripts/export-golden.ts",
+    "py": "uv run --project python brevo-catalog",
     "setup": "tsx scripts/setup.ts"
   },
   "license": "ISC",

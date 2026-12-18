@@ -118,11 +118,47 @@ scripts/     setup, check-secrets, replay-suite, smoke-openapi, smoke-probe, ui-
 
 Nothing under `server/` is Brevo-specific: the product id, spec location, login page, app origin, private endpoints and header recipes are all discovered.
 
+## Python client (second, independent caller)
+
+`python/` holds a Python program that shares no code with this app. It calls Brevo using only `catalog/brevo/catalog.json`
+and the encrypted vault. It has:
+
+- a scripted `run` command, with an optional verifying read;
+- a fresh Claude `agent` with the same three catalog tools;
+- a `suite` command that is the replay suite's Python twin;
+- a `cleanup` command for test data.
+
+Its evidence goes to `catalog/brevo/replays-python/` and `PYTHON_REPLAY.md`. Python tests compare it against a golden
+file exported from the TS functions (`npm run export:golden`), so the two builders can't drift apart without a test
+failing. See [python/README.md](python/README.md).
+
+### Why not Brevo's Python SDK or MCP server?
+
+Brevo ships an official Python SDK ([`brevo-python`](https://developers.brevo.com/guides/python)) and points AI tools at
+its MCP server. Both are good ways to call Brevo's **public** API with an API key. This project does not use them in
+its execution path, on purpose:
+
+- **They cannot reach private actions.** Those exist only in the signed-in web app (session cookies, CSRF headers,
+  internal endpoints). The catalog's private bindings come from discovery; no SDK method exists for them.
+- **The catalog is the product.** Both callers (the TS agent and this Python client) run every action, public or
+  private, from `catalog.json` alone. If the catalog were missing a header recipe, a field or a param mapping, their
+  calls would fail, and that is the point: a run through the catalog is evidence that the catalog is complete. A call
+  through the SDK would prove nothing about it.
+
+```
+Brevo web app + public API spec ──discovery──▶ catalog.json ──▶ TS app / agent
+                                                            └─▶ Python client
+```
+
+A possible next step is to use the SDK as an independent checker, never as a fallback: after a public write through the
+catalog, read the object back through Brevo's own client and report that check separately.
+
 ## Tests
 
 ```bash
-npm test               # vitest: 151 tests (unit + a Playwright crawl against a local fixture site)
+npm test               # vitest: 152 tests (unit + a Playwright crawl against a local fixture site + golden-file check)
 npm run typecheck
+cd python && uv run pytest -q   # 215 Python tests
 ```
 
 ## Known gaps / next steps
@@ -133,6 +169,9 @@ npm run typecheck
 - **Session lifetime:** expired sessions are detected (`SESSION_EXPIRED`) but not refreshed automatically. Reconnect on the Connect page.
 - **OAuth** is detected but not implemented (the API key covers public actions).
 - **One user, one machine:** the vault, chats and jobs are local and in memory. There is no multi-tenant auth.
+- **Numeric contact attributes fail validation.** Brevo's `attributes` schema is a `oneOf` of number, integer, string,
+  boolean and array. With Ajv's type conversion, `30` or `true` matches several branches and is rejected as `VALIDATION`.
+  Text and array attributes work. The Python client matches this behaviour on purpose.
 - **Smaller rough edges:**
   - A chat turn keeps running if the browser tab closes.
   - A refused request stays in that chat's history.
