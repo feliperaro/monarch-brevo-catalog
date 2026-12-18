@@ -62,6 +62,10 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--verify-params", default="{}")
     run.add_argument("--reads-only", action="store_true", help="refuse anything but GET reads before it is sent")
     run.add_argument("--yes", action="store_true", help="approve a delete / send / other action")
+    ag = sub.add_parser("agent", help="a fresh Claude agent that sees only the catalog tools")
+    ag.add_argument("request", help="what you want done, in plain words")
+    ag.add_argument("--reads-only", action="store_true")
+    ag.add_argument("--once", action="store_true", help="one turn only (no follow-up questions)")
     return p
 
 
@@ -148,10 +152,73 @@ def _run(args: argparse.Namespace, deps: CliDeps) -> int:
     return 0 if r.ok and (not read or verified) else 1
 
 
+def _anthropic(deps: CliDeps) -> Any:
+    if deps.anthropic:
+        return deps.anthropic()
+    import anthropic  # credentials: `ant auth login` or ANTHROPIC_API_KEY
+
+    return anthropic.Anthropic()
+
+
+def _printer(e: dict) -> None:
+    t = e["type"]
+    if t == "text":
+        print(e["text"])
+    elif t == "tool_call":
+        inp = e["input"] if isinstance(e["input"], dict) else {}
+        what = inp.get("action_id") or inp.get("query") or ""
+        print(f"  → {e['name']} {what}{' [' + inp['binding'] + ']' if inp.get('binding') else ''}")
+    elif t == "tool_result" and "runId" in e:
+        r = e["result"]
+        print(f"    {'ok' if r['ok'] else 'failed'} ({r['status']})" + (f" {r['error']['code']}: {r['error']['message']}" if r.get("error") else ""))
+    elif t == "tool_result" and e["isError"]:
+        r = e["result"]
+        err = r.get("error")
+        print(f"    {err['code'] + ': ' + err['message'] if isinstance(err, dict) else err}")
+    elif t == "verified":
+        print(f"  ✓ verified {e['writeActionId']} by {e['readActionId']}")
+    elif t == "error":
+        print(f"error: {e['message']}")
+
+
+def _agent(args: argparse.Namespace, deps: CliDeps) -> int:
+    from .agent import AgentDeps, new_chat, run_turn
+
+    s = _session(args, deps, args.reads_only)
+    errors: list[dict] = []
+
+    def emit(e: dict) -> None:
+        if e["type"] == "error":
+            errors.append(e)
+        _printer(e)
+
+    def approve(a: dict, p: dict) -> bool:
+        answer = deps.input(f"Run {a['name']} ({a['id']}) with {json.dumps(p, ensure_ascii=False)}? [y/N] ")
+        return answer.strip().lower() in ("y", "yes")
+
+    d = AgentDeps(client=_anthropic(deps), catalog=s.catalog, exec=s.exec, approve=approve, emit=emit, evidence=s.store, secrets=s.vault.values)
+    chat, text = new_chat(s.catalog.product), args.request
+    try:
+        while True:
+            errors.clear()
+            run_turn(chat, text, d)
+            if args.once:
+                break
+            try:
+                text = deps.input("> ")
+            except EOFError:
+                break
+            if not text.strip():
+                break
+    finally:
+        s.report()
+    return 1 if errors else 0
+
+
 def main(argv: list[str] | None = None, deps: CliDeps | None = None) -> int:
     args = _parser().parse_args(argv)
     deps = deps or CliDeps()
-    handlers = {"list": _list, "run": _run}
+    handlers = {"list": _list, "run": _run, "agent": _agent}
     try:
         return handlers[args.cmd](args, deps)
     except UsageError as e:
@@ -160,4 +227,10 @@ def main(argv: list[str] | None = None, deps: CliDeps | None = None) -> int:
 
 
 def entry() -> None:
+    # A Windows console or pipe may not take every character in names and agent replies: replace rather than crash.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
     sys.exit(main())
