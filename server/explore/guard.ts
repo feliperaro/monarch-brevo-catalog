@@ -16,6 +16,7 @@ export type GuardState = {
   createdIds: Set<string>;
   /** The same objects with the collection they live in: the only objects it may change or delete. */
   owned: OwnObject[];
+  /** Own objects deleted, as "host collection id". */
   deletedIds: Set<string>;
   /** Creates that succeeded but whose answer named no id: "METHOD host/path", reported as leftovers to check by hand. */
   unknownCreates: string[];
@@ -50,12 +51,17 @@ const ANALYTICS_HOST = /(^|\.)(google-analytics\.com|googletagmanager\.com|doubl
 const ACTION_SEGMENT = /^(create|new|add|save|update|edit|duplicate|copy|clone|bulk|batch|import|delete|remove|purge|archive|send\w*|schedule)$/i;
 const COPY_SEGMENT = /^(duplicate|copy|clone)$/i;
 /** POSTs that change many or unknown objects at once: never a create. */
-const CHANGE_SEGMENT = /^(graphql|bulk|batch|import|mass)([-_].*)?$|[-_](update|edit|save|set|move|assign|bulk|batch)$/i;
+const CHANGE_SEGMENT = /^(graphql|bulk|batch|import|mass)([-_].*)?$|[-_](update|edit|save|set|move|assign|bulk|batch)$|^(update|edit|move|rename|merge|assign|patch)$/i;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const TEST_EMAIL_DOMAIN = /@example\.(com|org|net)$/i;
 /** Keys that name objects: id, ids, listId, contact_ids, uuid… */
-/** Where an object goes (a folder, a parent), not an object the request changes: never a target on its own. */
-const PLACEMENT_KEY = /^(folder|parent)(_?id|Id)$/;
+/**
+ * The folder a list or campaign goes in: placement, not an object the request changes. It is skipped only where the
+ * request is not about folders (a path with a folder segment names the folder as its target), and a parent is never
+ * placement (a "parent" can be a live automation).
+ */
+const PLACEMENT_KEY = /^folder(_id|Id)$/;
+const FOLDER_PATH = /folder/i;
 const ID_KEY = /^(_?ids?|uuids?|[a-z][a-zA-Z0-9]*(Id|Ids|ID|IDs|Uuid)|[a-zA-Z][a-zA-Z0-9]*_(id|ids|uuid))$/;
 const RECIPIENT_KEY = /^(to|cc|bcc|email_?to|emails?|recipients?|destinat\w*)$/i;
 const SENDER_KEY = /^(sender|from|reply_?to|replyTo)$/i;
@@ -97,19 +103,22 @@ function collectionOf(segs: string[]): string {
 const isTestValue = (x: string) => (x.includes("@") ? TEST_EMAIL_DOMAIN.test(x.trim()) : x.startsWith(TEST_PREFIX));
 
 /** Values of id-like keys (and every email) anywhere in a JSON value. */
-function idValues(v: unknown, out: string[] = [], depth = 0): string[] {
+function idValues(v: unknown, skipPlacement = false, out: string[] = [], depth = 0): string[] {
   if (depth > 8 || v === null || v === undefined) return out;
   if (typeof v !== "object") { const x = String(v); for (const m of x.match(EMAIL) ?? []) out.push(m); return out; }
-  if (Array.isArray(v)) { v.forEach((x) => idValues(x, out, depth + 1)); return out; }
+  if (Array.isArray(v)) { v.forEach((x) => idValues(x, skipPlacement, out, depth + 1)); return out; }
   for (const [k, x] of Object.entries(v)) {
-    if (PLACEMENT_KEY.test(k)) continue;
+    if (skipPlacement && PLACEMENT_KEY.test(k)) continue;
     if (ID_KEY.test(k)) for (const y of Array.isArray(x) ? x : [x]) { if (typeof y === "string" || typeof y === "number") out.push(...String(y).split(",").map((z) => z.trim()).filter(Boolean)); }
-    else idValues(x, out, depth + 1);
+    else idValues(x, skipPlacement, out, depth + 1);
   }
   return out;
 }
 
-type Target = { value: string; collection?: string };
+type Target = { value: string; collection?: string; inPath?: boolean };
+
+/** Folder ids are placement unless the request is about folders. */
+const skipsPlacement = (u: URL) => !segmentsOf(u).some((x) => FOLDER_PATH.test(x));
 
 /**
  * The objects a request names: id segments of its path (each with the collection before it), id-like query values,
@@ -118,25 +127,32 @@ type Target = { value: string; collection?: string };
 function targetsOf(r: GuardRequest, u: URL): Target[] {
   const segs = segmentsOf(u);
   const out: Target[] = [];
-  segs.forEach((x, i) => { if (isIdSegment(x)) out.push({ value: x, collection: collectionOf(segs.slice(0, i)) }); });
+  segs.forEach((x, i) => { if (isIdSegment(x)) out.push({ value: x, collection: collectionOf(segs.slice(0, i)), inPath: true }); });
   const coll = collectionOf(segs);
+  const skip = skipsPlacement(u);
   const query = Object.fromEntries(u.searchParams);
-  for (const v of idValues(query)) out.push({ value: v, collection: coll });
+  for (const v of idValues(query, skip)) out.push({ value: v, collection: coll });
   // Body ids count too, even when the path names an own object: "/folders/900/move {campaignIds:[11]}" moves real campaigns.
-  for (const v of idValues(parse(r.body))) out.push({ value: v, collection: coll });
+  for (const v of idValues(parse(r.body), skip)) out.push({ value: v, collection: coll });
   return out;
 }
 
+const recorded = (t: Target, host: string, s: GuardState) => s.owned.some((o) => o.host === host && o.id === t.value && o.collection === t.collection);
+
 function isOwn(t: Target, host: string, s: GuardState): boolean {
-  if (isTestValue(t.value)) return true;
-  return s.owned.some((o) => o.host === host && o.id === t.value && o.collection === t.collection);
+  return isTestValue(t.value) || recorded(t, host, s);
 }
 
-/** The request names at least one object, and every object it names is the explorer's own. */
+/**
+ * Every object the request names is the explorer's own, and at least one names the object itself: one it recorded,
+ * or a test value in the path (/contacts/mc-test-a@example.com). A test value in the body is data, never the target.
+ */
 function onlyOwn(r: GuardRequest, u: URL, s: GuardState): boolean {
   const t = targetsOf(r, u);
-  return t.length > 0 && t.every((x) => isOwn(x, u.host, s));
+  return t.length > 0 && t.every((x) => isOwn(x, u.host, s)) && t.some((x) => recorded(x, u.host, s) || (x.inPath === true && isTestValue(x.value)));
 }
+
+const objectKey = (host: string, collection: string | undefined, id: string) => `${host} ${collection ?? ""} ${id}`;
 
 /** Emails under recipient keys (to, emailTo, recipients…), skipping the sender and reply-to. */
 function recipients(v: unknown, out: string[] = [], under = false, depth = 0): string[] {
@@ -215,7 +231,7 @@ function decide(r: GuardRequest, s: GuardState): GuardDecision {
       const emails = vals.flatMap((x) => x.match(EMAIL) ?? []).map((e) => e.toLowerCase());
       if (emails.some((e) => !isTestValue(e) && e !== s.testEmail)) return block(r, s, "creates may hold only test emails (@example.com) or TEST_EMAIL");
       // A create may point only at the explorer's own objects: {"listId":55} would add to, or move into, a real one.
-      const refs = idValues(parse(r.body)).filter((x) => !x.includes("@"));
+      const refs = idValues(parse(r.body), skipsPlacement(u)).filter((x) => !x.includes("@"));
       if (refs.some((x) => !isTestValue(x) && !s.owned.some((o) => o.host === u.host && o.id === x))) return block(r, s, "create that points at an object the explorer did not create");
       return ok;
     }
@@ -254,15 +270,17 @@ function ownIdKey(collection: string): RegExp | undefined {
   return new RegExp(`^${stem}(_?id|_?uuid)$`, "i");
 }
 
-function createdIdsIn(v: unknown, own: RegExp | undefined, top = true, out: string[] = []): string[] {
+function createdIdsIn(v: unknown, own: RegExp | undefined, top = true, out: string[] = [], wrapped = false): string[] {
   if (!v || typeof v !== "object") return out;
-  if (Array.isArray(v)) { v.forEach((x) => createdIdsIn(x, own, false, out)); return out; }
+  if (Array.isArray(v)) { v.forEach((x) => createdIdsIn(x, own, false, out, true)); return out; }
   const entries = Object.entries(v);
+  // {"data":{…}} as the whole answer is the new object; {"data":{…},"list":{…}} or a wrapper in a wrapper is not.
+  const unwrap = top && !wrapped && entries.length === 1;
   const holdsTest = entries.some(([, x]) => typeof x === "string" && x.startsWith(TEST_PREFIX));
   for (const [k, x] of entries) {
     const idKey = CREATED_ID_KEY.test(k) || (own?.test(k) ?? false);
     if (idKey && (typeof x === "string" || typeof x === "number") && (top || holdsTest)) out.push(String(x));
-    else if (x && typeof x === "object") createdIdsIn(x, own, top && WRAPPER_KEY.test(k) && !Array.isArray(x), out);
+    else if (x && typeof x === "object") createdIdsIn(x, own, unwrap && WRAPPER_KEY.test(k) && !Array.isArray(x), out, true);
   }
   return out;
 }
@@ -270,16 +288,20 @@ function createdIdsIn(v: unknown, own: RegExp | undefined, top = true, out: stri
 /** Learn from an answer: ids the explorer's creates returned (with their collection), and which of its objects it deleted. */
 export function noteResponse(r: GuardRequest, status: number, body: string | undefined, s: GuardState): void {
   try {
-    if (status < 200 || status >= 300) return;
+    if (status < 200 || status >= 400) return;
     const u = new URL(r.url);
     if (registrableDomain(u.toString()) !== s.productDomain) return;
     const segs = segmentsOf(u);
     const kind = kindOf(r, u, segs);
     if (kind === "destructive") {
-      if (onlyOwn(r, u, s)) for (const t of targetsOf(r, u)) s.deletedIds.add(t.value);
+      // Only the object the path ends on is gone: "/lists/124/contacts/remove" removes contacts, not list 124.
+      const coll = collectionOf(segs);
+      if (status < 300 && onlyOwn(r, u, s)) for (const t of targetsOf(r, u)) if (t.collection === coll) s.deletedIds.add(objectKey(u.host, t.collection, t.value));
       return;
     }
     if (kind !== "create" || guardRequest(r, { ...s, blocked: [] }).allow !== true) return;
+    // A form post answered by a redirect made something we cannot see.
+    if (status >= 300) { s.unknownCreates.push(`${r.method.toUpperCase()} ${u.host}${u.pathname}`); return; }
     let parsed: unknown;
     try { parsed = body ? JSON.parse(body) : undefined; } catch { parsed = undefined; }
     const collection = collectionOf(segs);
@@ -297,7 +319,8 @@ export function noteResponse(r: GuardRequest, status: number, body: string | und
 /** Ids the explorer created and has not deleted. */
 export function leftovers(s: GuardState): string[] {
   const unknown = s.unknownCreates.map((x) => `an object created by ${x} (no id in the answer: check by hand)`);
-  return [...[...s.createdIds].filter((id) => !s.deletedIds.has(id)), ...unknown];
+  const left = s.owned.filter((o) => !s.deletedIds.has(objectKey(o.host, o.collection, o.id))).map((o) => o.id);
+  return [...new Set(left), ...unknown];
 }
 
 const SEARCH_FIELD = /search|pesquis|busca|filtr|procur/i;
