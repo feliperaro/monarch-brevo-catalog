@@ -6,7 +6,7 @@ import type { CatalogStore } from "../catalog/store";
 import { expandSecrets, redactValue } from "../catalog/redact";
 import type { ExecResult } from "../exec/executor";
 import { MAX_RESULT_CHARS, pickBinding, truncate } from "../exec/executor";
-import { model, type LlmClient } from "../llm";
+import { fallbackParams, model, type LlmClient } from "../llm";
 import { TOOLS, describeTool, searchTool } from "./tools";
 import { systemPrompt } from "./prompt";
 import { verificationEvidence } from "./verify";
@@ -151,7 +151,7 @@ export async function runAgentTurn(chat: ChatState, userText: string, deps: Agen
     for (let i = 0; i < MAX_ITERATIONS; i++) {
       const res = await deps.client.beta.messages.create({
         model: model(), max_tokens: 16000, system, tools: TOOLS, messages: chat.messages,
-        betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+        ...fallbackParams(),
         output_config: { effort: "medium" }, cache_control: { type: "ephemeral" },
       });
       if (res.stop_reason === "refusal") {

@@ -94,3 +94,9 @@ test("unknown capture/replay/job ids are 404s", async () => {
 });
 
 test("server binds to loopback only", () => expect(HOST).toBe("127.0.0.1"));
+
+test("POST /api/explore requires consent", async () => {
+  const r = await post("/api/explore", { product: "brevo" });
+  expect(r.status).toBe(400);
+  expect((await r.json()).error).toMatch(/consent/i);
+});

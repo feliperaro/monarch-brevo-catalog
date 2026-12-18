@@ -116,3 +116,20 @@ test("saved captures carry request test values and response shapes only", async 
   const seg = caps.find((c) => c.request.url.endsWith("/api/segments"));
   expect(seg.response.bodySample).toEqual({ id: "<integer>", name: "<string>" });
 });
+
+test("exploration saves private actions marked discoveredBy explorer and warns about leftovers", async () => {
+  const { startExploration } = await import("../../server/discovery/job");
+  const job = startExploration({ product: "brevo" }, { ...deps, explore: async () => ({ exchanges, storageState, leftovers: ["991"], steps: 9, usage: { input: 1, output: 1 }, stopped: "finished" as const }) });
+  await finished(job);
+  expect(job.events.filter((e) => e.type === "phase").map((e: any) => e.phase)).toEqual(["explore", "normalize", "label", "save"]);
+  const priv = (await store.load()).actions.filter((a) => a.visibility !== "public");
+  expect(priv.length).toBeGreaterThan(0);
+  expect(priv.every((a) => a.discoveredBy === "explorer")).toBe(true);
+  expect(job.events.some((e) => e.type === "log" && /991/.test(e.message))).toBe(true);
+});
+
+test("crawl marks its private actions discoveredBy crawl", async () => {
+  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps);
+  await finished(job);
+  expect((await store.load()).actions.find((a) => a.id === "segments.create")!.discoveredBy).toBe("crawl");
+});

@@ -46,6 +46,8 @@ table.actions td { padding: 7px 10px; border-bottom: 1px solid #f0f1f4; vertical
 table.actions tr { cursor: pointer; } table.actions tr:hover, table.actions tr.sel { background: #f3f8f6; }
 .badge { font-size: 11px; padding: 2px 7px; border-radius: 99px; font-weight: 600; }
 .badge.public { background: #dbeafe; color: var(--pub); } .badge.private { background: #f3e8ff; color: var(--priv); } .badge.both { background: #cffafe; color: var(--both); }
+.badge.found-by { background: #fef3c7; color: #92400e; margin-left: 4px; }
+.consent ul { margin: 6px 0 10px 18px; }
 .rep { font-size: 12px; } .rep.verified { color: #166534; font-weight: 600; } .rep.failed { color: var(--err); } .rep.untested { color: var(--muted); }
 .detail { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; position: sticky; top: 70px; max-height: calc(100vh - 90px); overflow: auto; }
 .binding { border-top: 1px solid var(--line); padding-top: 6px; }
