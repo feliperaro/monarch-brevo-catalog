@@ -9,7 +9,9 @@ mapping), these runs would fail.
   `APP_SECRET` in `.env`). Python never writes `catalog.json`, the vault or `.env`.
 - Every call is saved as redacted evidence in `catalog/brevo/replays-python/<runId>.json` (the TS app's replay format
   plus `"runtime": "python"` and `"mode"`), and listed in `catalog/brevo/PYTHON_REPLAY.md`. The answer is stored as its
-  shape (keys and value types, `{"email": "<string>"}`), never your account's data; the agent still reads the full answer.
+  shape (keys and value types, `{"email": "<string>"}`), so data Brevo returns is never committed; the agent still reads
+  the full answer. Params and the request keep what the agent sent, with secrets and real emails redacted, and the
+  agent's last line keeps only its `RESULT:` verdict.
 
 ## Setup
 

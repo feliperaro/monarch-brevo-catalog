@@ -26,7 +26,7 @@ def brevo(req):
     return httpx.Response(404, json={"code": "not_found"})
 
 
-def make_deps(tmp_path, replies, approve=lambda a, p: True, seen=None):
+def make_deps(tmp_path, replies, approve=lambda a, p, b=None: True, seen=None):
     events, store = [], EvidenceStore(tmp_path / "ev")
 
     def h(req):
@@ -70,7 +70,7 @@ def test_declined_delete_sends_nothing_and_history_stays_valid(tmp_path):
     d, events, store = make_deps(tmp_path, [
         reply("tool_use", tool("t1", "execute_action", {"action_id": "contacts.deleteContact", "params": {"identifier": EDUARDO}})),
         reply("end_turn", text("OK, not deleted.")),
-    ], approve=lambda a, p: False, seen=seen)
+    ], approve=lambda a, p, b=None: False, seen=seen)
     chat = new_chat("brevo")
     run_turn(chat, "delete eduardo", d)
     assert seen == [] and store.list() == []

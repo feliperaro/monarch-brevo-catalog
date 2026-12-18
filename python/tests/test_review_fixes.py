@@ -111,3 +111,36 @@ def test_response_cookies_are_not_replayed():
     execute_action(PRIVATE_LISTS, {}, vault=v, http=http)
     assert "cookie" not in seen[1].headers
     assert "__cf_bm" not in seen[2].headers.get("cookie", "")
+
+
+# PR #3 review: the agent's last line is committed, so it keeps only the RESULT verdict, redacted
+def test_suite_commits_only_the_redacted_result_line(tmp_path):
+    from actions import GET_LISTS
+    root = make_root(tmp_path)
+    found = "Found maria.silva@gmail.com (Maria Silva).\nRESULT: ok - found maria.silva@gmail.com (Maria Silva)"
+    for verdict, expected in ((found, "RESULT: ok"), ("Hmm.\nRESULT: failed - VALIDATION for maria.silva@gmail.com", "RESULT: failed - VALIDATION for user-1@example.com")):
+        client = FakeClient([reply("tool_use", tool("a", "execute_action", {"action_id": "contacts.getLists", "params": {}})),
+                             reply("end_turn", text(verdict))])
+        main(["suite", "--actions", GET_LISTS["id"]], deps(root, lambda q: httpx.Response(200, json={"lists": []}), anthropic=lambda: client))
+        last = sorted(evidence(root), key=lambda r: r["at"])[-1]["agentLastLine"]
+        assert last == expected
+    committed = (root / "catalog" / "brevo" / "PYTHON_REPLAY.md").read_text(encoding="utf-8") + json.dumps(evidence(root))
+    assert "maria" not in committed.lower()
+
+
+# PR #3 review: --yes-all looks at the binding the agent actually runs, not the default one
+def test_cleanup_yes_all_asks_for_a_non_delete_binding(tmp_path):
+    from actions import action, binding
+    other = action("web.contacts.purgeOld", "other", method="DELETE", pathTemplate="/contacts/old")
+    other["bindings"].append(binding(kind="private", method="POST", baseUrl="https://app.brevo.com", pathTemplate="/api/contacts/old/run",
+                                     auth={"type": "session", "ref": "brevo:storageState", "headers": []}, source={"type": "capture", "captureIds": ["c"]}))
+    other["visibility"] = "both"
+    root, seen, prompts = make_root(tmp_path, actions=[CREATE_CONTACT, other]), [], []
+    s = EvidenceStore(root / "catalog" / "brevo" / "replays-python")
+    ok = ExecResult(ok=True, status=201, binding="public", request={}, body={"id": 7}, truncated=False, raw_body={"id": 7})
+    s.save(new_run(CREATE_CONTACT, {"email": "mc-test-1@example.com"}, ok, chat_id="c", mode="agent", known=[]))
+    client = FakeClient([reply("tool_use", tool("p", "execute_action", {"action_id": other["id"], "params": {}, "binding": "private"})),
+                         reply("end_turn", text("done"))])
+    main(["cleanup", "--yes-all"], deps(root, lambda q: httpx.Response(204), seen=seen, anthropic=lambda: client,
+                                         input=lambda p: (prompts.append(p), "n")[1]))
+    assert seen == [] and len(prompts) == 1 and other["id"] in prompts[0]

@@ -145,7 +145,7 @@ class AgentDeps:
     client: Any
     catalog: Catalog
     exec: ExecFn
-    approve: Callable[[dict, dict], bool]
+    approve: Callable[[dict, dict, str | None], bool]  # action, params, the binding the agent asked for
     emit: Callable[[dict], None]
     evidence: EvidenceStore
     secrets: Callable[[], list[str]] = list
@@ -190,7 +190,7 @@ def _run_tool(chat: Chat, block: Any, deps: AgentDeps) -> dict:
     prefer = inp.get("binding")
     if needs_approval(action, prefer):
         deps.emit({"type": "approval_required", "id": block.id, "actionId": action["id"], "name": action["name"], "params": params})
-        if not deps.approve(action, params):
+        if not deps.approve(action, params, prefer):
             return err("The user declined this action. Do not retry it; ask what they want instead.")
 
     r = deps.exec(action, params, prefer)

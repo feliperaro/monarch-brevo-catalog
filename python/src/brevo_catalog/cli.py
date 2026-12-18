@@ -17,7 +17,7 @@ from .catalog import Catalog, find_root, load_catalog
 from .evidence import EvidenceStore, evidence_dir, new_run, report_path, write_report
 from .request import pick_binding
 from .execute import NOT_A_REPLAY, TIMEOUT_S, ExecFn, ExecResult, execute_action, needs_approval, reads_only
-from .redact import expand_secrets
+from .redact import expand_secrets, redact_value
 from .verify import is_verified_by
 from .vault import Vault, app_secret, load_env, vault_path
 
@@ -203,7 +203,7 @@ def _agent(args: argparse.Namespace, deps: CliDeps) -> int:
             errors.append(e)
         _printer(e)
 
-    def approve(a: dict, p: dict) -> bool:
+    def approve(a: dict, p: dict, prefer: str | None = None) -> bool:
         answer = deps.input(f"Run {a['name']} ({a['id']}) with {json.dumps(p, ensure_ascii=False)}? [y/N] ")
         return answer.strip().lower() in ("y", "yes")
 
@@ -226,7 +226,7 @@ def _agent(args: argparse.Namespace, deps: CliDeps) -> int:
     return 1 if errors else 0
 
 
-def _agent_deps(s: Session, deps: CliDeps, emit: Callable[[dict], None], approve: Callable[[dict, dict], bool], mode: str) -> Any:
+def _agent_deps(s: Session, deps: CliDeps, emit: Callable[[dict], None], approve: Callable[[dict, dict, str | None], bool], mode: str) -> Any:
     from .agent import AgentDeps
 
     return AgentDeps(client=_anthropic(deps), catalog=s.catalog, exec=s.exec, approve=approve, emit=emit, evidence=s.store, secrets=s.vault.values, mode=mode)
@@ -263,12 +263,15 @@ def _suite(args: argparse.Namespace, deps: CliDeps) -> int:
                 said.append(e["text"])
             elif e["type"] == "error":
                 errors.append(e["message"])
-        run_turn(chat, prompt, _agent_deps(s, deps, emit=emit, approve=lambda x, p: False, mode="suite"))
+        run_turn(chat, prompt, _agent_deps(s, deps, emit=emit, approve=lambda x, p, b: False, mode="suite"))
         runs = [r for r in chat.runs if r["actionId"] == a["id"]]
         run = next((r for r in runs if r.get("verifiedBy")), None) or next((r for r in runs if r["ok"]), None) or (runs[-1] if runs else None)
         last = next((ln for t in reversed(said) for ln in reversed(t.splitlines()) if ln.strip()), "")
-        if run and last:
-            run["agentLastLine"] = last
+        # Committed: only the verdict. "RESULT: ok - found <someone>" would put account data in the evidence, and a
+        # failure reason is redacted like the rest of the run.
+        verdict = next((ln.strip() for t in reversed(said) for ln in reversed(t.splitlines()) if ln.strip().startswith("RESULT:")), "")
+        if run and verdict:
+            run["agentLastLine"] = "RESULT: ok" if re.match(r"RESULT:\s*ok\b", verdict) else redact_value(verdict, s.known())
             s.store.save(run)
         mark = " ✓" if run and (run.get("verifiedBy") or (run["ok"] and a["verb"] == "read")) else ""
         why = f" (error: {errors[-1]})" if errors else f" ({last})" if last and not run else ""
@@ -293,9 +296,10 @@ def _cleanup(args: argparse.Namespace, deps: CliDeps) -> int:
             targets.append((r, a))
     print(f"{len(targets)} test-data creates to clean up")
 
-    def approve(a: dict, p: dict) -> bool:
+    def approve(a: dict, p: dict, prefer: str | None = None) -> bool:
         # --yes-all covers deletes only: a send or "other" call still asks (the cleanup agent is not otherwise constrained).
-        if args.yes_all and (a["verb"] == "delete" or pick_binding(a)["method"] == "DELETE"):
+        # The binding is the one the agent asked for: an "other" action may DELETE on one binding and POST on another.
+        if args.yes_all and (a["verb"] == "delete" or pick_binding(a, prefer)["method"] == "DELETE"):
             return True
         return deps.input(f"Run {a['name']} ({a['id']}) with {json.dumps(p, ensure_ascii=False)}? [y/N] ").strip().lower() in ("y", "yes")
 
