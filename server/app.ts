@@ -18,6 +18,7 @@ import { authRoutes, requireSession, type AuthEnv } from "./auth/routes";
 import { Sessions } from "./auth/sessions";
 import type { UserStore } from "./auth/users";
 import { routeAccess } from "./auth/permissions";
+import { detectProduct, saveApiKey } from "./connect/setup";
 
 export const HOST = "127.0.0.1";
 
@@ -106,32 +107,14 @@ export function createApp(deps: AppDeps) {
   app.post("/api/probe", async (c) => {
     const { url } = await c.req.json<{ url: string }>();
     if (!url) return c.json({ error: "url is required" }, 400);
-    const r = await (deps.probe ?? probeAuth)(url, deps.fetch ? { fetch: deps.fetch } : {});
-    const actions = r.specs.flatMap((s) => openApiToActions(s, { product: r.product }));
-    if (actions.length) await storeFor(r.product).upsertActions(actions);
-    return c.json({ product: r.product, methods: r.methods, specUrls: r.specUrls, publicActions: actions.length });
+    return c.json(await detectProduct({ ...deps, storeFor }, url));
   });
 
   app.post("/api/connect/apikey", async (c) => {
     const { product, apiKey } = await c.req.json<{ product: string; apiKey: string }>();
     if (!product || !apiKey?.trim()) return c.json({ error: "product and apiKey are required" }, 400);
-    const ref = refs.apiKey(product);
-    const previous = deps.vault.get(ref);
-    await deps.vault.set(ref, apiKey.trim());
-    // Validate with the simplest documented read: no required params, no path variables.
-    const catalog = await storeFor(product).load();
-    const probe = catalog.actions
-      .filter((a) => a.verb === "read")
-      .map((a) => ({ a, b: a.bindings.find((b) => b.kind === "public") }))
-      .filter((x) => x.b && !x.b.pathTemplate.includes("{") && !(x.b.inputSchema.required ?? []).length)
-      .sort((x, y) => x.b!.pathTemplate.length - y.b!.pathTemplate.length)[0];
-    if (!probe) return c.json({ ok: true, validatedWith: null, note: "Saved. No parameter-free read action to validate with yet." });
-    const r = await executeAction(probe.a, {}, { vault: deps.vault, product, prefer: "public", fetch: deps.fetch });
-    if (r.error?.code === "AUTH") {
-      if (previous) await deps.vault.set(ref, previous); else await deps.vault.delete(ref);
-      return c.json({ ok: false, error: r.error.message }, 400);
-    }
-    return c.json({ ok: true, validatedWith: probe.a.id, ...(r.ok ? {} : { note: `Saved, but the check call returned ${r.error?.code}: ${r.error?.message}` }) });
+    const r = await saveApiKey({ ...deps, storeFor }, product, apiKey);
+    return r.ok ? c.json(r) : c.json(r, 400);
   });
 
   app.post("/api/connect/login/start", async (c) => {

@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createApp, HOST } from "../server/app";
+import { createApp, HOST, type AppDeps } from "../server/app";
 import { Vault } from "../server/vault";
 import { CatalogStore } from "../server/catalog/store";
 import { DiscoveryJob } from "../server/discovery/job";
@@ -13,7 +13,7 @@ import { signIn } from "./helpers/session";
 const mini = JSON.parse(readFileSync("tests/fixtures/openapi-mini.json", "utf8"));
 const KEY = "xkeysib-0123456789abcdef0123456789abcdef-XYZ";
 
-let vault: Vault, store: CatalogStore, app: ReturnType<typeof createApp>, cookie: string, fetchCalls: string[], fetchStatus: number;
+let deps: AppDeps, users: UserStore, vault: Vault, store: CatalogStore, app: ReturnType<typeof createApp>, cookie: string, fetchCalls: string[], fetchStatus: number;
 beforeEach(async () => {
   const dir = mkdtempSync(join(tmpdir(), "api-"));
   vault = await Vault.open(join(dir, "v.enc"), randomBytes(32));
@@ -22,8 +22,8 @@ beforeEach(async () => {
   const job = new DiscoveryJob("brevo", "discovery");
   job.emit({ type: "phase", phase: "public" });
   job.emit({ type: "progress", phase: "public", done: 5, message: "5 operations" });
-  const users = await UserStore.open(join(dir, "users.json"));
-  app = createApp({
+  users = await UserStore.open(join(dir, "users.json"));
+  deps = {
     vault, storeFor: () => store, client: null, anthropicConfigured: () => false, users,
     fetch: (async (u: string | URL) => { fetchCalls.push(String(u)); return Response.json({ lists: [] }, { status: fetchStatus }); }) as typeof fetch,
     probe: async () => ({ product: "brevo", methods: [{ kind: "apiKey", header: "api-key", guidance: "g" }], specUrls: ["u"], specs: [mini] }),
@@ -31,10 +31,14 @@ beforeEach(async () => {
       start: () => { setTimeout(() => job.emit({ type: "done", counts: { public: 5, private: 0, both: 0, captures: 0 } }), 30); return job; },
       record: async () => { throw new Error("unused"); },
     },
-  });
+  };
+  app = createApp(deps);
   cookie = await signIn(app, users, "admin");
 });
 
+const depsWith = (f: (url: string) => Response): AppDeps => ({ ...deps, fetch: (async (u: string | URL) => f(String(u))) as typeof fetch });
+/** A new app has its own sessions: sign in again. */
+async function useApp(d: AppDeps) { app = createApp(d); cookie = await signIn(app, users, "admin"); }
 const post = (path: string, body: unknown) => app.request(path, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(body) });
 
 test("probe returns methods and ingests public actions without an LLM", async () => {
@@ -123,4 +127,38 @@ test("on Bedrock, Claude counts as configured when AWS_REGION is set", async () 
   const { anthropicConfigured } = await import("../server/app");
   expect(anthropicConfigured({ CLAUDE_PROVIDER: "bedrock", AWS_REGION: "us-east-1" })).toBe(true);
   expect(anthropicConfigured({ CLAUDE_PROVIDER: "bedrock", ANTHROPIC_API_KEY: "x" })).toBe(false);
+});
+
+/** A plan-gated read sorts first (GET /feeds on Brevo answers 403 "Enterprise plan only" to a valid key). */
+async function withPlanGatedRead() {
+  await post("/api/probe", { url: "https://www.brevo.com" });
+  const lists = (await store.load()).actions.find((a) => a.id === "contacts.getLists")!;
+  const gated = structuredClone(lists);
+  gated.id = "externalFeeds.getAllExternalFeeds";
+  gated.bindings = gated.bindings.map((b) => ({ ...b, pathTemplate: "/feeds" }));
+  await store.upsertActions([gated]);
+}
+
+test("a 403 on a plan-gated read does not reject a valid key: the next read validates it", async () => {
+  await withPlanGatedRead();
+  const statuses = [403, 200];
+  await useApp(depsWith((u) => Response.json({ message: "only available to customers with an Enterprise plan" }, { status: statuses.shift() ?? 200 })));
+  const r = await post("/api/connect/apikey", { product: "brevo", apiKey: KEY });
+  expect(r.status).toBe(200);
+  expect(await r.json()).toMatchObject({ ok: true, validatedWith: "contacts.getLists" });
+  expect(vault.get("brevo:apiKey")).toBe(KEY);
+});
+
+test("a 401 rejects the key at once, and 403 on every read rejects it too", async () => {
+  await withPlanGatedRead();
+  let calls = 0;
+  await useApp(depsWith(() => { calls++; return Response.json({ message: "Key not found" }, { status: 401 }); }));
+  expect((await post("/api/connect/apikey", { product: "brevo", apiKey: KEY })).status).toBe(400);
+  expect(calls).toBe(1);
+  expect(vault.get("brevo:apiKey")).toBeUndefined();
+  await useApp(depsWith(() => Response.json({ message: "forbidden" }, { status: 403 })));
+  const r = await post("/api/connect/apikey", { product: "brevo", apiKey: KEY });
+  expect(r.status).toBe(400);
+  expect((await r.json()).error).toMatch(/API key was rejected \(403\)/);
+  expect(vault.get("brevo:apiKey")).toBeUndefined();
 });
