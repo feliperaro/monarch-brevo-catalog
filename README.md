@@ -58,7 +58,7 @@ export UID GID=$(id -g)            # bash does not export UID; compose reads bot
 docker compose up --build
 ```
 
-Open http://127.0.0.1:5174. Both ports are published on `127.0.0.1` only. The container runs as your user, so `data/` (the encrypted vault) and `catalog/` stay yours and still work with `npm run dev`. Inside the container, Claude needs `ANTHROPIC_API_KEY` in `.env`: an `ant auth login` profile on the host is not visible to it.
+Open http://127.0.0.1:5174. Both ports are published on `127.0.0.1` only. Keep it that way: the API has no sign-in, so publishing 5174 or 6080 on `0.0.0.0` (for example `docker run -p 5174:5174`) lets anyone on the network run actions with your Brevo credentials and open the noVNC browser. Use the compose file. The container runs as your user, so `data/` (the encrypted vault) and `catalog/` stay yours and still work with `npm run dev`. Inside the container, Claude needs `ANTHROPIC_API_KEY` in `.env`: an `ant auth login` profile on the host is not visible to it.
 
 ## Run on AWS
 

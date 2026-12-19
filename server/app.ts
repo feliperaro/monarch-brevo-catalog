@@ -149,8 +149,8 @@ export function createApp(deps: AppDeps) {
     return { ...s, alive: l.alive, ...(l.reason ? { aliveReason: l.reason } : {}), checkedAt: l.checkedAt };
   };
   const statusOf = async (p: string) => ({ apiKey: deps.vault.has(refs.apiKey(p)), session: await sessionOf(p), anthropic: deps.anthropicConfigured(),
-    // Set in Docker: where the in-container browser can be watched and used (noVNC).
-    // Admin only: in Docker the URL carries the noVNC password, which drives the browser signed in to the product.
+    // Set in Docker: where the in-container browser can be watched and used (noVNC). The URL carries the noVNC password:
+    // like the rest of this unauthenticated API, it is only safe while the port is published on loopback (see README).
     viewerUrl: process.env.VIEWER_URL || null });
   app.get("/api/status/:product", async (c) => c.json(await statusOf(c.req.param("product"))));
 
@@ -272,10 +272,11 @@ export function createApp(deps: AppDeps) {
           const emit = (e: AgentEvent) => { chain = chain.then(() => stream.writeSSE({ data: JSON.stringify(e) })); recordActivity(e); };
           // Activity is written off the stream's chain, so a slow or failing disk never delays or breaks the chat.
           const calls = new Map<string, { actionId: string; binding?: "public" | "private" }>();
+          const writes: Promise<void>[] = [];
           const recordActivity = (e: AgentEvent) => {
             const log = deps.activity;
             if (!log) return;
-            const write = (f: () => Promise<void>) => { f().catch((err) => console.error(`activity log: ${(err as Error).message}`)); };
+            const write = (f: () => Promise<void>) => { writes.push(f().catch((err) => console.error(`activity log: ${(err as Error).message}`))); };
             if (e.type === "tool_call" && e.name === "execute_action") {
               const i = (e.input ?? {}) as { action_id?: unknown; binding?: unknown };
               calls.set(e.id, { actionId: String(i.action_id ?? ""), binding: i.binding === "public" || i.binding === "private" ? i.binding : undefined });
@@ -291,7 +292,12 @@ export function createApp(deps: AppDeps) {
               }));
             } else if (e.type === "verified") write(() => log.markVerified(e.writeRunId));
           };
-          const settleActivity = async () => { await chain; };
+          // Before the stream ends, give the turn's activity writes a moment to land (the side panel reloads right after),
+          // but never hold the chat on a hung disk.
+          const settleActivity = async () => {
+            await chain;
+            await Promise.race([Promise.all(writes), new Promise((r) => setTimeout(r, 1500))]);
+          };
           await runAgentTurn(chat, text, {
             client: deps.client!, index, store, emit,
             exec: (a, p, prefer) => executeAction(a, p, { vault: deps.vault, product: chat.product, prefer, fetch: deps.fetch }),

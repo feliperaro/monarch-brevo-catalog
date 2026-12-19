@@ -51,3 +51,16 @@ test("with no private read in the catalog the state is unknown and nothing is ca
   expect((await probe.check("brevo", "s1", [action({ id: "pub.only" })])).alive).toBeNull();
   expect(calls).toBe(0);
 });
+
+test("two checks at the same time share one call to the product (the status and dashboard routes load together)", async () => {
+  const actions = [action({ id: "priv.ok", visibility: "private", bindings: [read()] })];
+  let calls = 0;
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  const probe = sessionProbe({ exec: async () => { calls++; await gate; return res({}); } });
+  const a = probe.check("brevo", "s1", actions), b = probe.check("brevo", "s1", actions);
+  release();
+  expect((await a).alive).toBe(true);
+  expect((await b).alive).toBe(true);
+  expect(calls).toBe(1);
+});

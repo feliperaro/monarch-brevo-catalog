@@ -127,3 +127,18 @@ test("an unknown action_id is not written to the activity log", async () => {
   expect(activity.list()[0]).toMatchObject({ actionId: "(unknown)", actionName: "(unknown action)" });
 });
 
+
+test("when the chat stream ends, the dashboard already has the turn's actions and their verified mark", async () => {
+  script.push(...runSteps());
+  // Slow disk: each activity write takes 30ms; the panel refreshes right after the stream ends, with no idle() in between.
+  const slow = { ...activity, append: async (e: any) => { await new Promise((r) => setTimeout(r, 30)); return activity.append(e); },
+    markVerified: async (id: string) => { await new Promise((r) => setTimeout(r, 30)); return activity.markVerified(id); },
+    list: () => activity.list(), idle: () => activity.idle() } as unknown as ActivityLog;
+  app = createApp({ ...deps, activity: slow });
+  const { chatId } = await (await call("POST", "/api/chats", "", { product: "brevo" })).json() as { chatId: string };
+  const r = await call("POST", `/api/chats/${chatId}/messages`, "", { text: "go" });
+  expect(r.status).toBe(200);
+  await r.text();
+  const d = await (await call("GET", "/api/dashboard", "")).json() as any;
+  expect(d.activity.recent.find((e: any) => e.actionId === "contacts.createContact")).toMatchObject({ verified: true });
+});

@@ -18,10 +18,9 @@ export function sessionProbe(opts: { exec: (a: Action, product: string) => Promi
   const ttl = opts.ttlMs ?? 60_000;
   const now = opts.now ?? Date.now;
   const cache = new Map<string, { stamp: string; at: number; value: Liveness }>();
-  return {
-    async check(product: string, stamp: string, actions: Action[]): Promise<Liveness> {
-      const hit = cache.get(product);
-      if (hit && hit.stamp === stamp && now() - hit.at < ttl) return hit.value;
+  /** A check already on its way: callers that arrive meanwhile wait for it instead of calling the product again. */
+  const inflight = new Map<string, { stamp: string; p: Promise<Liveness> }>();
+  const run = async (product: string, stamp: string, actions: Action[]): Promise<Liveness> => {
       const a = pickProbeAction(actions);
       const checkedAt = new Date(now()).toISOString();
       let value: Liveness;
@@ -34,6 +33,16 @@ export function sessionProbe(opts: { exec: (a: Action, product: string) => Promi
       }
       cache.set(product, { stamp, at: now(), value });
       return value;
+  };
+  return {
+    async check(product: string, stamp: string, actions: Action[]): Promise<Liveness> {
+      const hit = cache.get(product);
+      if (hit && hit.stamp === stamp && now() - hit.at < ttl) return hit.value;
+      const going = inflight.get(product);
+      if (going && going.stamp === stamp) return going.p;
+      const p = run(product, stamp, actions).finally(() => { if (inflight.get(product)?.p === p) inflight.delete(product); });
+      inflight.set(product, { stamp, p });
+      return p;
     },
     forget(product: string) { cache.delete(product); },
   };
