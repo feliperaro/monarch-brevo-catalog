@@ -11,6 +11,10 @@ export function Connect({ productUrl, setProductUrl, product, setProduct, status
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [elapsed, setElapsed] = useState(0);
+  // After a reload, rebuild the cards from what the last Detect found instead of showing an empty page.
+  useEffect(() => {
+    api.workspace().then((w) => { if (w.product && w.methods) setMethods((m) => m ?? w.methods!); }).catch(() => {});
+  }, []);
   useEffect(() => {
     if (!busy) return;
     setElapsed(0);

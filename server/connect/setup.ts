@@ -12,7 +12,7 @@ export async function detectProduct(deps: SetupDeps, url: string) {
   const r = await (deps.probe ?? probeAuth)(url, deps.fetch ? { fetch: deps.fetch } : {});
   const actions = r.specs.flatMap((s) => openApiToActions(s, { product: r.product }));
   if (actions.length) await deps.storeFor(r.product).upsertActions(actions);
-  if (deps.workspaceFile) await setWorkspace(deps.workspaceFile, { product: r.product, productUrl: url });
+  if (deps.workspaceFile) await setWorkspace(deps.workspaceFile, { product: r.product, productUrl: url, methods: r.methods });
   return { product: r.product, methods: r.methods, specUrls: r.specUrls, publicActions: actions.length };
 }
 

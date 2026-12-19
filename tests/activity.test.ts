@@ -37,7 +37,7 @@ beforeEach(async () => {
   deps = {
     vault, storeFor: () => store, client, anthropicConfigured: () => true, users, activity, workspaceFile: join(dir, "workspace.json"),
     fetch: (async () => Response.json({ id: 9, email: "mc-test-a@example.com" })) as typeof fetch,
-    probe: async () => ({ product: "brevo", methods: [], specUrls: ["u"], specs: [mini] }),
+    probe: async () => ({ product: "brevo", methods: [{ kind: "apiKey", header: "api-key", guidance: "g" }, { kind: "webSession", loginUrl: "https://login.brevo.com/", options: [], guidance: "s" }], specUrls: ["u"], specs: [mini] }),
   };
   app = createApp(deps);
 });
@@ -120,8 +120,15 @@ test("Detect saves the workspace, and /api/workspace returns it to an agent", as
   expect(dash.status).toBeNull();
   expect(dash.catalog).toBeNull();
   await call("POST", "/api/probe", admin, { url: "https://www.brevo.com" });
-  expect(getWorkspace(join(dir, "workspace.json"))).toEqual({ product: "brevo", productUrl: "https://www.brevo.com" });
-  expect(await (await call("GET", "/api/workspace", agent)).json()).toEqual({ product: "brevo", productUrl: "https://www.brevo.com" });
+  expect(getWorkspace(join(dir, "workspace.json"))).toMatchObject({ product: "brevo", productUrl: "https://www.brevo.com" });
+  expect(await (await call("GET", "/api/workspace", agent)).json()).toMatchObject({ product: "brevo", productUrl: "https://www.brevo.com" });
+});
+
+test("Detect saves the connection methods too, so Connect can show its cards again after a reload", async () => {
+  const admin = await signIn(app, users, "admin");
+  const r = await (await call("POST", "/api/probe", admin, { url: "https://www.brevo.com" })).json() as any;
+  expect(r.methods.length).toBeGreaterThan(0);
+  expect((await (await call("GET", "/api/workspace", admin)).json() as any).methods).toEqual(r.methods);
 });
 
 test("a torn last line does not swallow the next entry", async () => {

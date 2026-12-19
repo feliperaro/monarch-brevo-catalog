@@ -16,7 +16,7 @@ export type Dashboard = {
 };
 
 export type AuthState = { setupNeeded: boolean; user: PublicUser | null };
-export type Workspace = { product: string; productUrl: string } | { product: null };
+export type Workspace = { product: string; productUrl: string; methods?: AuthMethod[] } | { product: null };
 
 /** A 401 anywhere (a restart wipes sessions) sends the UI back to the login screen. A failed login is a 401 too, but only means wrong credentials. */
 function unauthenticated(url: string, status: number) {
