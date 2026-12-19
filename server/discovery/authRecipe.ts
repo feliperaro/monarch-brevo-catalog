@@ -7,6 +7,8 @@ import { safeDecode, type RawExchange } from "./normalize";
 /** Headers the HTTP client manages itself or that only describe the browser. */
 const DROP = /^(cookie|host|content-length|user-agent|accept-encoding|accept-language|connection|origin|referer|priority|pragma|cache-control|dnt|te|upgrade-insecure-requests)$|^sec-|^:/i;
 const SECRETISH_NAME = /token|csrf|xsrf|auth|session|signature|nonce|key/i;
+/** Headers that name the signed-in account (x-account-id, x-sib-client-id…): account data, never a catalog constant. */
+const ACCOUNT_ID_NAME = /(^|[-_])(account|client|customer|tenant|org|organi[sz]ation|user|workspace|company|member)[-_]?(id|uuid)$/i;
 const PLACEHOLDER = /^<[^<>]+>$/;
 
 function looksSecret(v: string): boolean {
@@ -45,7 +47,7 @@ function sourceFor(v: string, ss: StorageState, ref: string, vaultValues: Record
  * Learn how to rebuild a captured request's headers at replay time:
  * - cookie: value equals a session cookie (double-submit CSRF) → read the cookie at replay
  * - localStorage: value equals a localStorage item, maybe after "Bearer " → read it from the stored session at replay
- * - vault: secret-looking value, or one that holds a session value / real email → stored encrypted, injected at replay
+ * - vault: secret-looking value, an account id header, or one that holds a session value / real email → stored encrypted, injected at replay
  * - static: everything else (accept, content-type, app version headers)
  * Vault refs are per endpoint (captureKey), so two backends' tokens under one header name never overwrite each other.
  */
@@ -56,7 +58,7 @@ export function headerRecipes(samples: RawExchange[], ss: StorageState, product:
   const vaultValues: Record<string, string> = {};
   for (const [name, value] of latest) {
     if (DROP.test(name)) continue;
-    if (mirroredCookie(ss, value) || mirroredLocalStorage(ss, value) || SECRETISH_NAME.test(name) || looksSecret(value) || containsSecret(value, known)) {
+    if (mirroredCookie(ss, value) || mirroredLocalStorage(ss, value) || SECRETISH_NAME.test(name) || ACCOUNT_ID_NAME.test(name) || looksSecret(value) || containsSecret(value, known)) {
       recipes.push({ name, source: sourceFor(value, ss, refs.sessionHeader(product, captureKey, name), vaultValues) });
     } else recipes.push({ name, source: { kind: "static", value } });
   }
