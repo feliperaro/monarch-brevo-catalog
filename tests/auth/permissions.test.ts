@@ -36,27 +36,38 @@ test("routeAccess matches params and fails closed", () => {
   expect(routeAccess("DELETE", "/api/chats")).toBe("admin");
 });
 
+/** The spec's table, literal: the oracle. Task 4-5 rows are added with their routes. */
+const EXPECTED: { method: string; path: string; access: string }[] = [
+  ...["GET /api/auth/state", "POST /api/auth/setup", "POST /api/auth/login", "POST /api/auth/accept-invite"].map((s) => ({ s, access: "public" })),
+  ...["POST /api/auth/logout", "POST /api/auth/password", "GET /api/status/:product", "GET /api/catalog/:product", "GET /api/captures/:product/:id",
+    "GET /api/replays/:product/:runId", "POST /api/chats", "POST /api/chats/:id/messages", "POST /api/chats/:id/approvals/:toolId"].map((s) => ({ s, access: "any" })),
+  ...["POST /api/probe", "POST /api/connect/apikey", "POST /api/connect/login/start", "POST /api/connect/login/finish", "POST /api/connect/login/cancel",
+    "POST /api/connect/forget", "POST /api/discovery", "GET /api/discovery/:jobId/events", "POST /api/discovery/:jobId/cancel", "POST /api/explore",
+    "POST /api/record/start", "POST /api/record/stop"].map((s) => ({ s, access: "admin" })),
+].map(({ s, access }) => { const [method, path] = s.split(" "); return { method, path, access }; });
+const key = (r: { method: string; path: string; access?: string }) => `${r.method} ${r.path}${r.access ? " " + r.access : ""}`;
+
 test("every route answers by its access", async () => {
+  expect(ROUTES.map(key).sort()).toEqual(EXPECTED.map(key).sort());
   const real = app.routes
     .filter((r) => r.method !== "ALL" && r.path.startsWith("/api") && !r.path.includes("*"))
-    .map((r) => `${r.method} ${r.path}`);
-  const listed = ROUTES.filter((r) => r.path.startsWith("/api")).map((r) => `${r.method} ${r.path}`);
-  expect([...new Set(real)].sort()).toEqual([...new Set(listed)].sort());
+    .map(key);
+  expect([...new Set(real)].sort()).toEqual(EXPECTED.map((r) => key({ method: r.method, path: r.path })).sort());
 
-  for (const r of ROUTES) {
+  const blocked = (t: string) => /sign in first|admins only/.test(t);
+  for (const r of EXPECTED) {
     const path = sample(r.path);
+    const label = key(r);
     const none = await call(r.method, path);
-    if (r.access === "public") expect(await none.text(), `${r.method} ${r.path} anon`).not.toContain("sign in first");
-    else expect(none.status, `${r.method} ${r.path} anon`).toBe(401);
+    if (r.access === "public") expect(blocked(await none.text()), `${label} anon`).toBe(false);
+    else { expect(none.status, `${label} anon`).toBe(401); expect(await none.json()).toEqual({ error: "sign in first" }); }
 
-    if (r.access === "admin") {
-      const res = await call(r.method, path, await signIn(app, users, "agent"));
-      expect(res.status, `${r.method} ${r.path} agent`).toBe(403);
-      expect(await res.json()).toEqual({ error: "admins only" });
-    }
+    const ag = await call(r.method, path, await signIn(app, users, "agent"));
+    if (r.access === "admin") { expect(ag.status, `${label} agent`).toBe(403); expect(await ag.json()).toEqual({ error: "admins only" }); }
+    else expect(blocked(await ag.text()), `${label} agent`).toBe(false);
+
     const adm = await call(r.method, path, await signIn(app, users, "admin"));
-    const txt = await adm.text();
-    expect(txt, `${r.method} ${r.path} admin`).not.toMatch(/sign in first|admins only/);
+    expect(blocked(await adm.text()), `${label} admin`).toBe(false);
   }
 });
 
