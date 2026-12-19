@@ -185,3 +185,26 @@ test("the last discovery's log is kept on disk and served after a restart", asyn
   const none = await (await app.request("/api/discovery/last/other", { headers: { cookie } })).json();
   expect(none).toEqual({ events: [] });
 });
+
+test("status tests the saved API key: an unrecognised IP comes back with the address to approve", async () => {
+  const { action, pubBinding } = await import("./fixtures/actions");
+  await store.upsertActions([action({ id: "account.getAccount", verb: "read", bindings: [pubBinding({ method: "GET", pathTemplate: "/account", inputSchema: { type: "object", properties: {} }, params: [] })] })]);
+  await vault.set("brevo:apiKey", KEY);
+  await useApp(depsWith(() => Response.json({ code: "unauthorized", message: "We have detected you are using an unrecognised IP address 2804:7f0::1. If you performed this action make sure to add the new IP address in this link: https://app.brevo.com/security/authorised_ips" }, { status: 401 })));
+  const s = await (await app.request("/api/status/brevo", { headers: { cookie } })).json();
+  expect(s.apiKey).toBe(true);
+  expect(s.apiKeyCheck).toMatchObject({ ok: false, ip: "2804:7f0::1" });
+  expect(JSON.stringify(s)).not.toContain(KEY);
+});
+
+test("status?recheck=1 tests the API key again at once (after approving the IP in Brevo)", async () => {
+  const { action, pubBinding } = await import("./fixtures/actions");
+  await store.upsertActions([action({ id: "account.getAccount", verb: "read", bindings: [pubBinding({ method: "GET", pathTemplate: "/account", inputSchema: { type: "object", properties: {} }, params: [] })] })]);
+  await vault.set("brevo:apiKey", KEY);
+  let blocked = true;
+  await useApp(depsWith(() => blocked ? Response.json({ message: "unrecognised IP address 2804:7f0::1" }, { status: 401 }) : Response.json({ email: "x@example.com" })));
+  expect((await (await app.request("/api/status/brevo", { headers: { cookie } })).json()).apiKeyCheck.ok).toBe(false);
+  blocked = false;
+  expect((await (await app.request("/api/status/brevo", { headers: { cookie } })).json()).apiKeyCheck.ok).toBe(false); // cached
+  expect((await (await app.request("/api/status/brevo?recheck=1", { headers: { cookie } })).json()).apiKeyCheck.ok).toBe(true);
+});

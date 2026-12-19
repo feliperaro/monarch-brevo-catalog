@@ -10,6 +10,9 @@ export function stepState(status: Status | null, catalog: Counts | null, activit
   const connect: StepMark =
     !status || (!status.apiKey && !s?.connected) ? { state: "todo", hint: "Connect your Brevo account: API key and web session." }
     : !status.apiKey ? { state: "attention", hint: "Add the API key for public actions." }
+    : status.apiKeyCheck?.ok === false ? { state: "attention", hint: status.apiKeyCheck.ip
+        ? `Brevo blocks this machine's IP ${status.apiKeyCheck.ip}: approve it under Security → Authorised IPs.`
+        : "The API key was rejected: check it, or paste a new one." }
     : !s?.connected ? { state: "attention", hint: "Sign in to the web session for private actions." }
     : s.alive === true ? { state: "done", hint: "API key and web session connected." }
     : s.alive === false ? { state: "attention", hint: "Web session expired: sign in again." }

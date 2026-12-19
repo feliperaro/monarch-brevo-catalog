@@ -6,7 +6,8 @@ import type { AgentEvent } from "../../server/agent/loop";
 import type { ActivityEntry } from "../../server/activity";
 
 export type { Catalog, Capture, ReplayRun, AuthMethod, DiscoveryEvent, AgentEvent };
-export type Status = { apiKey: boolean; session: SessionInfo; anthropic: boolean; viewerUrl: string | null };
+export type KeyCheck = { ok: boolean | null; checkedAt: string; via?: string; ip?: string; reason?: string };
+export type Status = { apiKey: boolean; apiKeyCheck?: KeyCheck; session: SessionInfo; anthropic: boolean; viewerUrl: string | null };
 
 export type Dashboard = {
   status: Status | null; catalog: { public: number; private: number; both: number } | null;
@@ -26,7 +27,7 @@ export const api = {
   dashboard: () => req<Dashboard>("GET", "/api/dashboard"),
   workspace: () => req<Workspace>("GET", "/api/workspace"),
   probe: (url: string) => req<{ product: string; methods: AuthMethod[]; specUrls: string[]; publicActions: number }>("POST", "/api/probe", { url }),
-  status: (product: string) => req<Status>("GET", `/api/status/${product}`),
+  status: (product: string, recheck = false) => req<Status>("GET", `/api/status/${product}${recheck ? "?recheck=1" : ""}`),
   saveApiKey: (product: string, apiKey: string) => req<{ ok: boolean; validatedWith: string | null; note?: string }>("POST", "/api/connect/apikey", { product, apiKey }),
   loginStart: (product: string, loginUrl: string) => req<{ loginId: string }>("POST", "/api/connect/login/start", { product, loginUrl }),
   loginFinish: (loginId: string) => req<{ appOrigin: string; cookieCount: number }>("POST", "/api/connect/login/finish", { loginId }),

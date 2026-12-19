@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -9,7 +10,7 @@ import { CatalogIndex } from "./catalog/search";
 import { provider, type LlmClient } from "./llm";
 import { probeAuth } from "./connect/authProbe";
 import { startLogin, finishLogin, cancelLogin, sessionStatus, refs } from "./connect/session";
-import { sessionProbe } from "./connect/liveness";
+import { apiKeyProbe, sessionProbe } from "./connect/liveness";
 import { openApiToActions } from "./discovery/openapi";
 import { getJob, startDiscovery, startExploration, startRecording, type DiscoveryJob } from "./discovery/job";
 import { persistJobLog, readJobLog } from "./discovery/jobLog";
@@ -148,11 +149,18 @@ export function createApp(deps: AppDeps) {
     const l = await liveness.check(p, deps.vault.get(refs.storageState(p)) ?? "", (await storeFor(p).load()).actions);
     return { ...s, alive: l.alive, ...(l.reason ? { aliveReason: l.reason } : {}), checkedAt: l.checkedAt };
   };
-  const statusOf = async (p: string) => ({ apiKey: deps.vault.has(refs.apiKey(p)), session: await sessionOf(p), anthropic: deps.anthropicConfigured(),
+  // The saved API key is tested too: Brevo refuses calls from IPs not in its Authorised IPs list, and Connect says which IP.
+  const keyCheck = apiKeyProbe({ exec: (a, product) => executeAction(a, {}, { vault: deps.vault, product, prefer: "public", fetch: deps.fetch }) });
+  const apiKeyOf = async (p: string, recheck = false) => {
+    if (recheck) keyCheck.forget(p);
+    const key = deps.vault.get(refs.apiKey(p));
+    return key ? { apiKeyCheck: await keyCheck.check(p, createHash("sha256").update(key).digest("hex"), (await storeFor(p).load()).actions) } : {};
+  };
+  const statusOf = async (p: string, recheck = false) => ({ apiKey: deps.vault.has(refs.apiKey(p)), ...(await apiKeyOf(p, recheck)), session: await sessionOf(p), anthropic: deps.anthropicConfigured(),
     // Set in Docker: where the in-container browser can be watched and used (noVNC). The URL carries the noVNC password:
     // like the rest of this unauthenticated API, it is only safe while the port is published on loopback (see README).
     viewerUrl: process.env.VIEWER_URL || null });
-  app.get("/api/status/:product", async (c) => c.json(await statusOf(c.req.param("product"))));
+  app.get("/api/status/:product", async (c) => c.json(await statusOf(c.req.param("product"), c.req.query("recheck") === "1")));
 
   app.get("/api/workspace", (c) => c.json((deps.workspaceFile && getWorkspace(deps.workspaceFile)) || { product: null }));
 

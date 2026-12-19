@@ -43,3 +43,12 @@ test("the app opens on the first step that is not done", () => {
   expect(firstOpenStep(all)).toBe("run");
   expect(firstOpenStep(stepState(st({ apiKey: true, connected: true, alive: true }), cat(1, 0, 0), null))).toBe("discover");
 });
+
+test("connect needs attention when Brevo refuses the key from this machine's IP, and the hint names the IP", () => {
+  const s = { ...st({ apiKey: true, connected: true, alive: true }), apiKeyCheck: { ok: false, ip: "2804:7f0::1", checkedAt: "t" } } as Status;
+  const c = stepState(s, null, null).connect;
+  expect(c.state).toBe("attention");
+  expect(c.hint).toContain("2804:7f0::1");
+  const rejected = { ...st({ apiKey: true, connected: true, alive: true }), apiKeyCheck: { ok: false, checkedAt: "t" } } as Status;
+  expect(stepState(rejected, null, null).connect.hint).toMatch(/API key was rejected/i);
+});

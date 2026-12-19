@@ -77,7 +77,8 @@ pre { font-family: var(--mono); background: var(--ink); color: #e8e6df; padding:
 .pager button:disabled { opacity: .4; cursor: default; }
 
 /* Guided steps: the brief's three parts */
-nav.steps { gap: 4px; }
+header { display: grid; grid-template-columns: 1fr auto 1fr; }
+nav.steps { gap: 4px; justify-self: center; }
 .step { border: none; border-bottom: 2px solid transparent; background: none; padding: 8px 12px; border-radius: 0; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink-2); }
 .step:hover:not(:disabled) { color: var(--accent); border-color: transparent; border-bottom-color: var(--line-2); }
 .step .mark { display: inline-block; width: 1.1em; text-align: center; font-weight: 400; }
@@ -98,3 +99,6 @@ nav.steps { gap: 4px; }
 
 body { line-height: 1.5; }
 .card { padding: 20px; }
+a.button { display: inline-block; font-size: 14px; padding: 8px 14px; text-decoration: none; border: 1px solid var(--accent); }
+a.button.primary { background: var(--accent); color: var(--paper); font-weight: 600; }
+a.button.primary:hover { background: var(--accent-deep); }

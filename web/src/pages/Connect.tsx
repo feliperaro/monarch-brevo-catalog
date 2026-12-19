@@ -71,7 +71,21 @@ function ApiKeyCard({ m, product, status, refresh }: { m: Extract<AuthMethod, { 
       <p className="muted">Sent as the <code>{m.header}</code> header. {m.guidance}</p>
       {product === "brevo" && <p className="muted">For Brevo: <b>Settings → SMTP &amp; API → API Keys → Generate a new API key</b>. Brevo may block calls from a new IP address: if a check fails with “unrecognised IP”, approve this IP under <b>Security → Authorised IPs</b>.</p>}
       {status?.apiKey ? (
-        <div className="row"><span className="ok-text">✓ API key saved (encrypted)</span><button onClick={async () => { await api.forget(product, "apiKey"); refresh(); }}>Forget</button></div>
+        <>
+          <div className="row">{status.apiKeyCheck?.ok === false
+            ? <span className="error grow">⚠ Brevo refused the saved key{status.apiKeyCheck.ip ? " from this machine" : ""}.</span>
+            : <span className="ok-text grow">✓ API key saved (encrypted){status.apiKeyCheck?.ok ? " and working" : ""}</span>}
+            <button onClick={async () => { await api.forget(product, "apiKey"); refresh(); }}>Forget</button></div>
+          {status.apiKeyCheck?.ok === false && status.apiKeyCheck.ip && (
+            <div className="note">
+              Approve this IP in Brevo: <code>{status.apiKeyCheck.ip}</code>
+              <div className="row"><a className="button primary" href="https://app.brevo.com/security/authorised_ips" target="_blank" rel="noreferrer">Open Authorised IPs ↗</a>
+                <button onClick={async () => { await api.status(product, true).catch(() => null); refresh(); }}>I approved it, check again</button></div>
+              <p className="muted small">Brevo checks the IP of every API call. Home connections change IPv6 addresses often; you can also turn IP blocking off on that page.</p>
+            </div>
+          )}
+          {status.apiKeyCheck?.ok === false && !status.apiKeyCheck.ip && <p className="error small">{status.apiKeyCheck.reason}</p>}
+        </>
       ) : (
         <div className="row">
           <input className="grow" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="paste the API key" />
