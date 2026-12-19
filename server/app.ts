@@ -275,11 +275,10 @@ export function createApp(deps: AppDeps) {
           const emit = (e: AgentEvent) => { chain = chain.then(() => stream.writeSSE({ data: JSON.stringify(e) })); recordActivity(e); };
           // Activity is written off the stream's chain, so a slow or failing disk never delays or breaks the chat.
           const calls = new Map<string, { actionId: string; binding?: "public" | "private" }>();
-          let acts: Promise<unknown> = Promise.resolve();
           const recordActivity = (e: AgentEvent) => {
             const log = deps.activity;
             if (!log) return;
-            const write = (f: () => Promise<void>) => { acts = acts.then(f).catch((err) => console.error(`activity log: ${(err as Error).message}`)); };
+            const write = (f: () => Promise<void>) => { f().catch((err) => console.error(`activity log: ${(err as Error).message}`)); };
             if (e.type === "tool_call" && e.name === "execute_action") {
               const i = (e.input ?? {}) as { action_id?: unknown; binding?: unknown };
               calls.set(e.id, { actionId: String(i.action_id ?? ""), binding: i.binding === "public" || i.binding === "private" ? i.binding : undefined });
@@ -293,7 +292,7 @@ export function createApp(deps: AppDeps) {
               }));
             } else if (e.type === "verified") write(() => log.markVerified(e.writeRunId));
           };
-          const settleActivity = async () => { await chain; await acts; };
+          const settleActivity = async () => { await chain; };
           await runAgentTurn(chat, text, {
             client: deps.client!, index, store, emit,
             exec: (a, p, prefer) => executeAction(a, p, { vault: deps.vault, product: chat.product, prefer, fetch: deps.fetch }),

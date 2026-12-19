@@ -1,6 +1,6 @@
 import { test, expect, beforeEach } from "vitest";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp, type AppDeps } from "../server/app";
@@ -49,7 +49,8 @@ async function chatTurn(cookie: string, steps: unknown[]) {
   script.push(...steps);
   const { chatId } = await (await call("POST", "/api/chats", cookie, { product: "brevo" })).json() as { chatId: string };
   const res = await call("POST", `/api/chats/${chatId}/messages`, cookie, { text: "go" });
-  await res.text(); // the stream ends after the activity writes
+  await res.text();
+  await activity.idle();
   return chatId;
 }
 const runSteps = (email = "mc-test-a@example.com") => [
@@ -110,4 +111,26 @@ test("Detect saves the workspace, and /api/workspace returns it to an agent", as
   await call("POST", "/api/probe", admin, { url: "https://www.brevo.com" });
   expect(getWorkspace(join(dir, "workspace.json"))).toEqual({ product: "brevo", productUrl: "https://www.brevo.com" });
   expect(await (await call("GET", "/api/workspace", agent)).json()).toEqual({ product: "brevo", productUrl: "https://www.brevo.com" });
+});
+
+test("a torn last line does not swallow the next entry", async () => {
+  const file = join(dir, "torn.jsonl");
+  const e = (runId: string) => ({ at: "t", userId: "u", username: "u", chatId: "c", actionId: "a", actionName: "A", ok: true, runId, verified: false });
+  writeFileSync(file, JSON.stringify(e("one")) + "\n" + '{"at":"t","userId":"u","use');
+  const log = await ActivityLog.open(file);
+  await log.append(e("two"));
+  expect((await ActivityLog.open(file)).list().map((x) => x.runId)).toEqual(["two", "one"]);
+});
+
+test("an activity write that never finishes does not hold the chat open", async () => {
+  const hung = { append: () => new Promise<void>(() => {}), markVerified: () => new Promise<void>(() => {}), list: () => [] } as unknown as ActivityLog;
+  app = createApp({ ...deps, activity: hung });
+  const cookie = await signIn(app, users, "admin");
+  const { chatId } = await (await call("POST", "/api/chats", cookie, { product: "brevo" })).json() as { chatId: string };
+  script.push(...runSteps());
+  await (await call("POST", `/api/chats/${chatId}/messages`, cookie, { text: "go" })).text();
+  script.push(endTurn);
+  const second = await call("POST", `/api/chats/${chatId}/messages`, cookie, { text: "again" });
+  expect(second.status).toBe(200);
+  await second.text();
 });

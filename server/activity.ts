@@ -17,13 +17,19 @@ export class ActivityLog {
   static async open(file: string): Promise<ActivityLog> {
     const log = new ActivityLog(file);
     if (existsSync(file)) {
-      for (const line of readFileSync(file, "utf8").split("\n")) {
+      const text = readFileSync(file, "utf8");
+      for (const line of text.split("\n")) {
         if (!line.trim()) continue;
         try { log.entries.push(JSON.parse(line) as ActivityEntry); } catch { /* skip a torn line */ }
       }
+      // A torn last line (crash mid-append) would swallow the next entry: rewrite the file from what parsed.
+      if (text.length && !text.endsWith("\n")) await writeAtomic(file, log.entries.map((e) => JSON.stringify(e) + "\n").join(""));
     }
     return log;
   }
+
+  /** Resolves when every write queued so far has settled (failed or not). */
+  idle(): Promise<void> { return this.queue.then(() => undefined); }
 
   private serial<T>(fn: () => Promise<T>): Promise<T> {
     const run = this.queue.then(fn);
