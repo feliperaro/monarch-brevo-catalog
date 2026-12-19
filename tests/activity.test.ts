@@ -72,6 +72,17 @@ test("a chat's run_action becomes an activity entry, and verified marks it", asy
   expect((await ActivityLog.open(join(dir, "activity.jsonl"))).list()).toEqual(list);
 });
 
+test("a role-blocked delete is recorded as blocked, not failed, and counted in neither", async () => {
+  const del = action({ id: "contacts.deleteContact", name: "Delete a contact", verb: "delete" });
+  await store.upsertActions([del]);
+  const cookie = await signIn(app, users, "agent");
+  await chatTurn(cookie, [toolUse("execute_action", { action_id: "contacts.deleteContact", params: { identifier: "x" } }), endTurn]);
+  const [e] = activity.list();
+  expect(e).toMatchObject({ actionId: "contacts.deleteContact", ok: false, blocked: true, verified: false });
+  const d = await (await call("GET", "/api/dashboard", cookie)).json() as any;
+  expect(d.activity).toMatchObject({ total: 1, verified: 0, failed: 0, blocked: 1 });
+});
+
 test("the activity file holds no params", async () => {
   const cookie = await signIn(app, users, "admin");
   await chatTurn(cookie, runSteps());

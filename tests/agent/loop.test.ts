@@ -166,4 +166,5 @@ test("allowed() refuses before approval", async () => {
   const tr = calls[1].messages.at(-1).content[0];
   expect(tr.is_error).toBe(true);
   expect(JSON.stringify(tr.content)).toContain("this action needs an admin");
+  expect(events.some((e) => e.type === "tool_result" && e.blocked === true)).toBe(true);
 });

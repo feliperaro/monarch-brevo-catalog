@@ -7,7 +7,7 @@ export function activityRow(e: ActivityEntry) {
     user: e.username,
     action: e.actionName,
     binding: e.binding ?? "-",
-    outcome: e.ok && e.verified ? "✓ verified" : e.ok ? "ok" : "✗ failed",
+    outcome: e.blocked ? "⛔ blocked" : e.ok && e.verified ? "✓ verified" : e.ok ? "ok" : "✗ failed",
     runId: e.runId,
   };
 }

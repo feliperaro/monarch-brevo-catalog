@@ -44,7 +44,7 @@ export function Dashboard({ role, product, active = true }: { role: Role; produc
         </div>
         <div className="card">
           <h3>{isAdmin ? "Activity" : "Your activity"}</h3>
-          <p>{activity.total} total · {activity.verified} verified · {activity.failed} failed</p>
+          <p>{activity.total} total · {activity.verified} verified · {activity.failed} failed{activity.blocked ? ` · ${activity.blocked} blocked` : ""}</p>
         </div>
         {users && (
           <div className="card">
@@ -60,7 +60,7 @@ export function Dashboard({ role, product, active = true }: { role: Role; produc
           <tbody>{rows.map(({ e, r }, i) => (
             <tr key={i}>
               <td className="mono small">{r.time}</td>{isAdmin && <td>{r.user}</td>}<td>{r.action}</td><td>{r.binding}</td>
-              <td className={e.ok ? "ok-text" : "error"}>{r.outcome}</td>
+              <td className={e.blocked ? "muted" : e.ok ? "ok-text" : "error"}>{r.outcome}</td>
               <td>{r.runId ? <button className="small" onClick={() => open(r.runId!)}>{r.runId.slice(-6)}</button> : <span className="muted">-</span>}</td>
             </tr>))}</tbody>
         </table>

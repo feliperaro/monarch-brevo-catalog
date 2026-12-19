@@ -10,7 +10,7 @@ export type Status = { apiKey: boolean; session: { connected: boolean; appOrigin
 
 export type Dashboard = {
   status: Status | null; catalog: { public: number; private: number; both: number } | null;
-  activity: { total: number; verified: number; failed: number; recent: ActivityEntry[] };
+  activity: { total: number; verified: number; failed: number; blocked?: number; recent: ActivityEntry[] };
   users?: { total: number; agents: number; pendingInvites: number };
 };
 

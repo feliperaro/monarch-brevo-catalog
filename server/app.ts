@@ -167,7 +167,7 @@ export function createApp(deps: AppDeps) {
     })() : undefined;
     return c.json({
       status: ws ? statusOf(ws.product) : null, catalog,
-      activity: { total: mine.length, verified: mine.filter((e) => e.verified).length, failed: mine.filter((e) => !e.ok).length, recent: mine.slice(0, 10) },
+      activity: { total: mine.length, verified: mine.filter((e) => e.verified).length, failed: mine.filter((e) => !e.ok && !e.blocked).length, blocked: mine.filter((e) => e.blocked).length, recent: mine.slice(0, 10) },
       ...(users ? { users } : {}),
     });
   });
@@ -288,7 +288,7 @@ export function createApp(deps: AppDeps) {
               write(() => log.append({
                 at: new Date().toISOString(), userId: user.id, username: user.username, chatId: chat.id, actionId: call.actionId,
                 actionName: catalogActions.find((a) => a.id === call.actionId)?.name ?? call.actionId,
-                ...(call.binding ? { binding: call.binding } : {}), ok: !e.isError, ...(e.runId ? { runId: e.runId } : {}), verified: false,
+                ...(call.binding ? { binding: call.binding } : {}), ok: !e.isError, ...(e.runId ? { runId: e.runId } : {}), verified: false, ...(e.blocked ? { blocked: true } : {}),
               }));
             } else if (e.type === "verified") write(() => log.markVerified(e.writeRunId));
           };
@@ -297,7 +297,7 @@ export function createApp(deps: AppDeps) {
             client: deps.client!, index, store, emit,
             exec: (a, p, prefer) => executeAction(a, p, { vault: deps.vault, product: chat.product, prefer, fetch: deps.fetch }),
             secrets: () => deps.vault.values(),
-            allowed: (a, method) => user.role === "admin" || !(["delete", "send"].includes(a.verb) || method === "DELETE") ? null : "this action needs an admin: ask an admin to run it",
+            allowed: (a, method) => user.role === "admin" || !(["delete", "send"].includes(a.verb) || method === "DELETE") ? null : `Blocked by this app (not by the product): your role here is ${user.role}, and deletes and sends need an admin of this app. Nothing was sent to the product. Tell the user an admin of this app has to run it.`,
             approve: ({ id }) => new Promise<boolean>((resolve) => {
               entry.approvals.set(id, resolve);
               setTimeout(() => { if (entry.approvals.delete(id)) resolve(false); }, 5 * 60_000);

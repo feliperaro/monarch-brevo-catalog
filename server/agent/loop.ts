@@ -27,7 +27,7 @@ export type ChatState = {
 export type AgentEvent =
   | { type: "text"; text: string }
   | { type: "tool_call"; id: string; name: string; input: unknown }
-  | { type: "tool_result"; id: string; result: unknown; isError: boolean; runId?: string }
+  | { type: "tool_result"; id: string; result: unknown; isError: boolean; runId?: string; blocked?: boolean }
   | { type: "approval_required"; id: string; actionId: string; name: string; params: unknown }
   | { type: "verified"; writeRunId: string; readRunId: string; writeActionId: string; readActionId: string }
   | { type: "done" }
@@ -99,7 +99,11 @@ async function runTool(chat: ChatState, block: Anthropic.Beta.Messages.BetaToolU
   // The label can be wrong (private verbs come from Claude): a DELETE request, or an action whose verb is unclear, also asks first.
   const willRun = pickBinding(action, input.binding);
   const refused = deps.allowed?.(action, willRun.method);
-  if (refused) return err(refused);
+  if (refused) {
+    // Blocked by this app's role rule: the product was never called. Marked so activity does not count it as a failure.
+    deps.emit({ type: "tool_result", id: block.id, result: { error: refused }, isError: true, blocked: true });
+    return { type: "tool_result", tool_use_id: block.id, content: clip({ error: refused }), is_error: true };
+  }
   if (NEEDS_APPROVAL.has(action.verb) || action.verb === "other" || willRun.method === "DELETE") {
     deps.emit({ type: "approval_required", id: block.id, actionId: action.id, name: action.name, params });
     if (!(await deps.approve({ id: block.id, action, params }))) return err("The user declined this action. Do not retry it; ask what they want instead.");
