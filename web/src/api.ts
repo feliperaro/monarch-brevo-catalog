@@ -3,9 +3,16 @@ import type { AuthMethod } from "../../server/connect/authProbe";
 import type { DiscoveryEvent } from "../../server/discovery/job";
 import type { AgentEvent } from "../../server/agent/loop";
 import type { PublicUser, Role } from "../../server/auth/users";
+import type { ActivityEntry } from "../../server/activity";
 
 export type { PublicUser, Role, Catalog, Capture, ReplayRun, AuthMethod, DiscoveryEvent, AgentEvent };
 export type Status = { apiKey: boolean; session: { connected: boolean; appOrigin?: string }; anthropic: boolean; viewerUrl: string | null };
+
+export type Dashboard = {
+  status: Status | null; catalog: { public: number; private: number; both: number } | null;
+  activity: { total: number; verified: number; failed: number; recent: ActivityEntry[] };
+  users?: { total: number; agents: number; pendingInvites: number };
+};
 
 export type AuthState = { setupNeeded: boolean; user: PublicUser | null };
 export type Workspace = { product: string; productUrl: string } | { product: null };
@@ -30,6 +37,11 @@ export const api = {
   logout: () => req("POST", "/api/auth/logout"),
   acceptInvite: (token: string, password: string) => req<{ user: PublicUser }>("POST", "/api/auth/accept-invite", { token, password }),
   changePassword: (oldPassword: string, newPassword: string) => req("POST", "/api/auth/password", { oldPassword, newPassword }),
+  dashboard: () => req<Dashboard>("GET", "/api/dashboard"),
+  users: () => req<{ users: PublicUser[] }>("GET", "/api/users"),
+  invite: (username: string, role: Role) => req<{ user: PublicUser; inviteUrl: string }>("POST", "/api/users/invite", { username, role }),
+  reinvite: (id: string) => req<{ inviteUrl: string }>("POST", `/api/users/${id}/reinvite`),
+  setActive: (id: string, active: boolean) => req("POST", `/api/users/${id}/active`, { active }),
   workspace: () => req<Workspace>("GET", "/api/workspace"),
   probe: (url: string) => req<{ product: string; methods: AuthMethod[]; specUrls: string[]; publicActions: number }>("POST", "/api/probe", { url }),
   status: (product: string) => req<Status>("GET", `/api/status/${product}`),

@@ -4,6 +4,8 @@ import { tabsFor, type Tab } from "./nav";
 import { Connect } from "./pages/Connect";
 import { CatalogPage } from "./pages/Catalog";
 import { Chat } from "./pages/Chat";
+import { Dashboard } from "./pages/Dashboard";
+import { Users } from "./pages/Users";
 import { Login } from "./pages/Login";
 import { AcceptInvite } from "./pages/AcceptInvite";
 import { ChangePassword } from "./pages/ChangePassword";
@@ -92,10 +94,10 @@ export function Pages({ role, tab, product, productUrl, setProductUrl, setProduc
   return (
     <main>
       <div hidden={tab !== "chat"}>{product ? <Chat key={product} product={product} status={status} /> : workspaceLoaded && <p className="note">An admin needs to connect a product first.</p>}</div>
-      <div hidden={tab !== "dashboard"}><section><h2>Dashboard</h2><p className="muted">Dashboard: coming next</p></section></div>
+      <div hidden={tab !== "dashboard"}><Dashboard role={role} product={product} active={tab === "dashboard"} /></div>
       {isAdmin && <div hidden={tab !== "admin:connect"}><Connect productUrl={productUrl} setProductUrl={setProductUrl} product={product} setProduct={setProduct} status={status} refresh={refresh} /></div>}
       {isAdmin && product && <div hidden={tab !== "admin:catalog"}><CatalogPage key={product} product={product} productUrl={productUrl} status={status} active={tab === "admin:catalog"} /></div>}
-      {isAdmin && <div hidden={tab !== "admin:users"}><section><h2>Users</h2><p className="muted">Users: coming next</p></section></div>}
+      {isAdmin && <div hidden={tab !== "admin:users"}><Users /></div>}
     </main>
   );
 }

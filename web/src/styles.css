@@ -83,3 +83,5 @@ pre { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 8px; ov
 button.linklike { border: none; background: none; padding: 4px 6px; color: var(--accent); }
 .pw-pop { position: absolute; right: 24px; top: 56px; z-index: 3; width: 300px; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
 .pw-form { display: flex; flex-direction: column; gap: 8px; }
+table.users tr, table.users tr:hover { cursor: default; background: none; }
+.note .row { margin-top: 6px; } form.row { margin: 12px 0; } .note { margin: 12px 0; }
