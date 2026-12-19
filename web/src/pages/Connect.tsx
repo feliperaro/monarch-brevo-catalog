@@ -47,14 +47,6 @@ export function Connect({ productUrl, setProductUrl, product, setProduct, status
         {methods?.map((m, i) => m.kind === "apiKey" ? <ApiKeyCard key={i} m={m} product={product} status={status} refresh={refresh} />
           : m.kind === "webSession" ? <SessionCard key={i} m={m} product={product} status={status} refresh={refresh} />
           : <div key={i} className="card"><h3>OAuth 2.0</h3><p className="muted">{m.guidance}</p></div>)}
-        {product && (
-          <div className="card">
-            <h3>Claude (the model)</h3>
-            {status?.anthropic ? <p className="ok-text">Configured on the server.</p> : (
-              <p>Not configured. The model key belongs on the server, never in this page: put <code>ANTHROPIC_API_KEY=…</code> in <code>.env</code> (or run <code>ant auth login</code>), then restart <code>npm run dev</code>.</p>
-            )}
-          </div>
-        )}
       </div>
     </section>
   );

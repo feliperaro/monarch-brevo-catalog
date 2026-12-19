@@ -230,27 +230,24 @@ describe("K · captured constants that match session values are re-injected at r
   });
 });
 
-describe("L · switching tabs keeps pages mounted", () => {
-  const props = { tab: "chat" as const, product: "brevo", productUrl: "https://x", setProductUrl: () => {}, setProduct: () => {}, status: null, refresh: async () => {}, workspaceLoaded: true };
-  test("admin: every page renders at once, inactive ones hidden", async () => {
+describe("L · switching steps keeps pages mounted", () => {
+  const props = { tab: "run" as const, go: () => {}, product: "brevo", productUrl: "https://x", setProductUrl: () => {}, setProduct: () => {}, status: null, refresh: async () => {}, workspaceLoaded: true };
+  test("the three steps render at once, inactive ones hidden; no sign-in or users pages", async () => {
     (globalThis as any).localStorage = { getItem: () => null, setItem: () => {} };
     const { Pages } = await import("../web/src/App");
-    const html = renderToStaticMarkup(createElement(Pages, { ...props, role: "admin" }));
+    const html = renderToStaticMarkup(createElement(Pages, props));
+    expect(html).toContain("Connect an account");
     expect(html).toContain("Explore the catalog");
     expect(html).toContain("Run actions through chat");
-    expect(html).toContain("Connect an account");
-    expect(html).toContain("Invite");
-    // chat is active (not hidden); the catalog wrapper is hidden
+    expect(html).not.toContain("Invite");
+    // run is active (not hidden); the catalog wrapper is hidden
     expect(html).toMatch(/<div hidden="">\s*<section>(?:(?!<\/section>).)*Explore the catalog/s);
-    expect(html).not.toMatch(/<div hidden="">\s*<section[^>]*class="chat/);
+    expect(html).not.toMatch(/<div hidden="">\s*<div class="run-layout"/);
   });
-  test("agent: no Connect, Catalog or Users page", async () => {
+  test("without a product, steps 2 and 3 say to connect first", async () => {
     const { Pages } = await import("../web/src/App");
-    const html = renderToStaticMarkup(createElement(Pages, { ...props, role: "agent" }));
-    expect(html).toContain("Run actions through chat");
-    expect(html).not.toContain("Connect an account");
-    expect(html).not.toContain("Explore the catalog");
-    expect(html).not.toContain("Pending invite");
+    const html = renderToStaticMarkup(createElement(Pages, { ...props, product: "" }));
+    expect(html.match(/Connect a product first/g)?.length).toBe(2);
   });
 });
 

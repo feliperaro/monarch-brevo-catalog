@@ -54,7 +54,7 @@ table.actions tr { cursor: pointer; } table.actions tr:hover, table.actions tr.s
 pre { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 8px; overflow: auto; font-size: 12px; max-height: 360px; }
 .runs { padding-left: 18px; font-size: 13px; }
 /* The chat is a fixed-height panel: the page keeps its size, only the transcript scrolls. */
-.chat { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; height: calc(100vh - 110px); min-height: 420px; }
+.chat { width: 100%; display: flex; flex-direction: column; height: calc(100vh - 150px); min-height: 420px; }
 .transcript { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 4px; border: 1px solid var(--line); border-radius: 12px; background: #fcfcfd; }
 .msg { padding: 10px 14px; border-radius: 12px; max-width: 85%; white-space: pre-wrap; line-height: 1.45; }
 .msg.user { align-self: flex-end; background: var(--accent); color: #fff; }
@@ -90,3 +90,21 @@ table.users tr, table.users tr:hover { cursor: default; background: none; }
 /* Catalog pager */
 .pager { gap: 8px; align-items: center; padding: 6px 0; }
 .pager button:disabled { opacity: .4; cursor: default; }
+
+/* Guided steps: the brief's three parts */
+nav.steps { gap: 2px; }
+.step { border: 1px solid transparent; background: none; padding: 7px 14px; border-radius: 99px; cursor: pointer; font-size: 14px; color: var(--muted); }
+.step .mark { display: inline-block; width: 1.1em; text-align: center; }
+.step.done .mark { color: #166534; } .step.attention .mark { color: var(--warn); }
+.step.active { background: #e8f3ef; color: var(--accent); font-weight: 600; border-color: #cfe6dc; }
+.banner { margin: 0; padding: 8px 24px; font-size: 13px; }
+.banner.warn { background: #fef3c7; color: var(--warn); border-bottom: 1px solid #fde68a; }
+.step-hint { margin: 10px 24px 0; font-size: 13px; }
+.next { display: flex; justify-content: flex-end; margin: 16px 0 8px; }
+.run-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.recent { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; max-height: calc(100vh - 140px); overflow-y: auto; }
+.recent h3 { margin: 0 0 4px; font-size: 15px; }
+.recent-list { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.recent-list li { border-top: 1px solid var(--line); padding-top: 8px; font-size: 13px; }
+.recent pre { max-height: 300px; overflow: auto; font-size: 11px; }
+@media (max-width: 1000px) { .run-layout { grid-template-columns: 1fr; } }

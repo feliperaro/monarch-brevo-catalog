@@ -16,7 +16,7 @@ const SAMPLES = [
   "Create a draft email campaign called 'mc-test spring sale' to the Newsletter list.",
 ];
 
-export function Chat({ product, status }: { product: string; status: Status | null }) {
+export function Chat({ product, status, onTurnEnd }: { product: string; status: Status | null; onTurnEnd?: () => void }) {
   const [chatId, setChatId] = useState<string | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [text, setText] = useState("");
@@ -43,7 +43,7 @@ export function Chat({ product, status }: { product: string; status: Status | nu
     if (busy || !chatId || !t.trim()) return; // Enter while a turn runs must not start a second one
     setText(""); setBusy(true);
     setItems((xs) => [...xs, { kind: "user", text: t }]);
-    try { await sendChat(chatId, t, onEvent); } finally { setBusy(false); }
+    try { await sendChat(chatId, t, onEvent); } finally { setBusy(false); onTurnEnd?.(); }
   };
   const answer = async (id: string, ok: boolean) => {
     if (!chatId) return;

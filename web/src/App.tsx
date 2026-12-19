@@ -1,49 +1,23 @@
-import { useCallback, useEffect, useState } from "react";
-import { api, type AuthState, type PublicUser, type Status } from "./api";
-import { tabsFor, type Tab } from "./nav";
+import { useEffect, useState } from "react";
+import { api, type Dashboard, type Status } from "./api";
+import { STEPS, type StepId } from "./nav";
+import { firstOpenStep, stepState } from "./steps";
 import { Connect } from "./pages/Connect";
 import { CatalogPage } from "./pages/Catalog";
 import { Chat } from "./pages/Chat";
-import { Dashboard } from "./pages/Dashboard";
-import { Users } from "./pages/Users";
-import { Login } from "./pages/Login";
-import { AcceptInvite } from "./pages/AcceptInvite";
-import { ChangePassword } from "./pages/ChangePassword";
+import { RecentActions } from "./pages/RecentActions";
 import { sessionState } from "./sessionState";
 
-const LABEL: Record<Tab, string> = { chat: "Chat", dashboard: "Dashboard", "admin:connect": "Connect", "admin:catalog": "Catalog", "admin:users": "Users" };
+const MARK = { done: "✓", attention: "⚠", todo: "·" } as const;
 
+/** The brief's three parts are the whole app: no app sign-in, it runs on the reviewer's own machine. */
 export function App() {
-  const [auth, setAuth] = useState<AuthState | null>(null);
-  const [inviteToken, setInviteToken] = useState(() => (typeof location !== "undefined" && location.pathname === "/invite" ? location.hash.slice(1) : ""));
-
-  const loadAuth = useCallback(async () => {
-    try { setAuth(await api.authState()); } catch { setAuth({ setupNeeded: false, user: null }); }
-  }, []);
-  useEffect(() => { loadAuth(); }, [loadAuth]);
-  // Any 401 (a restart ends every session) puts the login screen back.
-  useEffect(() => {
-    const onUnauth = () => setAuth((a) => ({ setupNeeded: a?.setupNeeded ?? false, user: null }));
-    window.addEventListener("unauthenticated", onUnauth);
-    return () => window.removeEventListener("unauthenticated", onUnauth);
-  }, []);
-
-  if (!auth) return <div className="auth-wrap"><p className="muted">Loading…</p></div>;
-  const signedIn = (user: PublicUser) => { setInviteToken(""); setAuth({ setupNeeded: false, user }); };
-  if (inviteToken && !auth.user) return <AcceptInvite token={inviteToken} onSignedIn={signedIn} />;
-  if (!auth.user) return <Login setupNeeded={auth.setupNeeded} onSignedIn={signedIn} />;
-  return <Shell user={auth.user} onSignedOut={() => setAuth({ setupNeeded: false, user: null })} />;
-}
-
-export function Shell({ user, onSignedOut }: { user: PublicUser; onSignedOut: () => void }) {
-  const tabs = tabsFor(user.role);
-  const isAdmin = user.role === "admin";
-  const [tab, setTab] = useState<Tab>("chat");
+  const [tab, setTab] = useState<StepId | null>(null);
   const [productUrl, setProductUrl] = useState(() => localStorage.getItem("productUrl") ?? "https://www.brevo.com");
   const [product, setProduct] = useState("");
   const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
-  const [pwOpen, setPwOpen] = useState(false);
+  const [dash, setDash] = useState<Dashboard | null>(null);
 
   useEffect(() => { localStorage.setItem("productUrl", productUrl); }, [productUrl]);
   useEffect(() => {
@@ -51,54 +25,73 @@ export function Shell({ user, onSignedOut }: { user: PublicUser; onSignedOut: ()
       if (w.product) { setProduct(w.product); if (w.productUrl) setProductUrl(w.productUrl); }
     }).catch(() => {}).finally(() => setWorkspaceLoaded(true));
   }, []);
-  const refresh = async () => { if (product) setStatus(await api.status(product).catch(() => null)); };
-  useEffect(() => { refresh(); }, [product]);
+  const refresh = async () => {
+    const [s, d] = await Promise.all([product ? api.status(product).catch(() => null) : Promise.resolve(null), api.dashboard().catch(() => null)]);
+    setStatus(s); setDash(d);
+  };
+  useEffect(() => { if (workspaceLoaded) refresh(); }, [product, workspaceLoaded, tab]);
 
-  const signOut = async () => { await api.logout().catch(() => {}); onSignedOut(); };
-  const tabButton = (t: Tab) => (
-    <button key={t} className={tab === t ? "tab active" : "tab"} onClick={() => setTab(t)}>{LABEL[t]}</button>
-  );
-  const adminTabs = tabs.filter((t) => t.startsWith("admin:"));
+  const steps = stepState(status, dash?.catalog ?? null, dash?.activity ?? null);
+  // Open on the first step that is not done, once what the server knows has loaded.
+  useEffect(() => { if (tab === null && workspaceLoaded && (dash || !product)) setTab(firstOpenStep(steps)); }, [workspaceLoaded, dash, product]);
+  const current = tab ?? "connect";
 
   return (
     <div className="app">
       <header>
         <div className="brand">Agent Catalog</div>
-        <nav>
-          {tabs.filter((t) => !t.startsWith("admin:")).map(tabButton)}
-          {adminTabs.length > 0 && <><span className="nav-sep muted small">Admin</span>{adminTabs.map(tabButton)}</>}
+        <nav className="steps">
+          {STEPS.map((s) => (
+            <button key={s.id} className={`step ${current === s.id ? "active" : ""} ${steps[s.id].state}`} onClick={() => setTab(s.id)} title={steps[s.id].hint}>
+              <span className="mark">{MARK[steps[s.id].state]}</span> {s.label}
+            </button>
+          ))}
         </nav>
-        {isAdmin && product && (
+        {product && (
           <div className="pills">
             <span className={status?.apiKey ? "pill ok" : "pill"}>API key</span>
             <span className={sessionState(status?.session).pill} title={sessionState(status?.session).label}>Web session</span>
-            <span className={status?.anthropic ? "pill ok" : "pill warn"}>Claude</span>
           </div>
         )}
-        <div className="userbox">
-          <button className="linklike" onClick={() => setPwOpen((o) => !o)}>{user.username} ({user.role})</button>
-          <span className="muted">·</span>
-          <button className="linklike" onClick={signOut}>Sign out</button>
-        </div>
       </header>
-      {pwOpen && <div className="pw-pop"><ChangePassword onClose={() => setPwOpen(false)} /></div>}
-      <Pages role={user.role} tab={tab} product={product} productUrl={productUrl} setProductUrl={setProductUrl} setProduct={setProduct} status={status} refresh={refresh} workspaceLoaded={workspaceLoaded} />
+      {status && !status.anthropic && (
+        <p className="banner warn">The agent is not configured on the server: set <code>ANTHROPIC_API_KEY</code> in <code>.env</code> (or run <code>ant auth login</code>), then restart.</p>
+      )}
+      <p className="step-hint muted">{steps[current].hint}</p>
+      <Pages tab={current} go={setTab} product={product} productUrl={productUrl} setProductUrl={setProductUrl} setProduct={setProduct} status={status} refresh={refresh} workspaceLoaded={workspaceLoaded} />
     </div>
   );
 }
 
-type PagesProps = { role: PublicUser["role"]; tab: Tab; product: string; productUrl: string; setProductUrl: (u: string) => void; setProduct: (p: string) => void; status: Status | null; refresh: () => Promise<void>; workspaceLoaded: boolean };
+type PagesProps = {
+  tab: StepId; go: (t: StepId) => void; product: string; productUrl: string; setProductUrl: (u: string) => void; setProduct: (p: string) => void;
+  status: Status | null; refresh: () => Promise<void>; workspaceLoaded: boolean;
+};
 
-/** Every page stays mounted (hidden when inactive): a running recording keeps its Stop button, a chat keeps its transcript. */
-export function Pages({ role, tab, product, productUrl, setProductUrl, setProduct, status, refresh, workspaceLoaded }: PagesProps) {
-  const isAdmin = role === "admin";
+/** Every step stays mounted (hidden when inactive): a running recording keeps its Stop button, a chat keeps its transcript. */
+export function Pages({ tab, go, product, productUrl, setProductUrl, setProduct, status, refresh, workspaceLoaded }: PagesProps) {
+  const [turns, setTurns] = useState(0);
+  const needProduct = workspaceLoaded && !product && <p className="note">Connect a product first (step 1).</p>;
   return (
     <main>
-      <div hidden={tab !== "chat"}>{product ? <Chat key={product} product={product} status={status} /> : workspaceLoaded && <p className="note">An admin needs to connect a product first.</p>}</div>
-      <div hidden={tab !== "dashboard"}><Dashboard role={role} product={product} active={tab === "dashboard"} /></div>
-      {isAdmin && <div hidden={tab !== "admin:connect"}><Connect productUrl={productUrl} setProductUrl={setProductUrl} product={product} setProduct={setProduct} status={status} refresh={refresh} /></div>}
-      {isAdmin && product && <div hidden={tab !== "admin:catalog"}><CatalogPage key={product} product={product} productUrl={productUrl} status={status} active={tab === "admin:catalog"} /></div>}
-      {isAdmin && <div hidden={tab !== "admin:users"}><Users /></div>}
+      <div hidden={tab !== "connect"}>
+        <Connect productUrl={productUrl} setProductUrl={setProductUrl} product={product} setProduct={setProduct} status={status} refresh={refresh} />
+        {product && <div className="next"><button className="primary" onClick={() => go("discover")}>Next: Explore the catalog →</button></div>}
+      </div>
+      <div hidden={tab !== "discover"}>
+        {product ? <>
+          <CatalogPage key={product} product={product} productUrl={productUrl} status={status} active={tab === "discover"} />
+          <div className="next"><button className="primary" onClick={() => go("run")}>Next: Run actions →</button></div>
+        </> : needProduct}
+      </div>
+      <div hidden={tab !== "run"}>
+        {product ? (
+          <div className="run-layout">
+            <Chat key={product} product={product} status={status} onTurnEnd={() => { setTurns((n) => n + 1); refresh(); }} />
+            <RecentActions product={product} refreshKey={turns} />
+          </div>
+        ) : needProduct}
+      </div>
     </main>
   );
 }

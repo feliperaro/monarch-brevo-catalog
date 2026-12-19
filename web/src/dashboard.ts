@@ -4,7 +4,6 @@ import type { ActivityEntry } from "../../server/activity";
 export function activityRow(e: ActivityEntry) {
   return {
     time: e.at.slice(0, 19).replace("T", " "),
-    user: e.username,
     action: e.actionName,
     binding: e.binding ?? "-",
     outcome: e.blocked ? "⛔ blocked" : e.ok && e.verified ? "✓ verified" : e.ok ? "ok" : "✗ failed",

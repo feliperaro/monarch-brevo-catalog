@@ -1,9 +1,7 @@
 import { test, expect } from "vitest";
-import { tabsFor } from "../../web/src/nav";
+import { STEPS } from "../../web/src/nav";
 
-test("agents get chat and dashboard", () => {
-  expect(tabsFor("agent")).toEqual(["chat", "dashboard"]);
-});
-test("admins also get connect, catalog and users", () => {
-  expect(tabsFor("admin")).toEqual(["chat", "dashboard", "admin:connect", "admin:catalog", "admin:users"]);
+test("the nav is the brief's three parts, in order", () => {
+  expect(STEPS.map((s) => s.id)).toEqual(["connect", "discover", "run"]);
+  expect(STEPS.map((s) => s.label)).toEqual(["1 Connect", "2 Discover & browse", "3 Run actions"]);
 });

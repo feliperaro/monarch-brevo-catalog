@@ -1,8 +1,8 @@
-import type { Role } from "../../server/auth/users";
+export type StepId = "connect" | "discover" | "run";
 
-export type Tab = "chat" | "dashboard" | "admin:connect" | "admin:catalog" | "admin:users";
-
-export function tabsFor(role: Role): Tab[] {
-  const base: Tab[] = ["chat", "dashboard"];
-  return role === "admin" ? [...base, "admin:connect", "admin:catalog", "admin:users"] : base;
-}
+/** The brief's three parts (02.1, 02.2, 02.3), in order. */
+export const STEPS: { id: StepId; label: string }[] = [
+  { id: "connect", label: "1 Connect" },
+  { id: "discover", label: "2 Discover & browse" },
+  { id: "run", label: "3 Run actions" },
+];
