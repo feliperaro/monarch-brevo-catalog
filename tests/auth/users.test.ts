@@ -2,7 +2,13 @@ import { test, expect, describe, afterEach, vi } from "vitest";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { scryptSync } from "node:crypto";
 import { UserStore, hashPassword, checkPassword } from "../../server/auth/users";
+
+vi.mock("node:crypto", async (orig) => {
+  const actual = await orig<typeof import("node:crypto")>();
+  return { ...actual, scryptSync: vi.fn(actual.scryptSync) };
+});
 
 const tmpFile = () => join(mkdtempSync(join(tmpdir(), "users-")), "users.json");
 afterEach(() => vi.useRealTimers());
@@ -109,6 +115,22 @@ describe("invites", () => {
   test.each(["a", "x y", "ab", "x".repeat(33)])("bad username %j is rejected", async (name) => {
     const s = await UserStore.open(tmpFile());
     await expect(s.invite(name, "agent")).rejects.toThrow("username must be 3–32 of a-z 0-9 . _ -");
+  });
+});
+
+describe("verify timing", () => {
+  test("runs exactly one scrypt for known, unknown and pending users", async () => {
+    const s = await UserStore.open(tmpFile());
+    await s.createAdmin("admin", "a long password");
+    await s.invite("ana", "agent");
+    const calls = (name: string, pw: string) => {
+      vi.mocked(scryptSync).mockClear();
+      expect(s.verify(name, pw)).toBeNull();
+      return vi.mocked(scryptSync).mock.calls.length;
+    };
+    expect(calls("admin", "wrong password!")).toBe(1);
+    expect(calls("nobody", "wrong password!")).toBe(1);
+    expect(calls("ana", "wrong password!")).toBe(1);
   });
 });
 

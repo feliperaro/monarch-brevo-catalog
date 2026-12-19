@@ -30,6 +30,8 @@ export function checkPassword(pw: string, hash: string): boolean {
   return timingSafeEqual(key, Buffer.from(m[2], "hex"));
 }
 
+/** Checked against when there is no real hash, so every verify() costs exactly one scrypt. */
+const DUMMY_HASH = hashPassword("");
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 const strip = ({ inviteHash: _h, inviteExpires: _e, ...user }: Rec): User => user;
 
@@ -116,8 +118,8 @@ export class UserStore {
 
   verify(username: string, password: string): User | null {
     const rec = this.users.find((u) => u.username === username.trim().toLowerCase());
-    // Always spend one scrypt, so an unknown or pending user is not distinguishable by timing.
-    const ok = checkPassword(password, rec?.passwordHash ?? hashPassword(""));
+    // Exactly one scrypt in every case (known, unknown, pending), so timing does not reveal which usernames exist.
+    const ok = checkPassword(password, rec?.passwordHash ?? DUMMY_HASH);
     return rec && rec.passwordHash && rec.active && ok ? strip(rec) : null;
   }
 
