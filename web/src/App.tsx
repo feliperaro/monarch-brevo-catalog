@@ -38,7 +38,7 @@ export function App() {
   return (
     <div className="app">
       <header>
-        <div className="brand">Agent Catalog</div>
+        <div className="brand">Agent Action</div>
         <nav className="steps">
           {STEPS.map((s) => (
             <button key={s.id} className={`step ${current === s.id ? "active" : ""} ${steps[s.id].state}`} onClick={() => setTab(s.id)} title={steps[s.id].hint}>
@@ -74,7 +74,7 @@ export function Pages({ tab, go, product, productUrl, setProductUrl, setProduct,
       <div hidden={tab !== "discover"}>
         {product ? <>
           <CatalogPage key={product} product={product} productUrl={productUrl} status={status} active={tab === "discover"} />
-          <div className="next"><button className="primary" onClick={() => go("run")}>Next: Run actions →</button></div>
+          <div className="next"><button className="primary" onClick={() => go("run")}>Next: Ask the agent →</button></div>
         </> : needProduct}
       </div>
       <div hidden={tab !== "run"}>

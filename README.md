@@ -1,9 +1,9 @@
-# Agent Catalog: map a real product into actions an AI agent can run
+# Agent Action: map a real product into actions an AI agent can run
 
 Give it a product URL (built and tested on **Brevo**). It:
 
 1. **Connect:** finds how you can authenticate (API key / OAuth from the public OpenAPI spec, plus the web login page and its options) and walks you through connecting **your own** account.
-2. **Discover & browse:** discovers business actions:
+2. **Explore catalog:** discovers business actions:
    - **public:** every operation in the product's published OpenAPI spec (Brevo: 14 specs, 315 operations), plus what its published Postman collection documents and the specs leave out (Brevo: 21 more, mostly the Reseller API), for 336 public actions
    - **private:** requests the signed-in web app makes that the public API doesn't document. They come from a read-only crawl of the app, plus a guided "record a flow" mode where you do real tasks in a browser window. Captured requests are templated, grouped, and labelled by Claude as business actions.
    - **both:** a captured request that Claude matched to the documented operation with the same effect
@@ -26,7 +26,7 @@ npm run dev            # API on 127.0.0.1:5174, UI on http://127.0.0.1:5173
 
 The app has no sign-in of its own: it is meant to run on the reviewer's own machine. The server listens on 127.0.0.1 only and refuses other Host names and cross-site origins. A public deploy would need an auth layer in front of it.
 
-The UI is the brief's three parts as three steps: **1 Connect**, **2 Discover & browse**, **3 Run actions**. Each step shows ✓ done, ⚠ needs attention or · to do, and the app opens on the first step that is not done.
+The UI is the brief's three parts as three steps: **1 Connect**, **2 Explore catalog**, **3 Ask the agent**. Each step shows ✓ done, ⚠ needs attention or · to do, and the app opens on the first step that is not done.
 
 Optional: `PRODUCT_URL` and `PRODUCT_API_KEY` in `.env` connect the product on start (Detect runs and the key is checked and stored). The web session still needs **Open login window**.
 
@@ -35,8 +35,8 @@ Optional: `PRODUCT_URL` and `PRODUCT_API_KEY` in `.env` connect the product on s
 1. **Connect:** enter `https://www.brevo.com` and click **Detect auth methods**. The app finds Brevo's OpenAPI specs (via `developers.brevo.com/llms.txt`) and the login page (`login.brevo.com`: password, Google, Apple, SAML), and adds the 315 public actions to the catalog.
    - **API key (public actions):** in Brevo, go to *Settings → SMTP & API → API Keys → Generate a new API key*, then paste it in the card. It is checked with a parameter-free read call, then stored **encrypted** in `data/vault.enc` (AES-256-GCM, key = `APP_SECRET`). The UI never gets it back. If Brevo answers "unrecognised IP address", approve your IP under *Security → Authorised IPs*.
    - **Web session (private actions):** click **Open login window**, sign in yourself (2FA and captchas are fine), wait for the dashboard, then click **I'm signed in**. Cookies and localStorage are stored encrypted in the same vault.
-2. **Catalog:** click **Run discovery** for the public spec, a read-only crawl and Claude labelling, and follow the phases and live log. Then click **● Record a flow**, do a few real tasks in the window that opens (create a list, create a segment, duplicate a campaign draft, rename a template, change a setting), and click **■ Stop**. Filter by visibility (public / private / both) and replay status. Click an action to see its bindings, input schema, **captures** (redacted request/response) and **replay runs**.
-3. **Run actions:** click **New chat (fresh agent)** and ask in plain language. For example: *"Create a contact for Eduardo (eduardo@example.com) and add him to the Newsletter list."* Tool cards show every request and response. A green "verified" chip appears when a write is confirmed by a later read of the same resource: a create by the new id (or a distinctive value it sent) in the read, an update by its new values, a delete by a lookup of the item that answers 404 or no longer contains it. Deletes and sends wait for your approval, and so does any HTTP DELETE request or action whose verb is "other" (a private action's verb comes from Claude's label, so the request method is checked too). Public operations that delete through POST (`deleteHardbounces`, `.../remove`) are catalogued as deletes.
+2. **Explore catalog:** click **Run discovery** for the public spec, a read-only crawl and Claude labelling, and follow the phases and live log. Then click **● Record a flow**, do a few real tasks in the window that opens (create a list, create a segment, duplicate a campaign draft, rename a template, change a setting), and click **■ Stop**. Filter by visibility (public / private / both) and replay status. Click an action to see its bindings, input schema, **captures** (redacted request/response) and **replay runs**.
+3. **Ask the agent:** click **New chat (fresh agent)** and ask in plain language. For example: *"Create a contact for Eduardo (eduardo@example.com) and add him to the Newsletter list."* Tool cards show every request and response. A green "verified" chip appears when a write is confirmed by a later read of the same resource: a create by the new id (or a distinctive value it sent) in the read, an update by its new values, a delete by a lookup of the item that answers 404 or no longer contains it. Deletes and sends wait for your approval, and so does any HTTP DELETE request or action whose verb is "other" (a private action's verb comes from Claude's label, so the request method is checked too). Public operations that delete through POST (`deleteHardbounces`, `.../remove`) are catalogued as deletes.
 
 ## Where the data lives
 

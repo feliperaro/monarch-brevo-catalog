@@ -4,5 +4,5 @@ export type StepId = "connect" | "discover" | "run";
 export const STEPS: { id: StepId; label: string }[] = [
   { id: "connect", label: "1 Connect" },
   { id: "discover", label: "2 Explore catalog" },
-  { id: "run", label: "3 Run actions" },
+  { id: "run", label: "3 Ask the agent" },
 ];
