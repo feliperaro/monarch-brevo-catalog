@@ -86,3 +86,21 @@ test("a deactivated user's invite does not work", async () => {
   expect(res.status).toBe(400);
   expect(await res.json()).toEqual({ error: "invite is invalid or expired" });
 });
+
+test("a pending admin invite does not count as an active admin", async () => {
+  const me = users.list().find((u) => u.username === "test-admin")!;
+  const boss = await invite("boss", "admin");
+  const res = await call("POST", `/api/users/${me.id}/active`, admin, { active: false });
+  expect(res.status).toBe(400);
+  expect(await res.json()).toEqual({ error: "cannot remove the last admin" });
+  expect((await call("POST", `/api/users/${boss.user.id}/active`, admin, { active: false })).status).toBe(200);
+});
+
+test("a JSON body of null is a 400, not a 500", async () => {
+  const inv = await call("POST", "/api/users/invite", admin, null);
+  expect(inv.status).toBe(400);
+  const login = await call("POST", "/api/auth/login", undefined, null);
+  expect(login.status).toBe(401);
+  const act = await call("POST", `/api/users/x/active`, admin, null);
+  expect(act.status).toBe(400);
+});

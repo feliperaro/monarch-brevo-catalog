@@ -35,7 +35,10 @@ export function authRoutes(users: UserStore, sessions: Sessions) {
   const r = new Hono<AuthEnv>();
   const startSession = (c: Parameters<typeof setCookie>[0], user: User) =>
     setCookie(c, COOKIE, sessions.create(user), { httpOnly: true, sameSite: "Strict", path: "/", maxAge: SESSION_TTL_MS / 1000 });
-  const body = async <T>(c: { req: { json: <U>() => Promise<U> } }) => (await c.req.json<T>().catch(() => ({}))) as Partial<T>;
+  const body = async <T>(c: { req: { json: <U>() => Promise<U> } }) => {
+    const v = await c.req.json<unknown>().catch(() => null);
+    return (v && typeof v === "object" && !Array.isArray(v) ? v : {}) as Partial<T>;
+  };
   const str = (v: unknown) => (typeof v === "string" ? v : "");
 
   r.onError((e, c) => c.json({ error: e.message }, e instanceof AuthError ? 400 : 500));
@@ -102,8 +105,9 @@ export function authRoutes(users: UserStore, sessions: Sessions) {
     if (typeof b.active !== "boolean") throw new AuthError("active must be true or false");
     const target = users.get(id);
     if (!target) throw new AuthError("user not found");
-    const admins = users.list().filter((u) => u.role === "admin" && u.active);
-    if (!b.active && target.role === "admin" && target.active && admins.length <= 1) throw new AuthError("cannot remove the last admin");
+    // Admins who can actually sign in: an invite that was never accepted does not count.
+    const admins = users.list().filter((u) => u.role === "admin" && u.active && !u.pendingInvite);
+    if (!b.active && admins.some((a) => a.id === id) && admins.length <= 1) throw new AuthError("cannot remove the last admin");
     await users.setActive(id, b.active);
     if (!b.active) sessions.endFor(id);
     return c.json({ ok: true });
