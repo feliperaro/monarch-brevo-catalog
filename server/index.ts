@@ -6,13 +6,15 @@ import { appSecret, bindHost, loadEnv, paths } from "./config";
 import { Vault } from "./vault";
 import { CatalogStore } from "./catalog/store";
 import { createClient } from "./llm";
+import { UserStore } from "./auth/users";
 import { createApp, anthropicConfigured } from "./app";
 
 loadEnv();
 const vault = await Vault.open(paths.vault, appSecret());
+const users = await UserStore.open(paths.users);
 const stores = new Map<string, CatalogStore>();
 const storeFor = (p: string) => { if (!stores.has(p)) stores.set(p, new CatalogStore(paths.catalog(p), p)); return stores.get(p)!; };
-const api = createApp({ vault, storeFor, client: anthropicConfigured() ? createClient() : null, anthropicConfigured });
+const api = createApp({ vault, storeFor, client: anthropicConfigured() ? createClient() : null, anthropicConfigured, users });
 
 const root = new Hono();
 root.route("/", api);

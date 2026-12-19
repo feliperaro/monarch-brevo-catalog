@@ -16,6 +16,8 @@ import { runAgentTurn, newChat, type AgentEvent } from "../server/agent/loop";
 import { CatalogIndex } from "../server/catalog/search";
 import { anthropicConfigured, createApp } from "../server/app";
 import type { LlmClient } from "../server/llm";
+import { UserStore } from "../server/auth/users";
+import { signIn } from "./helpers/session";
 import { action, privBinding, pubBinding } from "./fixtures/actions";
 import { storageState } from "./fixtures/exchanges";
 
@@ -185,19 +187,21 @@ describe("10 · vault writes are serialised", () => {
 });
 
 describe("11 · the local API rejects cross-site and rebinding requests", () => {
-  let app: ReturnType<typeof createApp>;
+  let app: ReturnType<typeof createApp>, cookie: string;
   beforeEach(async () => {
     const vault = await Vault.open(join(tmp(), "v.enc"), randomBytes(32));
     const store = new CatalogStore(tmp(), "brevo");
-    app = createApp({ vault, storeFor: () => store, client: null, anthropicConfigured: () => false });
+    const users = await UserStore.open(join(tmp(), "users.json"));
+    app = createApp({ vault, storeFor: () => store, client: null, anthropicConfigured: () => false, users });
+    cookie = await signIn(app, users, "admin");
   });
   test("foreign Host, foreign Origin, non-JSON POST and bad product ids are refused", async () => {
     expect((await app.request("http://evil.test/api/status/brevo", { headers: { host: "evil.test" } })).status).toBe(403);
     expect((await app.request("http://127.0.0.1:5174/api/connect/forget", { method: "POST", headers: { host: "127.0.0.1:5174", origin: "https://evil.test", "content-type": "application/json" }, body: "{}" })).status).toBe(403);
     expect((await app.request("http://127.0.0.1:5174/api/connect/forget", { method: "POST", headers: { host: "127.0.0.1:5174", "content-type": "text/plain" }, body: '{"product":"brevo","what":"apiKey"}' })).status).toBe(415);
     expect((await app.request("http://127.0.0.1:5174/api/catalog/..%2F..%2Fetc", { headers: { host: "127.0.0.1:5174" } })).status).toBe(400);
-    expect((await app.request("http://127.0.0.1:5174/api/status/brevo", { headers: { host: "127.0.0.1:5174", origin: "http://127.0.0.1:5173" } })).status).toBe(200);
-    expect((await app.request("http://localhost:5173/api/status/brevo", { headers: { host: "localhost:5173" } })).status).toBe(200);
+    expect((await app.request("http://127.0.0.1:5174/api/status/brevo", { headers: { host: "127.0.0.1:5174", origin: "http://127.0.0.1:5173", cookie } })).status).toBe(200);
+    expect((await app.request("http://localhost:5173/api/status/brevo", { headers: { host: "localhost:5173", cookie } })).status).toBe(200);
   });
 });
 

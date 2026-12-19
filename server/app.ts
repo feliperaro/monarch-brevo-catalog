@@ -14,6 +14,9 @@ import { getJob, startDiscovery, startExploration, startRecording, type Discover
 import { executeAction } from "./exec/executor";
 import { newChat, runAgentTurn, type AgentEvent, type ChatState } from "./agent/loop";
 import { productIdFromUrl } from "./config";
+import { authRoutes, requireSession } from "./auth/routes";
+import { Sessions } from "./auth/sessions";
+import type { UserStore } from "./auth/users";
 
 export const HOST = "127.0.0.1";
 
@@ -22,6 +25,7 @@ export type AppDeps = {
   storeFor: (product: string) => CatalogStore;
   client: LlmClient | null;
   anthropicConfigured: () => boolean;
+  users: UserStore;
   fetch?: typeof fetch;
   probe?: typeof probeAuth;
   discovery?: { start: typeof startDiscovery; record: typeof startRecording; explore?: typeof startExploration };
@@ -88,6 +92,10 @@ export function createApp(deps: AppDeps) {
     if (m && !PRODUCT_ID.test(m[1])) return c.json({ error: "invalid product id" }, 400);
     await next();
   });
+
+  const sessions = new Sessions();
+  app.use("/api/*", requireSession(deps.users, sessions));
+  app.route("/", authRoutes(deps.users, sessions));
 
   app.post("/api/probe", async (c) => {
     const { url } = await c.req.json<{ url: string }>();
