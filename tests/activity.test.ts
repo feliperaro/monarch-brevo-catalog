@@ -145,3 +145,47 @@ test("an activity write that never finishes does not hold the chat open", async 
   expect(second.status).toBe(200);
   await second.text();
 });
+
+test("an agent's delete is refused by the role rule: nothing is sent and the tool error holds the refusal", async () => {
+  const del = action({ id: "contacts.deleteContact", name: "Delete a contact", verb: "delete" });
+  await store.upsertActions([del]);
+  let fetched = 0, approvals = 0;
+  const seen: any[] = [];
+  const spy = { beta: { messages: { create: async (req: any) => { seen.push(req.messages); const r = script.shift(); if (!r) throw new Error("script exhausted"); return r; } } } } as any;
+  app = createApp({ ...deps, client: spy, fetch: (async () => { fetched++; return Response.json({}); }) as typeof fetch });
+  const cookie = await signIn(app, users, "agent");
+  const { chatId } = await (await call("POST", "/api/chats", cookie, { product: "brevo" })).json() as { chatId: string };
+  script.push(toolUse("execute_action", { action_id: "contacts.deleteContact", params: { identifier: "x" } }), endTurn);
+  const res = await call("POST", `/api/chats/${chatId}/messages`, cookie, { text: "go" });
+  const body = await res.text();
+  expect(body).not.toContain("approval_required");
+  expect(body).toContain("not by the product");
+  expect(fetched).toBe(0);
+  expect(approvals).toBe(0);
+  expect(JSON.stringify(seen.at(-1))).toContain("Blocked by this app (not by the product): your role here is agent");
+});
+
+test("an unknown action_id is not written to the activity log", async () => {
+  const cookie = await signIn(app, users, "admin");
+  await chatTurn(cookie, [toolUse("execute_action", { action_id: "mc-test-secret-text", params: {} }), endTurn]);
+  const text = readFileSync(join(dir, "activity.jsonl"), "utf8");
+  expect(text).not.toContain("mc-test-secret-text");
+  expect(text).toContain("(unknown)");
+  expect(activity.list()[0]).toMatchObject({ actionId: "(unknown)", actionName: "(unknown action)" });
+});
+
+test("viewerUrl goes to admins only, in status and in the dashboard", async () => {
+  const prev = process.env.VIEWER_URL;
+  process.env.VIEWER_URL = "http://x/vnc?password=mc-test-pw";
+  try {
+    const admin = await signIn(app, users, "admin");
+    const agent = await signIn(app, users, "agent");
+    await call("POST", "/api/probe", admin, { url: "https://www.brevo.com" });
+    expect((await (await call("GET", "/api/status/brevo", admin)).json() as any).viewerUrl).toBe("http://x/vnc?password=mc-test-pw");
+    expect((await (await call("GET", "/api/status/brevo", agent)).json() as any).viewerUrl).toBeNull();
+    expect((await (await call("GET", "/api/dashboard", admin)).json() as any).status.viewerUrl).toBe("http://x/vnc?password=mc-test-pw");
+    expect((await (await call("GET", "/api/dashboard", agent)).json() as any).status.viewerUrl).toBeNull();
+  } finally {
+    if (prev === undefined) delete process.env.VIEWER_URL; else process.env.VIEWER_URL = prev;
+  }
+});

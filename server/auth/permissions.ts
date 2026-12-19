@@ -1,3 +1,6 @@
+import type { Role } from "./users";
+import type { Action } from "../catalog/schema";
+
 export type Access = "public" | "any" | "admin";
 
 /** Who may call each API route. Paths use `:param`. Anything not listed needs an admin. */
@@ -46,4 +49,14 @@ const compiled = ROUTES.map((r) => ({
 export function routeAccess(method: string, path: string): Access {
   const m = method.toUpperCase();
   return compiled.find((r) => r.method === m && r.re.test(path))?.access ?? "admin";
+}
+
+/**
+ * Role rule for running an action: null when allowed, else the refusal returned as the tool error.
+ * Agents may not delete or send, and an unclear verb ("other", from Claude's labels) fails closed.
+ */
+export function actionAllowed(role: Role, action: Action, method: string): string | null {
+  if (role === "admin") return null;
+  if (!["delete", "send", "other"].includes(action.verb) && method.toUpperCase() !== "DELETE") return null;
+  return `Blocked by this app (not by the product): your role here is ${role}, and deletes and sends need an admin of this app. Nothing was sent to the product. Tell the user an admin of this app has to run it.`;
 }

@@ -16,8 +16,8 @@ import { newChat, runAgentTurn, type AgentEvent, type ChatState } from "./agent/
 import { productIdFromUrl } from "./config";
 import { authRoutes, requireSession, type AuthEnv } from "./auth/routes";
 import { Sessions } from "./auth/sessions";
-import type { UserStore } from "./auth/users";
-import { routeAccess } from "./auth/permissions";
+import type { UserStore, Role } from "./auth/users";
+import { routeAccess, actionAllowed } from "./auth/permissions";
 import { detectProduct, saveApiKey } from "./connect/setup";
 import type { ActivityLog } from "./activity";
 import { getWorkspace } from "./workspace";
@@ -145,10 +145,11 @@ export function createApp(deps: AppDeps) {
     return c.json({ ok: true });
   });
 
-  const statusOf = (p: string) => ({ apiKey: deps.vault.has(refs.apiKey(p)), session: sessionStatus(p, deps.vault), anthropic: deps.anthropicConfigured(),
+  const statusOf = (p: string, role: Role) => ({ apiKey: deps.vault.has(refs.apiKey(p)), session: sessionStatus(p, deps.vault), anthropic: deps.anthropicConfigured(),
     // Set in Docker: where the in-container browser can be watched and used (noVNC).
-    viewerUrl: process.env.VIEWER_URL || null });
-  app.get("/api/status/:product", (c) => c.json(statusOf(c.req.param("product"))));
+    // Admin only: in Docker the URL carries the noVNC password, which drives the browser signed in to the product.
+    viewerUrl: role === "admin" ? process.env.VIEWER_URL || null : null });
+  app.get("/api/status/:product", (c) => c.json(statusOf(c.req.param("product"), c.get("user").role)));
 
   app.get("/api/workspace", (c) => c.json((deps.workspaceFile && getWorkspace(deps.workspaceFile)) || { product: null }));
 
@@ -166,7 +167,7 @@ export function createApp(deps: AppDeps) {
       return { total: all.length, agents: all.filter((u) => u.role === "agent").length, pendingInvites: all.filter((u) => u.pendingInvite).length };
     })() : undefined;
     return c.json({
-      status: ws ? statusOf(ws.product) : null, catalog,
+      status: ws ? statusOf(ws.product, user.role) : null, catalog,
       activity: { total: mine.length, verified: mine.filter((e) => e.verified).length, failed: mine.filter((e) => !e.ok && !e.blocked).length, blocked: mine.filter((e) => e.blocked).length, recent: mine.slice(0, 10) },
       ...(users ? { users } : {}),
     });
@@ -285,9 +286,11 @@ export function createApp(deps: AppDeps) {
             } else if (e.type === "tool_result" && calls.has(e.id)) {
               const call = calls.get(e.id)!;
               calls.delete(e.id);
+              // An id outside the catalog is model text: never log it verbatim.
+              const known = catalogActions.find((a) => a.id === call.actionId);
               write(() => log.append({
-                at: new Date().toISOString(), userId: user.id, username: user.username, chatId: chat.id, actionId: call.actionId,
-                actionName: catalogActions.find((a) => a.id === call.actionId)?.name ?? call.actionId,
+                at: new Date().toISOString(), userId: user.id, username: user.username, chatId: chat.id, actionId: known ? call.actionId : "(unknown)",
+                actionName: known ? known.name : "(unknown action)",
                 ...(call.binding ? { binding: call.binding } : {}), ok: !e.isError, ...(e.runId ? { runId: e.runId } : {}), verified: false, ...(e.blocked ? { blocked: true } : {}),
               }));
             } else if (e.type === "verified") write(() => log.markVerified(e.writeRunId));
@@ -297,7 +300,7 @@ export function createApp(deps: AppDeps) {
             client: deps.client!, index, store, emit,
             exec: (a, p, prefer) => executeAction(a, p, { vault: deps.vault, product: chat.product, prefer, fetch: deps.fetch }),
             secrets: () => deps.vault.values(),
-            allowed: (a, method) => user.role === "admin" || !(["delete", "send"].includes(a.verb) || method === "DELETE") ? null : `Blocked by this app (not by the product): your role here is ${user.role}, and deletes and sends need an admin of this app. Nothing was sent to the product. Tell the user an admin of this app has to run it.`,
+            allowed: (a, m) => actionAllowed(user.role, a, m),
             approve: ({ id }) => new Promise<boolean>((resolve) => {
               entry.approvals.set(id, resolve);
               setTimeout(() => { if (entry.approvals.delete(id)) resolve(false); }, 5 * 60_000);

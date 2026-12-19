@@ -50,7 +50,7 @@ An agent's delete or send is blocked before it runs, with a message saying the b
 
 ### First run
 
-1. Open the app. The first visit shows **Create the admin account**; choose a username and password.
+1. Open the app. The first visit shows **Create the first admin**; choose a username and password.
 2. Go to **Admin → Users → Invite** and enter the new user's name.
 3. Send them the one-time link (`/invite#<token>`, valid 72 hours).
 4. They open it and set a password, then sign in. An agent sees Chat and Dashboard only.
