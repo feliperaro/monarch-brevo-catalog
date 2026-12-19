@@ -7,13 +7,11 @@ import { createApp, HOST, type AppDeps } from "../server/app";
 import { Vault } from "../server/vault";
 import { CatalogStore } from "../server/catalog/store";
 import { DiscoveryJob } from "../server/discovery/job";
-import { UserStore } from "../server/auth/users";
-import { signIn } from "./helpers/session";
 
 const mini = JSON.parse(readFileSync("tests/fixtures/openapi-mini.json", "utf8"));
 const KEY = "xkeysib-0123456789abcdef0123456789abcdef-XYZ";
 
-let deps: AppDeps, users: UserStore, vault: Vault, store: CatalogStore, app: ReturnType<typeof createApp>, cookie: string, fetchCalls: string[], fetchStatus: number;
+let deps: AppDeps, vault: Vault, store: CatalogStore, app: ReturnType<typeof createApp>, cookie: string, fetchCalls: string[], fetchStatus: number;
 beforeEach(async () => {
   const dir = mkdtempSync(join(tmpdir(), "api-"));
   vault = await Vault.open(join(dir, "v.enc"), randomBytes(32));
@@ -22,9 +20,8 @@ beforeEach(async () => {
   const job = new DiscoveryJob("brevo", "discovery");
   job.emit({ type: "phase", phase: "public" });
   job.emit({ type: "progress", phase: "public", done: 5, message: "5 operations" });
-  users = await UserStore.open(join(dir, "users.json"));
   deps = {
-    vault, storeFor: () => store, client: null, anthropicConfigured: () => false, users,
+    vault, storeFor: () => store, client: null, anthropicConfigured: () => false,
     fetch: (async (u: string | URL) => { fetchCalls.push(String(u)); return Response.json({ lists: [] }, { status: fetchStatus }); }) as typeof fetch,
     probe: async () => ({ product: "brevo", methods: [{ kind: "apiKey", header: "api-key", guidance: "g" }], specUrls: ["u"], specs: [mini] }),
     discovery: {
@@ -33,12 +30,12 @@ beforeEach(async () => {
     },
   };
   app = createApp(deps);
-  cookie = await signIn(app, users, "admin");
+  cookie = "";
 });
 
 const depsWith = (f: (url: string) => Response): AppDeps => ({ ...deps, fetch: (async (u: string | URL) => f(String(u))) as typeof fetch });
 /** A new app has its own sessions: sign in again. */
-async function useApp(d: AppDeps) { app = createApp(d); cookie = await signIn(app, users, "admin"); }
+async function useApp(d: AppDeps) { app = createApp(d); cookie = ""; }
 const post = (path: string, body: unknown) => app.request(path, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify(body) });
 
 test("probe returns methods and ingests public actions without an LLM", async () => {

@@ -16,8 +16,6 @@ import { runAgentTurn, newChat, type AgentEvent } from "../server/agent/loop";
 import { CatalogIndex } from "../server/catalog/search";
 import { anthropicConfigured, createApp } from "../server/app";
 import type { LlmClient } from "../server/llm";
-import { UserStore } from "../server/auth/users";
-import { signIn } from "./helpers/session";
 import { action, privBinding, pubBinding } from "./fixtures/actions";
 import { storageState } from "./fixtures/exchanges";
 
@@ -191,9 +189,8 @@ describe("11 · the local API rejects cross-site and rebinding requests", () => 
   beforeEach(async () => {
     const vault = await Vault.open(join(tmp(), "v.enc"), randomBytes(32));
     const store = new CatalogStore(tmp(), "brevo");
-    const users = await UserStore.open(join(tmp(), "users.json"));
-    app = createApp({ vault, storeFor: () => store, client: null, anthropicConfigured: () => false, users });
-    cookie = await signIn(app, users, "admin");
+    app = createApp({ vault, storeFor: () => store, client: null, anthropicConfigured: () => false });
+    cookie = "";
   });
   test("foreign Host, foreign Origin, non-JSON POST and bad product ids are refused", async () => {
     expect((await app.request("http://evil.test/api/status/brevo", { headers: { host: "evil.test" } })).status).toBe(403);

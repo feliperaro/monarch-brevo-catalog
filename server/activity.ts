@@ -5,7 +5,7 @@ import { writeAtomic } from "./fsutil";
 
 /** One action run from a chat. Only the action, outcome and run id: never params or results, so account data stays out. */
 export type ActivityEntry = {
-  at: string; userId: string; username: string; chatId: string; actionId: string; actionName: string;
+  at: string; chatId: string; actionId: string; actionName: string;
   binding?: "public" | "private"; ok: boolean; runId?: string; verified: boolean; blocked?: boolean;
 };
 
@@ -55,7 +55,7 @@ export class ActivityLog {
   }
 
   /** Newest first. */
-  list(filter: { userId?: string } = {}): ActivityEntry[] {
-    return this.entries.filter((e) => !filter.userId || e.userId === filter.userId).reverse();
+  list(): ActivityEntry[] {
+    return [...this.entries].reverse();
   }
 }

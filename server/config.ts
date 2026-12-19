@@ -27,7 +27,6 @@ export const ROOT = resolve(process.env.APP_ROOT ?? process.cwd());
 export const paths = {
   data: resolve(ROOT, "data"),
   vault: resolve(ROOT, "data", "vault.enc"),
-  users: resolve(ROOT, "data", "users.json"),
   activity: resolve(ROOT, "data", "activity.jsonl"),
   workspace: resolve(ROOT, "data", "workspace.json"),
   jobLog: (product: string) => resolve(ROOT, "data", `discovery-last-${product.replace(/[^a-z0-9-]/gi, "_")}.json`),
