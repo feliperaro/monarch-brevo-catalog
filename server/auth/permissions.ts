@@ -17,6 +17,10 @@ export const ROUTES: { method: string; path: string; access: Access }[] = [
   { method: "POST", path: "/api/chats/:id/messages", access: "any" },
   { method: "POST", path: "/api/chats/:id/approvals/:toolId", access: "any" },
 
+  { method: "GET", path: "/api/users", access: "admin" },
+  { method: "POST", path: "/api/users/invite", access: "admin" },
+  { method: "POST", path: "/api/users/:id/reinvite", access: "admin" },
+  { method: "POST", path: "/api/users/:id/active", access: "admin" },
   { method: "POST", path: "/api/probe", access: "admin" },
   { method: "POST", path: "/api/connect/apikey", access: "admin" },
   { method: "POST", path: "/api/connect/login/start", access: "admin" },

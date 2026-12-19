@@ -43,7 +43,8 @@ const EXPECTED: { method: string; path: string; access: string }[] = [
     "GET /api/replays/:product/:runId", "POST /api/chats", "POST /api/chats/:id/messages", "POST /api/chats/:id/approvals/:toolId"].map((s) => ({ s, access: "any" })),
   ...["POST /api/probe", "POST /api/connect/apikey", "POST /api/connect/login/start", "POST /api/connect/login/finish", "POST /api/connect/login/cancel",
     "POST /api/connect/forget", "POST /api/discovery", "GET /api/discovery/:jobId/events", "POST /api/discovery/:jobId/cancel", "POST /api/explore",
-    "POST /api/record/start", "POST /api/record/stop"].map((s) => ({ s, access: "admin" })),
+    "POST /api/record/start", "POST /api/record/stop",
+    "GET /api/users", "POST /api/users/invite", "POST /api/users/:id/reinvite", "POST /api/users/:id/active"].map((s) => ({ s, access: "admin" })),
 ].map(({ s, access }) => { const [method, path] = s.split(" "); return { method, path, access }; });
 const key = (r: { method: string; path: string; access?: string }) => `${r.method} ${r.path}${r.access ? " " + r.access : ""}`;
 
