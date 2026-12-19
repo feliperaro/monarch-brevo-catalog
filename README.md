@@ -24,6 +24,10 @@ npm run setup          # creates .env with a random APP_SECRET and installs Play
 npm run dev            # API on 127.0.0.1:5174, UI on http://127.0.0.1:5173
 ```
 
+The first visit asks you to create the admin account (see [Users and roles](#users-and-roles)).
+
+Optional: `PRODUCT_URL` and `PRODUCT_API_KEY` in `.env` connect the product on start (Detect runs and the key is checked and stored). The web session still needs **Open login window**.
+
 ### Walkthrough
 
 1. **Connect:** enter `https://www.brevo.com` and click **Detect auth methods**. The app finds Brevo's OpenAPI specs (via `developers.brevo.com/llms.txt`) and the login page (`login.brevo.com`: password, Google, Apple, SAML), and adds the 315 public actions to the catalog.
@@ -31,6 +35,39 @@ npm run dev            # API on 127.0.0.1:5174, UI on http://127.0.0.1:5173
    - **Web session (private actions):** click **Open login window**, sign in yourself (2FA and captchas are fine), wait for the dashboard, then click **I'm signed in**. Cookies and localStorage are stored encrypted in the same vault.
 2. **Catalog:** click **Run discovery** for the public spec, a read-only crawl and Claude labelling, and follow the phases and live log. Then click **● Record a flow**, do a few real tasks in the window that opens (create a list, create a segment, duplicate a campaign draft, rename a template, change a setting), and click **■ Stop**. Filter by visibility (public / private / both) and replay status. Click an action to see its bindings, input schema, **captures** (redacted request/response) and **replay runs**.
 3. **Chat:** click **New chat (fresh agent)** and ask in plain language. For example: *"Create a contact for Eduardo (eduardo@example.com) and add him to the Newsletter list."* Tool cards show every request and response. A green "verified" chip appears when a write is confirmed by a later read of the same resource: a create by the new id (or a distinctive value it sent) in the read, an update by its new values, a delete by a lookup of the item that answers 404 or no longer contains it. Deletes and sends wait for your approval, and so does any HTTP DELETE request or action whose verb is "other" (a private action's verb comes from Claude's label, so the request method is checked too). Public operations that delete through POST (`deleteHardbounces`, `.../remove`) are catalogued as deletes.
+
+## Users and roles
+
+The app has two roles, `admin` and `agent`. The server enforces them on every API route (`server/auth/permissions.ts`, tested route by route); hiding a button is not a permission.
+
+| Who | Can |
+|---|---|
+| **Admin only** | Connect or forget the Brevo account (API key, web session). Run discovery, recording and the explorer. Invite, re-invite and deactivate users. See everyone's activity. Run **delete** and **send** actions in chat, after the usual approval. |
+| **Agent and admin** | Chat with the agent and run read, create and update actions, with approval where the app asks today. See the dashboard. Open captures and replays linked from the chat. Change their own password. Sign out. |
+| **Only the chat's owner** | Send messages in a chat and approve its pending actions. An admin cannot approve inside an agent's chat. |
+
+An agent's delete or send is blocked before it runs, with a message saying the block is this app's rule. It shows as "blocked" on the Dashboard.
+
+### First run
+
+1. Open the app. The first visit shows **Create the admin account**; choose a username and password.
+2. Go to **Admin → Users → Invite** and enter the new user's name.
+3. Send them the one-time link (`/invite#<token>`, valid 72 hours).
+4. They open it and set a password, then sign in. An agent sees Chat and Dashboard only.
+
+![Admin dashboard](docs/screenshots/admin-dashboard.jpg)
+![Admin Users page with an invite](docs/screenshots/admin-users.jpg)
+![An agent's delete blocked in chat](docs/screenshots/agent-blocked-delete.jpg)
+
+The screenshots use test users (`walk-admin`, `ana`) and a test email.
+
+### Where the data lives
+
+- `data/users.json`: users, with scrypt password hashes, and invites
+- `data/activity.jsonl`: the Dashboard's activity (action, user and outcome; no params or results)
+- `data/workspace.json`: the team's product, set when an admin runs Detect
+
+`data/` is gitignored. Sessions are kept in memory, so restarting the server signs everyone out.
 
 ## Run with Docker
 

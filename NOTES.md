@@ -95,3 +95,10 @@ These are raw facts for writing the email yourself; the brief asks for that expl
 - Python: Ruling: the TS `validate` was renamed and exported as `validateParams` (no behaviour change) so the golden exporter can call it — cost if wrong: none.
 - Python: Ruling: `cleanup` never targets `user-N@example.com`, because redaction turns real emails into that form in evidence files — cost if wrong: a real test address of that form is never cleaned.
 - Python: Ruling: `search_catalog` in Python uses word scoring. Words in an action's name count most, then its id, then the resource and tags, then the description. It is pinned by a test on four everyday queries — cost if wrong: the agent needs a second phrasing, which its prompt already asks for.
+
+## Users and roles
+
+- Added: first-run admin setup, one-time invite links (`/invite#<token>`, 72 h), `admin` and `agent` roles, a route permission table (`server/auth/permissions.ts`) tested route by route, chats owned by whoever started them, agent delete and send blocked before they run (shown as blocked on the Dashboard), a Dashboard with activity in `data/activity.jsonl` (no params or results), `data/users.json` with scrypt hashes, in-memory sessions, and the team product in `data/workspace.json`.
+- Also on this branch: `.env` `PRODUCT_URL` / `PRODUCT_API_KEY` run Detect and store the key on start; the API-key check tries several reads so a plan-gated 403 does not reject a valid key.
+- Tests: 304 passing in 41 files (`npm test`).
+- Browser walkthrough passed on 2026-12-19: setup, invite, agent limited to Chat and Dashboard, agent delete blocked before it runs, deactivate ends the session, last-admin guard, restart leads to login.
