@@ -1,0 +1,53 @@
+import { test, expect } from "vitest";
+import { pickProbeAction, sessionProbe } from "../../server/connect/liveness";
+import type { ExecResult } from "../../server/exec/executor";
+import { action, privBinding, pubBinding } from "../fixtures/actions";
+
+const read = (over = {}) => privBinding({ method: "GET", pathTemplate: "/lists", inputSchema: { type: "object", properties: {} }, params: [], bodyTemplate: undefined, ...over });
+const res = (over: Partial<ExecResult>): ExecResult => ({ ok: true, status: 200, binding: "private", request: { method: "GET", url: "u", headers: {} }, body: {}, truncated: false, ...over });
+
+test("pickProbeAction takes a private GET with no required inputs and no path parameters", () => {
+  const picked = pickProbeAction([
+    action({ id: "pub.read", verb: "read", bindings: [pubBinding({ method: "GET" })] }),
+    action({ id: "priv.write", visibility: "private", bindings: [privBinding()] }),
+    action({ id: "priv.needsId", visibility: "private", bindings: [read({ pathTemplate: "/lists/{id}" })] }),
+    action({ id: "priv.required", visibility: "private", bindings: [read({ inputSchema: { type: "object", properties: { q: { type: "string" } }, required: ["q"] } })] }),
+    action({ id: "priv.ok", visibility: "private", bindings: [read()] }),
+  ]);
+  expect(picked?.id).toBe("priv.ok");
+  expect(pickProbeAction([action({ id: "pub.only" })])).toBeUndefined();
+});
+
+test("a SESSION_EXPIRED answer means the session is dead; 200 means alive; a network error is unknown", async () => {
+  const actions = [action({ id: "priv.ok", visibility: "private", bindings: [read()] })];
+  const answers: ExecResult[] = [
+    res({ ok: false, status: 403, error: { code: "SESSION_EXPIRED", message: "x" } }),
+    res({}),
+    res({ ok: false, status: 0, error: { code: "NETWORK", message: "down" } }),
+  ];
+  let t = 0;
+  const probe = sessionProbe({ exec: async () => answers.shift()!, ttlMs: 60_000, now: () => t });
+  expect((await probe.check("brevo", "s1", actions)).alive).toBe(false);
+  expect((await probe.check("brevo", "s2", actions)).alive).toBe(true);
+  expect((await probe.check("brevo", "s3", actions)).alive).toBeNull();
+});
+
+test("the answer is cached for the TTL per session, and a new session is probed at once", async () => {
+  const actions = [action({ id: "priv.ok", visibility: "private", bindings: [read()] })];
+  let calls = 0, t = 0;
+  const probe = sessionProbe({ exec: async () => { calls++; return res({}); }, ttlMs: 60_000, now: () => t });
+  await probe.check("brevo", "s1", actions);
+  t = 59_000; await probe.check("brevo", "s1", actions);
+  expect(calls).toBe(1);
+  await probe.check("brevo", "s2", actions);
+  expect(calls).toBe(2);
+  t = 200_000; await probe.check("brevo", "s2", actions);
+  expect(calls).toBe(3);
+});
+
+test("with no private read in the catalog the state is unknown and nothing is called", async () => {
+  let calls = 0;
+  const probe = sessionProbe({ exec: async () => { calls++; return res({}); } });
+  expect((await probe.check("brevo", "s1", [action({ id: "pub.only" })])).alive).toBeNull();
+  expect(calls).toBe(0);
+});

@@ -9,6 +9,7 @@ import { CatalogIndex } from "./catalog/search";
 import { provider, type LlmClient } from "./llm";
 import { probeAuth } from "./connect/authProbe";
 import { startLogin, finishLogin, cancelLogin, sessionStatus, refs } from "./connect/session";
+import { sessionProbe } from "./connect/liveness";
 import { openApiToActions } from "./discovery/openapi";
 import { getJob, startDiscovery, startExploration, startRecording, type DiscoveryJob } from "./discovery/job";
 import { executeAction } from "./exec/executor";
@@ -145,11 +146,19 @@ export function createApp(deps: AppDeps) {
     return c.json({ ok: true });
   });
 
-  const statusOf = (p: string, role: Role) => ({ apiKey: deps.vault.has(refs.apiKey(p)), session: sessionStatus(p, deps.vault), anthropic: deps.anthropicConfigured(),
+  // "Connected" only says a session is saved; the probe asks the app whether it still accepts it (cached 60s per session).
+  const liveness = sessionProbe({ exec: (a, product) => executeAction(a, {}, { vault: deps.vault, product, prefer: "private", fetch: deps.fetch }) });
+  const sessionOf = async (p: string) => {
+    const s = sessionStatus(p, deps.vault);
+    if (!s.connected) return s;
+    const l = await liveness.check(p, deps.vault.get(refs.storageState(p)) ?? "", (await storeFor(p).load()).actions);
+    return { ...s, alive: l.alive, ...(l.reason ? { aliveReason: l.reason } : {}), checkedAt: l.checkedAt };
+  };
+  const statusOf = async (p: string, role: Role) => ({ apiKey: deps.vault.has(refs.apiKey(p)), session: await sessionOf(p), anthropic: deps.anthropicConfigured(),
     // Set in Docker: where the in-container browser can be watched and used (noVNC).
     // Admin only: in Docker the URL carries the noVNC password, which drives the browser signed in to the product.
     viewerUrl: role === "admin" ? process.env.VIEWER_URL || null : null });
-  app.get("/api/status/:product", (c) => c.json(statusOf(c.req.param("product"), c.get("user").role)));
+  app.get("/api/status/:product", async (c) => c.json(await statusOf(c.req.param("product"), c.get("user").role)));
 
   app.get("/api/workspace", (c) => c.json((deps.workspaceFile && getWorkspace(deps.workspaceFile)) || { product: null }));
 
@@ -167,7 +176,7 @@ export function createApp(deps: AppDeps) {
       return { total: all.length, agents: all.filter((u) => u.role === "agent").length, pendingInvites: all.filter((u) => u.pendingInvite).length };
     })() : undefined;
     return c.json({
-      status: ws ? statusOf(ws.product, user.role) : null, catalog,
+      status: ws ? await statusOf(ws.product, user.role) : null, catalog,
       activity: { total: mine.length, verified: mine.filter((e) => e.verified).length, failed: mine.filter((e) => !e.ok && !e.blocked).length, blocked: mine.filter((e) => e.blocked).length, recent: mine.slice(0, 10) },
       ...(users ? { users } : {}),
     });

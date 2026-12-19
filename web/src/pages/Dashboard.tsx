@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Dashboard as DashboardData, type ReplayRun, type Role } from "../api";
 import { activityRow, catalogTotal } from "../dashboard";
+import { sessionState } from "../sessionState";
 
 export function Dashboard({ role, product, active = true }: { role: Role; product: string; active?: boolean }) {
   const [data, setData] = useState<DashboardData | null>(null);
@@ -32,7 +33,7 @@ export function Dashboard({ role, product, active = true }: { role: Role; produc
             {status ? (
               <div className="pills">
                 <span className={status.apiKey ? "pill ok" : "pill"}>API key</span>
-                <span className={status.session.connected ? "pill ok" : "pill"}>Web session</span>
+                <span className={sessionState(status.session).pill} title={sessionState(status.session).label}>Web session</span>
                 <span className={status.anthropic ? "pill ok" : "pill warn"}>Claude</span>
               </div>
             ) : <p className="muted">No product connected yet.</p>}

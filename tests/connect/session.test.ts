@@ -32,3 +32,27 @@ test("sessionStatus reads the vault", async () => {
   await v.set("brevo:appOrigin", "https://app.brevo.com");
   expect(sessionStatus("brevo", v)).toEqual({ connected: true, appOrigin: "https://app.brevo.com" });
 });
+
+// A fake browser: enough of Playwright's Browser for startLogin, and it records close().
+function fakeBrowser() {
+  const handlers: (() => void)[] = [];
+  const b = {
+    closed: 0,
+    on: (_ev: string, fn: () => void) => { handlers.push(fn); },
+    close: async () => { b.closed++; handlers.forEach((f) => f()); },
+    newContext: async () => ({ newPage: async () => ({ goto: async () => undefined }), pages: () => [] }),
+  };
+  return b;
+}
+
+test("startLogin closes an earlier pending login window of the same product, not of another", async () => {
+  const { startLogin, cancelLogin } = await import("../../server/connect/session");
+  const first = fakeBrowser(), other = fakeBrowser(), second = fakeBrowser();
+  await startLogin("brevo", "https://login.brevo.com/", async () => first as any);
+  const o = await startLogin("hubspot", "https://app.hubspot.com/login", async () => other as any);
+  const s = await startLogin("brevo", "https://login.brevo.com/", async () => second as any);
+  expect(first.closed).toBe(1);
+  expect(other.closed).toBe(0);
+  expect(second.closed).toBe(0);
+  await cancelLogin(o.loginId); await cancelLogin(s.loginId);
+});

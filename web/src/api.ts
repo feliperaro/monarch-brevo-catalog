@@ -1,3 +1,4 @@
+import type { SessionInfo } from "./sessionState";
 import type { Catalog, Capture, ReplayRun } from "../../server/catalog/schema";
 import type { AuthMethod } from "../../server/connect/authProbe";
 import type { DiscoveryEvent } from "../../server/discovery/job";
@@ -6,7 +7,7 @@ import type { PublicUser, Role } from "../../server/auth/users";
 import type { ActivityEntry } from "../../server/activity";
 
 export type { PublicUser, Role, Catalog, Capture, ReplayRun, AuthMethod, DiscoveryEvent, AgentEvent };
-export type Status = { apiKey: boolean; session: { connected: boolean; appOrigin?: string }; anthropic: boolean; viewerUrl: string | null };
+export type Status = { apiKey: boolean; session: SessionInfo; anthropic: boolean; viewerUrl: string | null };
 
 export type Dashboard = {
   status: Status | null; catalog: { public: number; private: number; both: number } | null;

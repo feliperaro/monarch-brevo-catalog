@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type AuthMethod, type Status } from "../api";
 import { Viewer } from "../Viewer";
+import { sessionState } from "../sessionState";
 
 type Props = { productUrl: string; setProductUrl: (u: string) => void; product: string; setProduct: (p: string) => void; status: Status | null; refresh: () => Promise<void> };
 
@@ -97,7 +98,9 @@ function SessionCard({ m, product, status, refresh }: { m: Extract<AuthMethod, {
       <p className="muted">Login page: <code>{m.loginUrl}</code>{m.options.length ? <> · options: {m.options.join(", ")}</> : null}</p>
       <p className="muted">{m.guidance}</p>
       {status?.session.connected && !loginId ? (
-        <div className="row"><span className="ok-text">✓ Signed in ({status.session.appOrigin})</span><button onClick={async () => { await api.forget(product, "session"); refresh(); }}>Forget</button></div>
+        <div className="row">{(() => { const st = sessionState(status.session); return st.kind === "expired"
+          ? <span className="error">⚠ {st.label}. The app rejected the saved session: Forget it, then open the login window again.</span>
+          : <span className={st.kind === "alive" ? "ok-text" : "muted"}>{st.kind === "alive" ? "✓ " : ""}{st.label} ({status.session.appOrigin})</span>; })()}<button onClick={async () => { await api.forget(product, "session"); refresh(); }}>Forget</button></div>
       ) : !loginId ? (
         <button className="primary" onClick={async () => { setErr(""); try { setLoginId((await api.loginStart(product, m.loginUrl)).loginId); } catch (e) { setErr((e as Error).message); } }}>Open login window</button>
       ) : (

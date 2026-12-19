@@ -9,6 +9,7 @@ import { Users } from "./pages/Users";
 import { Login } from "./pages/Login";
 import { AcceptInvite } from "./pages/AcceptInvite";
 import { ChangePassword } from "./pages/ChangePassword";
+import { sessionState } from "./sessionState";
 
 const LABEL: Record<Tab, string> = { chat: "Chat", dashboard: "Dashboard", "admin:connect": "Connect", "admin:catalog": "Catalog", "admin:users": "Users" };
 
@@ -70,7 +71,7 @@ export function Shell({ user, onSignedOut }: { user: PublicUser; onSignedOut: ()
         {isAdmin && product && (
           <div className="pills">
             <span className={status?.apiKey ? "pill ok" : "pill"}>API key</span>
-            <span className={status?.session.connected ? "pill ok" : "pill"}>Web session</span>
+            <span className={sessionState(status?.session).pill} title={sessionState(status?.session).label}>Web session</span>
             <span className={status?.anthropic ? "pill ok" : "pill warn"}>Claude</span>
           </div>
         )}

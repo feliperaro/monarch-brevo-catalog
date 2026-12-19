@@ -60,6 +60,8 @@ export async function startLogin(product: string, loginUrl: string, launch: () =
   let url: URL;
   try { url = new URL(loginUrl); } catch { throw new Error(`Not a valid login URL: "${loginUrl}". Use a full address such as https://login.example.com/`); }
   if (!/^https?:$/.test(url.protocol)) throw new Error(`Not a valid login URL: "${loginUrl}" (needs http or https).`);
+  // One login window per product: an earlier one left open keeps a second live session that can revoke the saved one.
+  for (const [id, p] of [...pending]) if (p.product === product) await cancelLogin(id);
   const browser = await launch();
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });

@@ -74,7 +74,7 @@ test("status never contains vault values", async () => {
   await vault.set("brevo:storageState", JSON.stringify({ cookies: [{ name: "sid", value: "SESSIONSECRET" }], origins: [] }));
   await vault.set("brevo:appOrigin", "https://app.brevo.com");
   const text = await (await app.request("/api/status/brevo", { headers: { cookie } })).text();
-  expect(JSON.parse(text)).toEqual({ apiKey: true, session: { connected: true, appOrigin: "https://app.brevo.com" }, anthropic: false, viewerUrl: null });
+  expect(JSON.parse(text)).toMatchObject({ apiKey: true, session: { connected: true, appOrigin: "https://app.brevo.com", alive: null }, anthropic: false, viewerUrl: null });
   expect(text).not.toContain(KEY);
   expect(text).not.toContain("SESSIONSECRET");
 });
@@ -161,4 +161,17 @@ test("a 401 rejects the key at once, and 403 on every read rejects it too", asyn
   expect(r.status).toBe(400);
   expect((await r.json()).error).toMatch(/API key was rejected \(403\)/);
   expect(vault.get("brevo:apiKey")).toBeUndefined();
+});
+
+test("status tests the saved web session against the app: a 403 shows it as not alive", async () => {
+  const { action } = await import("./fixtures/actions");
+  const { privBinding } = await import("./fixtures/actions");
+  await store.upsertActions([action({ id: "lists.privRead", visibility: "private", verb: "read",
+    bindings: [privBinding({ method: "GET", pathTemplate: "/api/lists", inputSchema: { type: "object", properties: {} }, params: [], bodyTemplate: undefined })] })]);
+  await vault.set("brevo:storageState", JSON.stringify({ cookies: [], origins: [] }));
+  await useApp(depsWith(() => Response.json({ error: "auth_required" }, { status: 403 })));
+  const s = await (await app.request("/api/status/brevo", { headers: { cookie } })).json();
+  expect(s.session).toMatchObject({ connected: true, alive: false });
+  await useApp(depsWith(() => Response.json({ lists: [] })));
+  expect((await (await app.request("/api/status/brevo", { headers: { cookie } })).json()).session).toMatchObject({ connected: true, alive: true });
 });
