@@ -101,3 +101,19 @@ body { line-height: 1.5; }
 a.button { display: inline-block; font-size: 14px; padding: 8px 14px; text-decoration: none; border: 1px solid var(--accent); }
 a.button.primary { background: var(--accent); color: var(--paper); font-weight: 600; }
 a.button.primary:hover { background: var(--accent-deep); }
+
+/* Connect: one row per connection, then the selected product's ways to connect */
+.connections-head { margin-top: 8px; } .connections-head h3 { margin: 0; }
+.connections { list-style: none; padding: 0; margin: 10px 0 16px; display: flex; flex-direction: column; gap: 8px; }
+.connection { width: 100%; display: grid; grid-template-columns: 140px minmax(140px, 1fr) auto auto 90px 80px; gap: 16px; align-items: center; text-align: left; padding: 14px 18px; background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--line-2); }
+.connection.current { border-left-color: var(--accent); background: var(--paper); cursor: default; }
+.connection.current:hover { color: var(--ink); border-color: var(--line); border-left-color: var(--accent); }
+.conn-name { font-family: var(--serif); font-size: 20px; }
+.conn-state { text-align: right; color: var(--accent); font-family: var(--mono); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
+.door { font-size: 13px; white-space: nowrap; } .door.done { color: var(--accent); } .door.attention { color: var(--bronze); } .door.todo { color: var(--muted); }
+.add-product { margin: 10px 0 16px; }
+.methods-head { margin: 22px 0 0; }
+.method .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--eyebrow); margin: 0 0 6px; }
+.method .card { height: calc(100% - 26px); }
+.cards:has(.method) { margin-top: 10px; }
+@media (max-width: 1000px) { .connection { grid-template-columns: 1fr 1fr; } }

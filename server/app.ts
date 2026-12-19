@@ -19,7 +19,7 @@ import { newChat, runAgentTurn, type AgentEvent, type ChatState } from "./agent/
 import { productIdFromUrl } from "./config";
 import { detectProduct, saveApiKey } from "./connect/setup";
 import type { ActivityLog } from "./activity";
-import { getWorkspace } from "./workspace";
+import { getWorkspace, listConnections, selectConnection } from "./workspace";
 
 export const HOST = "127.0.0.1";
 
@@ -163,6 +163,21 @@ export function createApp(deps: AppDeps) {
   app.get("/api/status/:product", async (c) => c.json(await statusOf(c.req.param("product"), c.req.query("recheck") === "1")));
 
   app.get("/api/workspace", (c) => c.json((deps.workspaceFile && getWorkspace(deps.workspaceFile)) || { product: null }));
+
+  const countsOf = async (p: string) => {
+    const n = { public: 0, private: 0, both: 0 };
+    for (const a of (await storeFor(p).load()).actions) n[a.visibility]++;
+    return n;
+  };
+  app.get("/api/connections", async (c) => {
+    const all = deps.workspaceFile ? listConnections(deps.workspaceFile) : [];
+    return c.json({ connections: await Promise.all(all.map(async (w) => ({ ...w, status: await statusOf(w.product), catalog: await countsOf(w.product) }))) });
+  });
+  app.post("/api/connections/select", async (c) => {
+    const { product } = await c.req.json<{ product: string }>();
+    if (!deps.workspaceFile || !product || !(await selectConnection(deps.workspaceFile, product))) return c.json({ error: "no such connection: detect it first" }, 404);
+    return c.json({ ok: true, product });
+  });
 
   app.get("/api/dashboard", async (c) => {
     const ws = deps.workspaceFile ? getWorkspace(deps.workspaceFile) : null;

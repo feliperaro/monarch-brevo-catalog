@@ -15,6 +15,7 @@ export type Dashboard = {
 };
 
 export type Workspace = { product: string; productUrl: string; methods?: AuthMethod[] } | { product: null };
+export type Connection = { product: string; productUrl: string; methods?: AuthMethod[]; current: boolean; status: Status; catalog: { public: number; private: number; both: number } };
 
 async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -26,6 +27,8 @@ async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
 export const api = {
   dashboard: () => req<Dashboard>("GET", "/api/dashboard"),
   workspace: () => req<Workspace>("GET", "/api/workspace"),
+  connections: () => req<{ connections: Connection[] }>("GET", "/api/connections"),
+  selectConnection: (product: string) => req<{ ok: true }>("POST", "/api/connections/select", { product }),
   probe: (url: string) => req<{ product: string; methods: AuthMethod[]; specUrls: string[]; publicActions: number }>("POST", "/api/probe", { url }),
   status: (product: string, recheck = false) => req<Status>("GET", `/api/status/${product}${recheck ? "?recheck=1" : ""}`),
   saveApiKey: (product: string, apiKey: string) => req<{ ok: boolean; validatedWith: string | null; note?: string }>("POST", "/api/connect/apikey", { product, apiKey }),

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, type AuthMethod, type Status } from "../api";
+import { api, type AuthMethod, type Connection, type Status } from "../api";
+import { connectionSummary, displayName, methodSource } from "../connections";
 import { Viewer } from "../Viewer";
 import { sessionState } from "../sessionState";
 import { shownMethods } from "../connectMethods";
@@ -8,14 +9,19 @@ type Props = { productUrl: string; setProductUrl: (u: string) => void; product: 
 
 export function Connect({ productUrl, setProductUrl, product, setProduct, status, refresh }: Props) {
   const [methods, setMethods] = useState<AuthMethod[] | null>(null);
+  const [connections, setConnections] = useState<Connection[] | null>(null);
+  const [adding, setAdding] = useState(false);
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [elapsed, setElapsed] = useState(0);
+  const loadConnections = () => api.connections().then((r) => setConnections(r.connections)).catch(() => setConnections([]));
   // After a reload, rebuild the cards from what the last Detect found instead of showing an empty page.
   useEffect(() => {
     api.workspace().then((w) => { if (w.product && w.methods) setMethods((m) => m ?? w.methods!); }).catch(() => {});
   }, []);
+  // The row marks follow the same status as the cards (key saved, signed in, refused IP).
+  useEffect(() => { loadConnections(); }, [status]);
   useEffect(() => {
     if (!busy) return;
     setElapsed(0);
@@ -29,26 +35,84 @@ export function Connect({ productUrl, setProductUrl, product, setProduct, status
       const r = await api.probe(productUrl);
       setProduct(r.product);
       setMethods(r.methods);
+      setAdding(false);
       setInfo(r.publicActions ? `Found ${r.specUrls.length} OpenAPI spec(s): ${r.publicActions} public actions added to the catalog.` : "No public API spec found.");
+      await loadConnections();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
+  const select = async (c: Connection) => {
+    setErr(""); setInfo("");
+    try {
+      await api.selectConnection(c.product);
+      setProduct(c.product); setProductUrl(c.productUrl); setMethods(c.methods ?? null);
+      await loadConnections();
+    } catch (e) { setErr((e as Error).message); }
+  };
+  const shown = shownMethods(methods);
+  const none = connections !== null && connections.length === 0;
 
   return (
     <section>
       <h2>Connect an account</h2>
-      <p className="muted">Enter the product's URL. The app looks for its public API spec and login page, then shows you each way to connect your own account.</p>
-      <div className="row">
-        <input className="grow" value={productUrl} onChange={(e) => setProductUrl(e.target.value)} placeholder="https://www.brevo.com" onKeyDown={(e) => e.key === "Enter" && detect()} />
-        <button className="primary" onClick={detect} disabled={busy}>{busy ? "Detecting…" : "Detect auth methods"}</button>
+      <div className="row connections-head">
+        <h3 className="grow">Connections</h3>
+        {!none && !adding && <button onClick={() => setAdding(true)}>+ Add a product</button>}
       </div>
-      {busy && <p className="muted">Looking for API specs and the login page… {elapsed}s</p>}
+      {connections && connections.length > 0 && <ConnectionList connections={connections} onSelect={select} />}
+      {(none || adding) && (
+        <div className="card add-product">
+          <p className="muted">Enter a product's URL. The app looks for its public API spec and its login page, then shows you each way to connect your own account.</p>
+          <div className="row">
+            <input className="grow" value={productUrl} onChange={(e) => setProductUrl(e.target.value)} placeholder="https://www.brevo.com" onKeyDown={(e) => e.key === "Enter" && detect()} />
+            <button className="primary" onClick={detect} disabled={busy}>{busy ? "Detecting…" : "Detect auth methods"}</button>
+            {adding && <button onClick={() => setAdding(false)} disabled={busy}>Cancel</button>}
+          </div>
+          {busy && <p className="muted">Looking for API specs and the login page… {elapsed}s</p>}
+        </div>
+      )}
       {err && <p className="error">{err}</p>}
       {info && <p className="note">{info}</p>}
-      <div className="cards">
-        {shownMethods(methods).map((m, i) => m.kind === "apiKey" ? <ApiKeyCard key={i} m={m} product={product} status={status} refresh={refresh} />
-          : m.kind === "webSession" ? <SessionCard key={i} m={m} product={product} status={status} refresh={refresh} /> : null)}
-      </div>
+      {product && shown.length > 0 && (
+        <>
+          <h3 className="methods-head">{displayName(product)} · {shown.length} way{shown.length > 1 ? "s" : ""} to connect</h3>
+          <div className="cards">
+            {shown.map((m, i) => (
+              <div key={i} className="method">
+                <p className="eyebrow">{"①②③④"[i]} {m.kind === "apiKey" ? "Public actions" : "Private actions"} · {methodSource(m)}</p>
+                {m.kind === "apiKey" ? <ApiKeyCard m={m} product={product} status={status} refresh={refresh} />
+                  : m.kind === "webSession" ? <SessionCard m={m} product={product} status={status} refresh={refresh} /> : null}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </section>
+  );
+}
+
+const MARK = { done: "✓", attention: "⚠", todo: "·" } as const;
+
+/** One row per product Detect has seen; the current one is the product steps 2 and 3 work on. */
+export function ConnectionList({ connections, onSelect }: { connections: Connection[]; onSelect: (c: Connection) => void }) {
+  return (
+    <ul className="connections">
+      {connections.map((c) => {
+        const d = connectionSummary(c.status);
+        const n = c.catalog.public + c.catalog.private + c.catalog.both;
+        return (
+          <li key={c.product}>
+            <button className={`connection ${c.current ? "current" : ""}`} aria-current={c.current ? "true" : undefined} onClick={() => !c.current && onSelect(c)}>
+              <span className="conn-name">{displayName(c.product)}</span>
+              <span className="muted small mono">{c.productUrl.replace(/^https?:\/\//, "")}</span>
+              <span className={`door ${d.public.mark}`}><span className="tag">public</span> {MARK[d.public.mark]} {d.public.text}</span>
+              <span className={`door ${d.private.mark}`}><span className="tag private">private</span> {MARK[d.private.mark]} {d.private.text}</span>
+              <span className="muted small">{n} actions</span>
+              <span className="conn-state small">{c.current ? "selected" : "select →"}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
