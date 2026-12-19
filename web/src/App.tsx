@@ -56,7 +56,6 @@ export function Shell({ user, onSignedOut }: { user: PublicUser; onSignedOut: ()
     <button key={t} className={tab === t ? "tab active" : "tab"} onClick={() => setTab(t)}>{LABEL[t]}</button>
   );
   const adminTabs = tabs.filter((t) => t.startsWith("admin:"));
-  const needsProduct = <p className="note">An admin needs to connect a product first.</p>;
 
   return (
     <div className="app">
@@ -80,14 +79,23 @@ export function Shell({ user, onSignedOut }: { user: PublicUser; onSignedOut: ()
         </div>
       </header>
       {pwOpen && <div className="pw-pop"><ChangePassword onClose={() => setPwOpen(false)} /></div>}
-      {/* Every page stays mounted (hidden when inactive): a running recording keeps its Stop button, a chat keeps its transcript. */}
-      <main>
-        <div hidden={tab !== "chat"}>{product ? <Chat key={product} product={product} status={status} /> : workspaceLoaded && needsProduct}</div>
-        <div hidden={tab !== "dashboard"}><section><h2>Dashboard</h2><p className="muted">Dashboard: coming next</p></section></div>
-        {isAdmin && <div hidden={tab !== "admin:connect"}><Connect productUrl={productUrl} setProductUrl={setProductUrl} product={product} setProduct={setProduct} status={status} refresh={refresh} /></div>}
-        {isAdmin && product && <div hidden={tab !== "admin:catalog"}><CatalogPage key={product} product={product} productUrl={productUrl} status={status} active={tab === "admin:catalog"} /></div>}
-        {isAdmin && <div hidden={tab !== "admin:users"}><section><h2>Users</h2><p className="muted">Users: coming next</p></section></div>}
-      </main>
+      <Pages role={user.role} tab={tab} product={product} productUrl={productUrl} setProductUrl={setProductUrl} setProduct={setProduct} status={status} refresh={refresh} workspaceLoaded={workspaceLoaded} />
     </div>
+  );
+}
+
+type PagesProps = { role: PublicUser["role"]; tab: Tab; product: string; productUrl: string; setProductUrl: (u: string) => void; setProduct: (p: string) => void; status: Status | null; refresh: () => Promise<void>; workspaceLoaded: boolean };
+
+/** Every page stays mounted (hidden when inactive): a running recording keeps its Stop button, a chat keeps its transcript. */
+export function Pages({ role, tab, product, productUrl, setProductUrl, setProduct, status, refresh, workspaceLoaded }: PagesProps) {
+  const isAdmin = role === "admin";
+  return (
+    <main>
+      <div hidden={tab !== "chat"}>{product ? <Chat key={product} product={product} status={status} /> : workspaceLoaded && <p className="note">An admin needs to connect a product first.</p>}</div>
+      <div hidden={tab !== "dashboard"}><section><h2>Dashboard</h2><p className="muted">Dashboard: coming next</p></section></div>
+      {isAdmin && <div hidden={tab !== "admin:connect"}><Connect productUrl={productUrl} setProductUrl={setProductUrl} product={product} setProduct={setProduct} status={status} refresh={refresh} /></div>}
+      {isAdmin && product && <div hidden={tab !== "admin:catalog"}><CatalogPage key={product} product={product} productUrl={productUrl} status={status} active={tab === "admin:catalog"} /></div>}
+      {isAdmin && <div hidden={tab !== "admin:users"}><section><h2>Users</h2><p className="muted">Users: coming next</p></section></div>}
+    </main>
   );
 }

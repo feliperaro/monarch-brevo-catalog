@@ -233,15 +233,26 @@ describe("K · captured constants that match session values are re-injected at r
 });
 
 describe("L · switching tabs keeps pages mounted", () => {
-  test("every admin page renders at once, inactive ones hidden", async () => {
+  const props = { tab: "chat" as const, product: "brevo", productUrl: "https://x", setProductUrl: () => {}, setProduct: () => {}, status: null, refresh: async () => {}, workspaceLoaded: true };
+  test("admin: every page renders at once, inactive ones hidden", async () => {
     (globalThis as any).localStorage = { getItem: () => null, setItem: () => {} };
-    const { Shell } = await import("../web/src/App");
-    const user = { id: "u1", username: "root", role: "admin", active: true, createdAt: "", pendingInvite: false } as const;
-    const html = renderToStaticMarkup(createElement(Shell, { user, onSignedOut: () => {} }));
+    const { Pages } = await import("../web/src/App");
+    const html = renderToStaticMarkup(createElement(Pages, { ...props, role: "admin" }));
+    expect(html).toContain("Explore the catalog");
+    expect(html).toContain("Run actions through chat");
     expect(html).toContain("Connect an account");
     expect(html).toContain("Users: coming next");
-    expect(html).toContain("Dashboard: coming next");
-    expect(html).toMatch(/<div hidden="">.{0,40}<section><h2>Connect an account/);
+    // chat is active (not hidden); the catalog wrapper is hidden
+    expect(html).toMatch(/<div hidden="">\s*<section>(?:(?!<\/section>).)*Explore the catalog/s);
+    expect(html).not.toMatch(/<div hidden="">\s*<section[^>]*class="chat/);
+  });
+  test("agent: no Connect, Catalog or Users page", async () => {
+    const { Pages } = await import("../web/src/App");
+    const html = renderToStaticMarkup(createElement(Pages, { ...props, role: "agent" }));
+    expect(html).toContain("Run actions through chat");
+    expect(html).not.toContain("Connect an account");
+    expect(html).not.toContain("Explore the catalog");
+    expect(html).not.toContain("Users: coming next");
   });
 });
 
