@@ -199,8 +199,22 @@ export async function executeAction(
     }
   } else if (res.status === 401 || res.status === 403) {
     const serverMsg = typeof parsed === "object" && parsed ? (parsed as any).message ?? JSON.stringify(parsed) : String(text).slice(0, 300);
-    return { ...out, ok: false, error: { code: "AUTH", message: `The API key was rejected (${res.status}): ${serverMsg}. Check the API key on the Connect page. If the message mentions an IP address, approve this machine's IP under the product's security settings (authorised IPs) or turn IP blocking off.` } };
+    return { ...out, ok: false, error: { code: "AUTH", message: authMessage(res.status, String(serverMsg)) } };
   }
   if (!res.ok) return { ...out, ok: false, error: { code: "HTTP", message: `HTTP ${res.status}`, details: body } };
   return { ...out, ok: true };
+}
+
+/**
+ * What a refused API key call tells the person (and the agent, which repeats it). An "unrecognised IP address <ip>"
+ * refusal keeps that phrase and the IP so Connect can still read them (liveness.blockedIp), then says what to do.
+ */
+export function authMessage(status: number, serverMsg: string): string {
+  const ip = serverMsg.match(/unrecogni[sz]ed IP(?: address)?\s+([0-9a-f:.]+[0-9a-f])/i)?.[1];
+  if (ip) {
+    const link = serverMsg.match(/https?:\/\/\S+/)?.[0]?.replace(/[.,]$/, "");
+    return `Blocked: unrecognised IP address ${ip}. This machine's IP isn't on the account's authorised list yet. ` +
+      `Approve it ${link ? `at ${link}` : "in the product's security settings (authorised IPs)"} (or turn IP blocking off there), then try again.`;
+  }
+  return `The API key was rejected (${status}): ${serverMsg.replace(/\.$/, "")}. Paste a new key on the Connect page.`;
 }

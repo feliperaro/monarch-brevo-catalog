@@ -109,7 +109,7 @@ test("AUTH: 401 on an api key surfaces the server message and guidance", async (
   expect(r.error).toMatchObject({ code: "AUTH" });
   expect(r.error!.message).toMatch(/unrecognised IP address/);
   expect(r.error!.message).toMatch(/authori[sz]ed IPs/i);
-  expect(r.error!.message).toMatch(/API key/);
+  expect(r.error!.message).toMatch(/try again/);
 });
 
 test("HTTP: other 4xx/5xx keep the body and status", async () => {
@@ -144,4 +144,17 @@ test("the request in the result is redacted (no api-key, no cookie values)", asy
   const s = JSON.stringify(priv.request);
   for (const secret of ["s3ss10n", "abc123xsrfvalue", "vaulted-token-value"]) expect(s).not.toContain(secret);
   expect(priv.request).toMatchObject({ method: "POST", url: "https://app.brevo.com/api/segments", body: { name: "VIP" } });
+});
+
+import { authMessage } from "../../server/exec/executor";
+import { blockedIp } from "../../server/connect/liveness";
+
+test("an unrecognised-IP refusal reads as one plain instruction, and the IP stays machine-readable", () => {
+  const m = authMessage(401, "We have detected you are using an unrecognised IP address 2804:7f0:8446:5db2:d172:9912:b605:e027. If you performed this action make sure to add the new IP address in this link: https://app.brevo.com/security/authorised_ips");
+  expect(m).toBe("Blocked: unrecognised IP address 2804:7f0:8446:5db2:d172:9912:b605:e027. This machine's IP isn't on the account's authorised list yet. Approve it at https://app.brevo.com/security/authorised_ips (or turn IP blocking off there), then try again.");
+  expect(blockedIp(m)).toBe("2804:7f0:8446:5db2:d172:9912:b605:e027");
+});
+
+test("any other refusal says the key was rejected and where to replace it", () => {
+  expect(authMessage(401, "Key not found")).toBe("The API key was rejected (401): Key not found. Paste a new key on the Connect page.");
 });

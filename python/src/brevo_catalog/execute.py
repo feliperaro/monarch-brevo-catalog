@@ -118,7 +118,7 @@ def execute_action(action: dict, params: dict, *, vault: Vault, prefer: str | No
             server_msg = js_json(parsed) if msg is None else js_string(msg)  # parsed.message ?? JSON.stringify(parsed)
         else:
             server_msg = str(text)[:300]
-        out.error = {"code": "AUTH", "message": f"The API key was rejected ({status}): {server_msg}. Check the API key on the Connect page. If the message mentions an IP address, approve this machine's IP under the product's security settings (authorised IPs) or turn IP blocking off."}
+        out.error = {"code": "AUTH", "message": auth_message(status, str(server_msg))}
         return out
     if not is_ok:
         out.error = {"code": "HTTP", "message": f"HTTP {status}", "details": body}
@@ -145,3 +145,15 @@ NOT_A_REPLAY = frozenset({"VALIDATION", "NOT_CONNECTED", "BLOCKED"})
 def needs_approval(action: dict, prefer: str | None = None) -> bool:
     """Same rule as the TS agent: deletes, sends, unclear verbs, and anything sent as DELETE ask first."""
     return action["verb"] in ("delete", "send", "other") or pick_binding(action, prefer)["method"] == "DELETE"
+
+
+def auth_message(status: int, server_msg: str) -> str:
+    """Same wording as server/exec/executor.ts authMessage: an unrecognised-IP refusal becomes one plain instruction."""
+    import re
+    m = re.search(r"unrecogni[sz]ed IP(?: address)?\s+([0-9a-f:.]+[0-9a-f])", server_msg, re.I)
+    if m:
+        link = re.search(r"https?://\S+", server_msg)
+        where = f"at {link.group(0).rstrip('.,')}" if link else "in the product's security settings (authorised IPs)"
+        return (f"Blocked: unrecognised IP address {m.group(1)}. This machine's IP isn't on the account's authorised list yet. "
+                f"Approve it {where} (or turn IP blocking off there), then try again.")
+    return f"The API key was rejected ({status}): {server_msg.rstrip('.')}. Paste a new key on the Connect page."
