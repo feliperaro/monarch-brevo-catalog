@@ -52,6 +52,7 @@ export const api = {
   forget: (product: string, what: "apiKey" | "session") => req("POST", "/api/connect/forget", { product, what }),
   startDiscovery: (product: string, productUrl: string, mode: "full" | "publicOnly", maxPages?: number) => req<{ jobId: string }>("POST", "/api/discovery", { product, productUrl, mode, maxPages }),
   cancelDiscovery: (jobId: string) => req("POST", `/api/discovery/${jobId}/cancel`),
+  lastDiscovery: (product: string) => req<{ jobId?: string; kind?: string; startedAt?: string; finished?: boolean; events: DiscoveryEvent[] }>("GET", `/api/discovery/last/${product}`),
   explore: (product: string, maxSteps: number) => req<{ jobId: string }>("POST", "/api/explore", { product, consent: true, maxSteps }),
   recordStart: (product: string) => req<{ jobId: string }>("POST", "/api/record/start", { product }),
   recordStop: (jobId: string) => req("POST", "/api/record/stop", { jobId }),

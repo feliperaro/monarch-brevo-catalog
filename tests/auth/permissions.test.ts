@@ -42,7 +42,7 @@ const EXPECTED: { method: string; path: string; access: string }[] = [
   ...["POST /api/auth/logout", "POST /api/auth/password", "GET /api/status/:product", "GET /api/catalog/:product", "GET /api/captures/:product/:id",
     "GET /api/replays/:product/:runId", "POST /api/chats", "POST /api/chats/:id/messages", "POST /api/chats/:id/approvals/:toolId", "GET /api/workspace", "GET /api/dashboard"].map((s) => ({ s, access: "any" })),
   ...["POST /api/probe", "POST /api/connect/apikey", "POST /api/connect/login/start", "POST /api/connect/login/finish", "POST /api/connect/login/cancel",
-    "POST /api/connect/forget", "POST /api/discovery", "GET /api/discovery/:jobId/events", "POST /api/discovery/:jobId/cancel", "POST /api/explore",
+    "POST /api/connect/forget", "POST /api/discovery", "GET /api/discovery/:jobId/events", "GET /api/discovery/last/:product", "POST /api/discovery/:jobId/cancel", "POST /api/explore",
     "POST /api/record/start", "POST /api/record/stop",
     "GET /api/users", "POST /api/users/invite", "POST /api/users/:id/reinvite", "POST /api/users/:id/active"].map((s) => ({ s, access: "admin" })),
 ].map(({ s, access }) => { const [method, path] = s.split(" "); return { method, path, access }; });

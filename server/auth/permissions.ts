@@ -34,6 +34,7 @@ export const ROUTES: { method: string; path: string; access: Access }[] = [
   { method: "POST", path: "/api/connect/forget", access: "admin" },
   { method: "POST", path: "/api/discovery", access: "admin" },
   { method: "GET", path: "/api/discovery/:jobId/events", access: "admin" },
+  { method: "GET", path: "/api/discovery/last/:product", access: "admin" },
   { method: "POST", path: "/api/discovery/:jobId/cancel", access: "admin" },
   { method: "POST", path: "/api/explore", access: "admin" },
   { method: "POST", path: "/api/record/start", access: "admin" },

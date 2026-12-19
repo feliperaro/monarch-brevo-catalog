@@ -30,6 +30,7 @@ export const paths = {
   users: resolve(ROOT, "data", "users.json"),
   activity: resolve(ROOT, "data", "activity.jsonl"),
   workspace: resolve(ROOT, "data", "workspace.json"),
+  jobLog: (product: string) => resolve(ROOT, "data", `discovery-last-${product.replace(/[^a-z0-9-]/gi, "_")}.json`),
   catalog: (product: string) => resolve(ROOT, "catalog", product),
 };
 

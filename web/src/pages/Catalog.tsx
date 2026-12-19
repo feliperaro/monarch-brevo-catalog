@@ -25,14 +25,22 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
   const [consent, setConsent] = useState<false | "asking">(false);
   const [maxSteps, setMaxSteps] = useState(120);
   const stopRef = useRef<() => void>(() => {});
+  /** Set when the log shown is the stored one of an earlier run, not a live job. */
+  const [stored, setStored] = useState<{ kind?: string; startedAt?: string; finished?: boolean } | null>(null);
 
   const load = async () => setCatalog(await api.catalog(product));
   useEffect(() => { load(); return () => stopRef.current(); }, [product]);
+  // After a reload, show the last run's log (kept on the server) instead of nothing.
+  useEffect(() => {
+    api.lastDiscovery(product).then((l) => {
+      if (l.events.length) { setEvents((xs) => xs.length ? xs : l.events); setStored({ kind: l.kind, startedAt: l.startedAt, finished: l.finished }); }
+    }).catch(() => undefined);
+  }, [product]);
   // Coming back to this tab (e.g. after a chat replayed actions): show fresh replay status.
   useEffect(() => { if (active) load().catch(() => undefined); }, [active]);
 
   const follow = (id: string) => {
-    setEvents([]); setJobId(id);
+    setEvents([]); setStored(null); setJobId(id);
     stopRef.current = jobEvents(id, (e) => {
       setEvents((xs) => [...xs, e]);
       if (e.type === "action" || e.type === "done") load();
@@ -56,7 +64,7 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
   const progress = [...events].reverse().find((e) => e.type === "progress") as Extract<DiscoveryEvent, { type: "progress" }> | undefined;
   const done = events.find((e) => e.type === "done") as Extract<DiscoveryEvent, { type: "done" }> | undefined;
   const failed = events.find((e) => e.type === "error") as Extract<DiscoveryEvent, { type: "error" }> | undefined;
-  const log = events.filter((e) => e.type === "progress" || e.type === "log" || e.type === "action").slice(-60).reverse();
+  const log = events.filter((e) => e.type === "progress" || e.type === "log" || e.type === "action").slice(jobId ? -60 : -400).reverse();
 
   const actions = useMemo(() => {
     const needle = q.toLowerCase();
@@ -121,8 +129,8 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
           )}
           {done && <p className="ok-text">Done: {done.counts.public} public · {done.counts.private} private · {done.counts.both} both · {done.counts.captures} requests captured</p>}
           {failed && <p className="error">Stopped: {failed.message}</p>}
-          <details open={!!jobId}><summary>Live log</summary>
-            <ul className="log">{log.map((e, i) => <li key={i} className={e.type === "log" && e.level === "warn" ? "warn" : ""}>
+          <details open={!!jobId}><summary>{stored ? <>Log of the last {stored.kind ?? "run"}{stored.startedAt ? ` (${new Date(stored.startedAt).toLocaleString()})` : ""}{stored.finished ? "" : ": did not finish (the server restarted)"}</> : "Live log"}</summary>
+            <ul className="log">{log.map((e, i) => <li key={i} className={(e.type === "log" && e.level === "warn") || (e.type === "progress" && /^(blocked|refused):/.test(e.message)) ? "warn" : ""}>
               {e.type === "action" ? <>➕ <b>{e.name}</b> <Badge v={e.visibility} /></> : e.type === "progress" ? <><span className="muted">[{e.phase}]</span> {e.message}</> : e.type === "log" ? e.message : null}
             </li>)}</ul>
           </details>

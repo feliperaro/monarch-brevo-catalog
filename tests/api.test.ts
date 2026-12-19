@@ -175,3 +175,16 @@ test("status tests the saved web session against the app: a 403 shows it as not 
   await useApp(depsWith(() => Response.json({ lists: [] })));
   expect((await (await app.request("/api/status/brevo", { headers: { cookie } })).json()).session).toMatchObject({ connected: true, alive: true });
 });
+
+test("the last discovery's log is kept on disk and served after a restart", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "joblog-api-"));
+  await useApp({ ...deps, jobLogFile: (p: string) => join(dir, `discovery-last-${p}.json`) });
+  const { jobId } = await (await post("/api/discovery", { product: "brevo", productUrl: "https://www.brevo.com", mode: "publicOnly" })).json();
+  await new Promise((r) => setTimeout(r, 80));
+  await useApp({ ...deps, jobLogFile: (p: string) => join(dir, `discovery-last-${p}.json`) });
+  const last = await (await app.request("/api/discovery/last/brevo", { headers: { cookie } })).json();
+  expect(last).toMatchObject({ jobId, product: "brevo", finished: true });
+  expect(last.events.some((e: any) => e.type === "done")).toBe(true);
+  const none = await (await app.request("/api/discovery/last/other", { headers: { cookie } })).json();
+  expect(none).toEqual({ events: [] });
+});

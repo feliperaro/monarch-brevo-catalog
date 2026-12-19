@@ -12,6 +12,7 @@ import { startLogin, finishLogin, cancelLogin, sessionStatus, refs } from "./con
 import { sessionProbe } from "./connect/liveness";
 import { openApiToActions } from "./discovery/openapi";
 import { getJob, startDiscovery, startExploration, startRecording, type DiscoveryJob } from "./discovery/job";
+import { persistJobLog, readJobLog } from "./discovery/jobLog";
 import { executeAction } from "./exec/executor";
 import { newChat, runAgentTurn, type AgentEvent, type ChatState } from "./agent/loop";
 import { productIdFromUrl } from "./config";
@@ -35,6 +36,8 @@ export type AppDeps = {
   activity?: ActivityLog;
   /** Where Detect saves the team's product (data/workspace.json). Without it nothing is saved. */
   workspaceFile?: string;
+  /** Where the latest discovery/recording/exploration log of a product is kept (data/). Without it, logs live in memory only. */
+  jobLogFile?: (product: string) => string;
   fetch?: typeof fetch;
   probe?: typeof probeAuth;
   discovery?: { start: typeof startDiscovery; record: typeof startRecording; explore?: typeof startExploration };
@@ -72,7 +75,11 @@ export function createApp(deps: AppDeps) {
   const chats = new Map<string, { chat: ChatState; ownerId: string; approvals: Map<string, (ok: boolean) => void>; busy?: boolean }>();
   const recordings = new Map<string, () => Promise<void>>();
   /** Jobs started through this app (injected starters in tests don't use the module registry). */
-  const lastJobs = new Map<string, DiscoveryJob>();
+  const jobs = new Map<string, DiscoveryJob>();
+  const lastJobs = { get: (id: string) => jobs.get(id), set: (id: string, job: DiscoveryJob) => {
+    jobs.set(id, job);
+    if (deps.jobLogFile) persistJobLog(job, deps.jobLogFile(job.product));
+  } };
   const disc = deps.discovery ?? { start: startDiscovery, record: startRecording };
   const storeFor = (product: string) => {
     if (!PRODUCT_ID.test(product ?? "") || product.includes("..")) throw new BadRequest(`invalid product id "${product}"`);
@@ -209,6 +216,7 @@ export function createApp(deps: AppDeps) {
     if (!job) return c.json({ error: "unknown job" }, 404);
     return sse(c, job);
   });
+  app.get("/api/discovery/last/:product", (c) => c.json((deps.jobLogFile && readJobLog(deps.jobLogFile(c.req.param("product")))) || { events: [] }));
   app.post("/api/discovery/:jobId/cancel", (c) => {
     getJob(c.req.param("jobId"))?.cancel();
     return c.json({ ok: true });

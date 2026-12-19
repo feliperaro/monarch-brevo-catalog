@@ -42,6 +42,8 @@ export function explorerTools(b: Browserish, st: ToolState, onStep: (msg: string
       return "SESSION_EXPIRED: the app shows its login page; the session ended. Stop now and call finish.";
     }
     onStep(typeof out === "string" && !image ? `${label} → ${out.split("\n")[0].slice(0, 200)}` : label);
+    // What the guard stopped is part of the run's record: show it to the person, not only to the model.
+    if (typeof out === "string" && !image) for (const l of out.split("\n").slice(1)) if (/^(blocked|refused):/.test(l)) onStep(l.slice(0, 300));
     if (st.wrapUp && typeof out === "string" && !image) return `${out}\n${BUDGET_NOTE}`;
     return out;
   };

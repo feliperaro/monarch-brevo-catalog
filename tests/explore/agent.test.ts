@@ -89,3 +89,16 @@ test("a session that expires on the run's last tool call is reported as session_
   const r = await runExplorer({ ...opts, budget: { maxSteps: 10, maxTokens: 1_000_000 } }, { client, launch, onStep: () => {} });
   expect(r.stopped).toBe("session_expired");
 });
+
+test("blocked: and refused: lines in a tool answer reach the step log, not only the model", async () => {
+  const st: any = { steps: 0 };
+  const logged: string[] = [];
+  const b = { ...fakeBrowser(), click: async () => "now at https://app.x.com/x\nblocked: send to a real address (POST https://api.x.com/send)\nrefused: delete of an object this run did not create" };
+  const t = byName(explorerTools(b, st, (m) => logged.push(m)));
+  await t.click.run({ n: 1 });
+  expect(logged).toEqual([
+    "click 1 → now at https://app.x.com/x",
+    "blocked: send to a real address (POST https://api.x.com/send)",
+    "refused: delete of an object this run did not create",
+  ]);
+});
