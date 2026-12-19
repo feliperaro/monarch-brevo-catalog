@@ -14,6 +14,7 @@ import { getJob, startDiscovery, startExploration, startRecording, type Discover
 import { executeAction } from "./exec/executor";
 import { newChat, runAgentTurn, type AgentEvent, type ChatState } from "./agent/loop";
 import { productIdFromUrl } from "./config";
+import { detectProduct, saveApiKey } from "./connect/setup";
 
 export const HOST = "127.0.0.1";
 
@@ -92,38 +93,14 @@ export function createApp(deps: AppDeps) {
   app.post("/api/probe", async (c) => {
     const { url } = await c.req.json<{ url: string }>();
     if (!url) return c.json({ error: "url is required" }, 400);
-    const r = await (deps.probe ?? probeAuth)(url, deps.fetch ? { fetch: deps.fetch } : {});
-    const actions = r.specs.flatMap((s) => openApiToActions(s, { product: r.product }));
-    if (actions.length) await storeFor(r.product).upsertActions(actions);
-    return c.json({ product: r.product, methods: r.methods, specUrls: r.specUrls, publicActions: actions.length });
+    return c.json(await detectProduct({ ...deps, storeFor }, url));
   });
 
   app.post("/api/connect/apikey", async (c) => {
     const { product, apiKey } = await c.req.json<{ product: string; apiKey: string }>();
     if (!product || !apiKey?.trim()) return c.json({ error: "product and apiKey are required" }, 400);
-    const ref = refs.apiKey(product);
-    const previous = deps.vault.get(ref);
-    await deps.vault.set(ref, apiKey.trim());
-    // Validate with the simplest documented reads: no required params, no path variables. A 403 can mean the plan lacks
-    // that feature (a valid key), so the next read is tried; a 401, or a 403 on every read tried, rejects the key.
-    const catalog = await storeFor(product).load();
-    const probes = catalog.actions
-      .filter((a) => a.verb === "read")
-      .map((a) => ({ a, b: a.bindings.find((b) => b.kind === "public") }))
-      .filter((x) => x.b && !x.b.pathTemplate.includes("{") && !(x.b.inputSchema.required ?? []).length)
-      .sort((x, y) => x.b!.pathTemplate.length - y.b!.pathTemplate.length)
-      .slice(0, 5);
-    if (!probes.length) return c.json({ ok: true, validatedWith: null, note: "Saved. No parameter-free read action to validate with yet." });
-    let last: Awaited<ReturnType<typeof executeAction>> | undefined;
-    for (const probe of probes) {
-      const r = await executeAction(probe.a, {}, { vault: deps.vault, product, prefer: "public", fetch: deps.fetch });
-      last = r;
-      if (r.error?.code === "AUTH" && r.status === 403) continue;
-      if (r.error?.code === "AUTH") break;
-      return c.json({ ok: true, validatedWith: probe.a.id, ...(r.ok ? {} : { note: `Saved, but the check call returned ${r.error?.code}: ${r.error?.message}` }) });
-    }
-    if (previous) await deps.vault.set(ref, previous); else await deps.vault.delete(ref);
-    return c.json({ ok: false, error: last!.error!.message }, 400);
+    const r = await saveApiKey({ ...deps, storeFor }, product, apiKey);
+    return r.ok ? c.json(r) : c.json(r, 400);
   });
 
   app.post("/api/connect/login/start", async (c) => {
