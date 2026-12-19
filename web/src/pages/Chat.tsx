@@ -25,7 +25,7 @@ export function Chat({ product, status }: { product: string; status: Status | nu
 
   const fresh = async () => { setItems([]); setChatId((await api.newChat(product)).chatId); };
   useEffect(() => { fresh(); }, [product]);
-  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [items]);
+  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [items]);
 
   const onEvent = (e: AgentEvent) => setItems((xs) => {
     switch (e.type) {

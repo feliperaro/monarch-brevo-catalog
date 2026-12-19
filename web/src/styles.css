@@ -53,8 +53,9 @@ table.actions tr { cursor: pointer; } table.actions tr:hover, table.actions tr.s
 .binding { border-top: 1px solid var(--line); padding-top: 6px; }
 pre { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 8px; overflow: auto; font-size: 12px; max-height: 360px; }
 .runs { padding-left: 18px; font-size: 13px; }
-.chat { max-width: 980px; margin: 0 auto; }
-.transcript { display: flex; flex-direction: column; gap: 8px; min-height: 50vh; padding: 12px 0; }
+/* The chat is a fixed-height panel: the page keeps its size, only the transcript scrolls. */
+.chat { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; height: calc(100vh - 110px); min-height: 420px; }
+.transcript { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 4px; border: 1px solid var(--line); border-radius: 12px; background: #fcfcfd; }
 .msg { padding: 10px 14px; border-radius: 12px; max-width: 85%; white-space: pre-wrap; line-height: 1.45; }
 .msg.user { align-self: flex-end; background: var(--accent); color: #fff; }
 .msg.assistant { align-self: flex-start; background: var(--card); border: 1px solid var(--line); }
@@ -66,7 +67,7 @@ pre { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 8px; ov
 .approval { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 10px 12px; }
 .samples { display: flex; flex-direction: column; gap: 8px; }
 .sample { text-align: left; background: var(--card); }
-.composer { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; }
+.composer { flex: none; padding: 10px 0 0; }
 .rep + .rep { margin-left: 6px; }
 [hidden] { display: none !important; }
 
