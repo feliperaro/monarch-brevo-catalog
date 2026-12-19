@@ -76,7 +76,7 @@ export function apiKeyProbe(opts: { exec: (a: Action, product: string) => Promis
     if (!a) value = { ok: null, checkedAt, reason: "no public read action in the catalog to test the key with" };
     else {
       const r = await opts.exec(a, product).catch((e) => ({ ok: false, status: 0, error: { code: "NETWORK", message: String(e) } }) as unknown as ExecResult);
-      const ip = r.error ? blockedIp(r.error.message) : undefined;
+      const ip = r.error ? ((r.error.details as { ip?: string } | undefined)?.ip ?? blockedIp(r.error.message)) : undefined;
       value = r.ok ? { ok: true, checkedAt, via: a.id }
         : r.error?.code === "AUTH" ? { ok: false, checkedAt, via: a.id, ...(ip ? { ip } : {}), reason: r.error.message }
         : { ok: null, checkedAt, via: a.id, reason: r.error?.message ?? `HTTP ${r.status}` };

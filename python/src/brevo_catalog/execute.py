@@ -154,6 +154,6 @@ def auth_message(status: int, server_msg: str) -> str:
     if m:
         link = re.search(r"https?://\S+", server_msg)
         where = f"at {link.group(0).rstrip('.,')}" if link else "in the product's security settings (authorised IPs)"
-        return (f"Blocked: unrecognised IP address {m.group(1)}. This machine's IP isn't on the account's authorised list yet. "
+        return (f"Blocked: unrecognised IP address. This machine's IP isn't on the account's authorised list yet. "
                 f"Approve it {where} (or turn IP blocking off there), then try again.")
     return f"The API key was rejected ({status}): {server_msg.rstrip('.')}. Paste a new key on the Connect page."

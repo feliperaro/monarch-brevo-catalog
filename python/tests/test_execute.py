@@ -128,6 +128,6 @@ def test_auth_message_falls_back_to_whole_body():
 def test_auth_message_unrecognised_ip_is_one_plain_instruction():
     from brevo_catalog.execute import auth_message
     m = auth_message(401, "We have detected you are using an unrecognised IP address 203.0.113.7. If you performed this action make sure to add the new IP address in this link: https://app.brevo.com/security/authorised_ips")
-    assert m == ("Blocked: unrecognised IP address 203.0.113.7. This machine's IP isn't on the account's authorised list yet. "
+    assert m == ("Blocked: unrecognised IP address. This machine's IP isn't on the account's authorised list yet. "
                  "Approve it at https://app.brevo.com/security/authorised_ips (or turn IP blocking off there), then try again.")
     assert auth_message(401, "Key not found") == "The API key was rejected (401): Key not found. Paste a new key on the Connect page."
