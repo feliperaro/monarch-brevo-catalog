@@ -71,9 +71,6 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
   return (
     <section>
       <h2>Explore the catalog</h2>
-      <p className="muted">Discovery reads Brevo's public API spec and the public JavaScript of its web app, then checks every captured
-        private action against the internal API hosts that code names (no sign-in needed). The private actions themselves were captured
-        beforehand from the calls Brevo's own web app makes; signing in (step 1) is only needed to run them.</p>
       <div className="row wrap">
         <button className="primary" disabled={!!jobId} onClick={() => run("full")}>Run discovery</button>
         <button disabled={!!jobId} onClick={() => run("publicOnly")}>Refresh public API</button>

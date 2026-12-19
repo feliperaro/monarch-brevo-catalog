@@ -9,7 +9,7 @@ test("step 2: reviewers start discovery without signing in; no crawl, recording 
   for (const gone of ["Let Claude explore", "Record a flow", "crawl up to"]) expect(html).not.toContain(gone);
   expect(html).toContain("Run discovery");
   expect(html).toContain("Refresh public API");
-  expect(html).toMatch(/no sign-in needed/i);
+  expect(html).not.toContain("Discovery reads");
 });
 
 test("the header has only the three steps: no brand and no hint line under it", async () => {
