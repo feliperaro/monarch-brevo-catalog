@@ -154,3 +154,16 @@ test("chat.usage adds up every response's tokens", async () => {
   await runAgentTurn(chat, "find contacts", { ...deps, client });
   expect(chat.usage).toEqual({ input: 200, output: 20, cacheRead: 100 });
 });
+
+test("allowed() refuses before approval", async () => {
+  const { client, calls } = scriptedClient([toolUse("execute_action", { action_id: "contacts.deleteContact", params: { identifier: "x@example.com" } }), endTurn("ok")]);
+  let approved = 0;
+  const allowed = (a: Action) => (a.verb === "delete" ? "this action needs an admin" : null);
+  await runAgentTurn(newChat("brevo"), "delete", { ...deps, client, allowed, approve: async () => { approved++; return true; } });
+  expect(approved).toBe(0);
+  expect(execCalls).toHaveLength(0);
+  expect(events.some((e) => e.type === "approval_required")).toBe(false);
+  const tr = calls[1].messages.at(-1).content[0];
+  expect(tr.is_error).toBe(true);
+  expect(JSON.stringify(tr.content)).toContain("this action needs an admin");
+});

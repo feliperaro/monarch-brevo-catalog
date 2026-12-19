@@ -40,6 +40,8 @@ export type AgentDeps = {
   emit: (e: AgentEvent) => void;
   /** vault values (raw): replay files are scrubbed with them and the cookie / localStorage values inside the session */
   secrets?: () => string[];
+  /** Role check: a string refuses the action (returned as the tool error) before approval or exec. */
+  allowed?: (action: Action, method: string) => string | null;
 };
 
 const MAX_ITERATIONS = 25;
@@ -96,6 +98,8 @@ async function runTool(chat: ChatState, block: Anthropic.Beta.Messages.BetaToolU
   const params = (input.params && typeof input.params === "object" ? input.params : {}) as Record<string, unknown>;
   // The label can be wrong (private verbs come from Claude): a DELETE request, or an action whose verb is unclear, also asks first.
   const willRun = pickBinding(action, input.binding);
+  const refused = deps.allowed?.(action, willRun.method);
+  if (refused) return err(refused);
   if (NEEDS_APPROVAL.has(action.verb) || action.verb === "other" || willRun.method === "DELETE") {
     deps.emit({ type: "approval_required", id: block.id, actionId: action.id, name: action.name, params });
     if (!(await deps.approve({ id: block.id, action, params }))) return err("The user declined this action. Do not retry it; ask what they want instead.");

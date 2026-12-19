@@ -14,9 +14,10 @@ import { getJob, startDiscovery, startExploration, startRecording, type Discover
 import { executeAction } from "./exec/executor";
 import { newChat, runAgentTurn, type AgentEvent, type ChatState } from "./agent/loop";
 import { productIdFromUrl } from "./config";
-import { authRoutes, requireSession } from "./auth/routes";
+import { authRoutes, requireSession, type AuthEnv } from "./auth/routes";
 import { Sessions } from "./auth/sessions";
 import type { UserStore } from "./auth/users";
+import { routeAccess } from "./auth/permissions";
 
 export const HOST = "127.0.0.1";
 
@@ -59,8 +60,8 @@ const hostOf = (h: string) => h.replace(/:\d+$/, "").toLowerCase();
 const NO_LLM = "Claude is not configured: set ANTHROPIC_API_KEY in .env (or run `ant auth login`), then restart the server.";
 
 export function createApp(deps: AppDeps) {
-  const app = new Hono();
-  const chats = new Map<string, { chat: ChatState; approvals: Map<string, (ok: boolean) => void>; busy?: boolean }>();
+  const app = new Hono<AuthEnv>();
+  const chats = new Map<string, { chat: ChatState; ownerId: string; approvals: Map<string, (ok: boolean) => void>; busy?: boolean }>();
   const recordings = new Map<string, () => Promise<void>>();
   /** Jobs started through this app (injected starters in tests don't use the module registry). */
   const lastJobs = new Map<string, DiscoveryJob>();
@@ -95,6 +96,11 @@ export function createApp(deps: AppDeps) {
 
   const sessions = new Sessions();
   app.use("/api/*", requireSession(deps.users, sessions));
+  app.use("/api/*", async (c, next) => {
+    const access = routeAccess(c.req.method, c.req.path);
+    if (access === "admin" && c.get("user")?.role !== "admin") return c.json({ error: "admins only" }, 403);
+    await next();
+  });
   app.route("/", authRoutes(deps.users, sessions));
 
   app.post("/api/probe", async (c) => {
@@ -234,15 +240,17 @@ export function createApp(deps: AppDeps) {
   app.post("/api/chats", async (c) => {
     const { product } = await c.req.json<{ product: string }>();
     const chat = newChat(product);
-    chats.set(chat.id, { chat, approvals: new Map() });
+    chats.set(chat.id, { chat, ownerId: c.get("user").id, approvals: new Map() });
     return c.json({ chatId: chat.id });
   });
   app.post("/api/chats/:id/messages", async (c) => {
     const entry = chats.get(c.req.param("id"));
     if (!entry) return c.json({ error: "unknown chat" }, 404);
+    if (entry.ownerId !== c.get("user").id) return c.json({ error: "not your chat" }, 403);
     if (!deps.client) return c.json({ error: NO_LLM }, 400);
     // One turn at a time per chat: a second turn would interleave with the first in chat.messages and break its tool_use / tool_result pairs.
     if (entry.busy) return c.json({ error: "This chat is still answering the previous message. Wait for it to finish." }, 409);
+    const user = c.get("user");
     entry.busy = true;
     let streaming = false;
     try {
@@ -259,6 +267,7 @@ export function createApp(deps: AppDeps) {
             client: deps.client!, index, store, emit,
             exec: (a, p, prefer) => executeAction(a, p, { vault: deps.vault, product: chat.product, prefer, fetch: deps.fetch }),
             secrets: () => deps.vault.values(),
+            allowed: (a, method) => user.role === "admin" || !(["delete", "send"].includes(a.verb) || method === "DELETE") ? null : "this action needs an admin: ask an admin to run it",
             approve: ({ id }) => new Promise<boolean>((resolve) => {
               entry.approvals.set(id, resolve);
               setTimeout(() => { if (entry.approvals.delete(id)) resolve(false); }, 5 * 60_000);
@@ -275,6 +284,7 @@ export function createApp(deps: AppDeps) {
   });
   app.post("/api/chats/:id/approvals/:toolId", async (c) => {
     const entry = chats.get(c.req.param("id"));
+    if (entry && entry.ownerId !== c.get("user").id) return c.json({ error: "not your chat" }, 403);
     const resolve = entry?.approvals.get(c.req.param("toolId"));
     if (!resolve) return c.json({ error: "no pending approval" }, 404);
     const { approve } = await c.req.json<{ approve: boolean }>();
