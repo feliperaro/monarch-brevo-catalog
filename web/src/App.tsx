@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Dashboard, type Status } from "./api";
 import { STEPS, type StepId } from "./nav";
-import { firstOpenStep, stepState } from "./steps";
+import { firstOpenStep, shownHint, stepState } from "./steps";
 import { Connect } from "./pages/Connect";
 import { CatalogPage } from "./pages/Catalog";
 import { Chat } from "./pages/Chat";
@@ -50,7 +50,7 @@ export function App() {
       {status && !status.anthropic && (
         <p className="banner warn">The agent is not configured on the server: set <code>ANTHROPIC_API_KEY</code> in <code>.env</code> (or run <code>ant auth login</code>), then restart.</p>
       )}
-      <p className="step-hint muted">{steps[current].hint}</p>
+      {shownHint(steps[current]) && <p className="step-hint muted">{shownHint(steps[current])}</p>}
       <Pages tab={current} go={setTab} product={product} productUrl={productUrl} setProductUrl={setProductUrl} setProduct={setProduct} status={status} refresh={refresh} workspaceLoaded={workspaceLoaded} />
     </div>
   );

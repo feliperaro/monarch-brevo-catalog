@@ -29,3 +29,6 @@ export function stepState(status: Status | null, catalog: Counts | null, activit
 export function firstOpenStep(s: Record<StepId, StepMark>): StepId {
   return (["connect", "discover", "run"] as StepId[]).find((id) => s[id].state !== "done") ?? "run";
 }
+
+/** The line under the header: only while the step still needs something (a done step's hint repeats what the page shows). */
+export const shownHint = (m: StepMark): string | null => (m.state === "done" ? null : m.hint);
