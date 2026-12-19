@@ -72,3 +72,14 @@ pre { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 8px; ov
 
 .viewer { margin: 10px 0; border: 1px solid #d1d5db; border-radius: 8px; padding: 8px; background: #fff; }
 .viewer iframe { width: 100%; aspect-ratio: 1366 / 900; border: 0; background: #111; }
+
+.auth-wrap { display: flex; justify-content: center; padding: 80px 16px; }
+.auth-card { width: 360px; display: flex; flex-direction: column; gap: 10px; }
+.auth-card label, .pw-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.auth-card p, .pw-form p { margin: 0; }
+.nav-sep { align-self: center; margin: 0 4px 0 12px; }
+.userbox { margin-left: auto; display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.pills + .userbox { margin-left: 0; }
+button.linklike { border: none; background: none; padding: 4px 6px; color: var(--accent); }
+.pw-pop { position: absolute; right: 24px; top: 56px; z-index: 3; width: 300px; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+.pw-form { display: flex; flex-direction: column; gap: 8px; }

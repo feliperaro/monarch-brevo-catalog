@@ -2,18 +2,35 @@ import type { Catalog, Capture, ReplayRun } from "../../server/catalog/schema";
 import type { AuthMethod } from "../../server/connect/authProbe";
 import type { DiscoveryEvent } from "../../server/discovery/job";
 import type { AgentEvent } from "../../server/agent/loop";
+import type { PublicUser, Role } from "../../server/auth/users";
 
-export type { Catalog, Capture, ReplayRun, AuthMethod, DiscoveryEvent, AgentEvent };
+export type { PublicUser, Role, Catalog, Capture, ReplayRun, AuthMethod, DiscoveryEvent, AgentEvent };
 export type Status = { apiKey: boolean; session: { connected: boolean; appOrigin?: string }; anthropic: boolean; viewerUrl: string | null };
+
+export type AuthState = { setupNeeded: boolean; user: PublicUser | null };
+export type Workspace = { product: string; productUrl: string } | { product: null };
+
+/** A 401 anywhere (a restart wipes sessions) sends the UI back to the login screen. A failed login is a 401 too, but only means wrong credentials. */
+function unauthenticated(url: string, status: number) {
+  if (status === 401 && url !== "/api/auth/login") window.dispatchEvent(new Event("unauthenticated"));
+}
 
 async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  unauthenticated(url, r.status);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`);
   return j as T;
 }
 
 export const api = {
+  authState: () => req<AuthState>("GET", "/api/auth/state"),
+  setup: (username: string, password: string) => req<{ user: PublicUser }>("POST", "/api/auth/setup", { username, password }),
+  login: (username: string, password: string) => req<{ user: PublicUser }>("POST", "/api/auth/login", { username, password }),
+  logout: () => req("POST", "/api/auth/logout"),
+  acceptInvite: (token: string, password: string) => req<{ user: PublicUser }>("POST", "/api/auth/accept-invite", { token, password }),
+  changePassword: (oldPassword: string, newPassword: string) => req("POST", "/api/auth/password", { oldPassword, newPassword }),
+  workspace: () => req<Workspace>("GET", "/api/workspace"),
   probe: (url: string) => req<{ product: string; methods: AuthMethod[]; specUrls: string[]; publicActions: number }>("POST", "/api/probe", { url }),
   status: (product: string) => req<Status>("GET", `/api/status/${product}`),
   saveApiKey: (product: string, apiKey: string) => req<{ ok: boolean; validatedWith: string | null; note?: string }>("POST", "/api/connect/apikey", { product, apiKey }),
@@ -39,13 +56,18 @@ export function jobEvents(jobId: string, onEvent: (e: DiscoveryEvent) => void): 
     onEvent(e);
     if (e.type === "done" || e.type === "error") es.close();
   };
-  es.onerror = () => es.close();
+  es.onerror = () => {
+    es.close();
+    // An EventSource cannot read the status: ask the server whether the session is still alive.
+    api.authState().then((s) => { if (!s.user) window.dispatchEvent(new Event("unauthenticated")); }).catch(() => {});
+  };
   return () => es.close();
 }
 
 /** POST that answers with text/event-stream (chat turns). */
 export async function sendChat(chatId: string, text: string, onEvent: (e: AgentEvent) => void): Promise<void> {
   const r = await fetch(`/api/chats/${chatId}/messages`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
+  unauthenticated("", r.status);
   if (!r.ok || !r.body) {
     const j = await r.json().catch(() => ({}));
     onEvent({ type: "error", message: j.error ?? `HTTP ${r.status}` });
