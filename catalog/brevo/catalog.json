@@ -1,6 +1,6 @@
 {
   "product": "brevo",
-  "generatedAt": "2026-12-18T00:11:23.999Z",
+  "generatedAt": "2026-12-19T03:35:52.859Z",
   "actions": [
     {
       "id": "account.getAccount",
@@ -11442,6 +11442,158 @@
           "source": {
             "type": "openapi",
             "operationId": "ecommerce_createUpdateWishlist"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "ecommerce.deleteProductAlert",
+      "name": "Delete a product alert for a contact",
+      "description": "Remove a contact from the alert of a specific product, for example when a shopper no longer wants a `back_in_stock` notification. At least one contact identifier (`ext_id`, `email`, or `sms`) must be provided as a query parameter. When multiple are given and they match different contacts, the alert of the first contact that has one is deleted, trying `email`, then `sms`, then `ext_id`. Returns a `404` error if no contact matches or if none of the matching contacts has an alert on the product.",
+      "resource": "products",
+      "verb": "delete",
+      "tags": [
+        "ecommerce"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "DELETE",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/products/{id}/alerts/{type}",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Product ID"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "back_in_stock"
+                ],
+                "title": "ProductsIdAlertsTypeDeleteParametersType",
+                "description": "Alert type"
+              },
+              "ext_id": {
+                "type": "string",
+                "description": "Contact ID in your system"
+              },
+              "email": {
+                "type": "string",
+                "format": "email",
+                "description": "Email address of the contact"
+              },
+              "sms": {
+                "type": "string",
+                "description": "Sms of the contact"
+              }
+            },
+            "required": [
+              "id",
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          "params": [
+            {
+              "name": "id",
+              "in": "path",
+              "pointer": "id"
+            },
+            {
+              "name": "type",
+              "in": "path",
+              "pointer": "type"
+            },
+            {
+              "name": "ext_id",
+              "in": "query",
+              "pointer": "ext_id"
+            },
+            {
+              "name": "email",
+              "in": "query",
+              "pointer": "email"
+            },
+            {
+              "name": "sms",
+              "in": "query",
+              "pointer": "sms"
+            }
+          ],
+          "source": {
+            "type": "openapi",
+            "operationId": "ecommerce_deleteProductAlert"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "ecommerce.deleteProductAlerts",
+      "name": "Delete all the alerts of a product",
+      "description": "Remove every contact waiting for an alert on a product, for example when the product is discontinued and will never be back in stock. The contacts are not notified. Returns a `404` error if the product ID does not exist. The alerts are removed in batches, so a `500` error can be returned after part of them is already deleted. The call is idempotent: retry it until it returns `204`.",
+      "resource": "products",
+      "verb": "delete",
+      "tags": [
+        "ecommerce"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "DELETE",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/products/{id}/alerts",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Product ID"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "params": [
+            {
+              "name": "id",
+              "in": "path",
+              "pointer": "id"
+            }
+          ],
+          "source": {
+            "type": "openapi",
+            "operationId": "ecommerce_deleteProductAlerts"
           }
         }
       ],
@@ -23251,6 +23403,565 @@
           "source": {
             "type": "openapi",
             "operationId": "reward_validateReward"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "segments.createSegment",
+      "name": "Create a segment",
+      "description": "Create a segment from a definition, the rules that decide which contacts belong to it. The response returns the `id` of the new segment. Brevo counts the contacts in the background, so the response does not include the contact count or `countStatus`. To follow the count, use the new `id` with [Get segment details](https://developers.brevo.com/reference/get-segment). `countStatus` is `inProgress` right after creation, then `computed` once the count is ready. After a `504`, the segment may already exist, and a second create with the same name returns `duplicate_parameter`. Check [Get all segment",
+      "resource": "segments",
+      "verb": "create",
+      "tags": [
+        "segments"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "POST",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/segments",
+          "contentType": "json",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "description": "The segment's name, 1 to 50 characters. It must be unique in the account, compared case-insensitively.",
+                "title": "SegmentName"
+              },
+              "segmentFolderId": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "description": "The id of a segment folder (24 hexadecimal characters), as returned by [Get all segment folders](https://developers.brevo.com/reference/list-segment-folders).",
+                "title": "SegmentFolderId"
+              },
+              "definition": {
+                "type": "object",
+                "properties": {
+                  "matchAny": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "description": "A group of conditions. A contact matches the group only if it matches every condition in it."
+                    },
+                    "description": "A contact is in the segment if it matches at least one group."
+                  }
+                },
+                "required": [
+                  "matchAny"
+                ],
+                "description": "The rules that decide which contacts are in the segment. `matchAny` lists groups combined with OR, and the `matchAll` of each group lists conditions combined with AND.",
+                "title": "SegmentDefinition"
+              }
+            },
+            "required": [
+              "name",
+              "definition"
+            ],
+            "additionalProperties": false
+          },
+          "params": [
+            {
+              "name": "name",
+              "in": "body",
+              "pointer": "/name"
+            },
+            {
+              "name": "segmentFolderId",
+              "in": "body",
+              "pointer": "/segmentFolderId"
+            },
+            {
+              "name": "definition",
+              "in": "body",
+              "pointer": "/definition"
+            }
+          ],
+          "source": {
+            "type": "openapi",
+            "operationId": "segments_createSegment"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "segments.deleteSegment",
+      "name": "Delete a segment",
+      "description": "Delete a segment permanently. This cannot be undone. Only the segment is deleted: its contacts are not deleted and stay in your account. Brevo does not check whether other segments, campaigns, or automations use the segment, and does not change them. A segment that is in use is still deleted, so review where it is used before you delete it. A delete is never refused because the segment is in use. It fails only for an invalid `segmentId` (`400`), a missing or invalid API key (`401`), a segment that does not exist (`404`), the rate limit (`429`), or a server error or timeout (`500`, `504`). Afte",
+      "resource": "segments",
+      "verb": "delete",
+      "tags": [
+        "segments"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "DELETE",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/segments/{segmentId}",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "segmentId": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "segmentId"
+            ],
+            "additionalProperties": false
+          },
+          "params": [
+            {
+              "name": "segmentId",
+              "in": "path",
+              "pointer": "segmentId"
+            }
+          ],
+          "source": {
+            "type": "openapi",
+            "operationId": "segments_deleteSegment"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "segments.getSegment",
+      "name": "Get segment details",
+      "description": "Get the details of one segment: its name, folder, contact count, and rules. If the segment uses a condition built only in the Brevo app, the response does not include `definition`. `countStatus` is `computed`, `inProgress`, or `unavailable`. Brevo refreshes a missing or outdated count (older than 6 hours) in the background, so `inProgress` can appear together with the last known `contactCount`. To list the contacts of the segment, use [Get all the contacts](https://developers.brevo.com/reference/get-contacts) with the `segmentId` parameter.",
+      "resource": "segments",
+      "verb": "read",
+      "tags": [
+        "segments"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "GET",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/segments/{segmentId}",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "segmentId": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "segmentId"
+            ],
+            "additionalProperties": false
+          },
+          "params": [
+            {
+              "name": "segmentId",
+              "in": "path",
+              "pointer": "segmentId"
+            }
+          ],
+          "source": {
+            "type": "openapi",
+            "operationId": "segments_getSegment"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "segments.listSegmentFolders",
+      "name": "Get all segment folders",
+      "description": "Get the folders of your account, with the number of segments in each. Use a folder `id` as `segmentFolderId` to create a segment in it, move a segment to it, or list its segments. If the account has no default folder yet, this request creates it, named `My Segments`, as the Brevo app does. Folders cannot be created, renamed, or deleted through the API yet.",
+      "resource": "segments",
+      "verb": "read",
+      "tags": [
+        "segments"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "GET",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/segments/folders",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "default": 10,
+                "description": "Number of folders per page"
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0,
+                "description": "Index of the first folder of the page"
+              },
+              "sort": {
+                "type": "string",
+                "enum": [
+                  "desc",
+                  "asc"
+                ],
+                "description": "Sort by creation order.\n\n| Value | Meaning |\n|---|---|\n| `desc` | Newest first (default) |\n| `asc` | Oldest first |",
+                "title": "SortOrder"
+              }
+            },
+            "additionalProperties": false
+          },
+          "params": [
+            {
+              "name": "limit",
+              "in": "query",
+              "pointer": "limit"
+            },
+            {
+              "name": "offset",
+              "in": "query",
+              "pointer": "offset"
+            },
+            {
+              "name": "sort",
+              "in": "query",
+              "pointer": "sort"
+            }
+          ],
+          "source": {
+            "type": "openapi",
+            "operationId": "segments_listSegmentFolders"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "segments.listSegments",
+      "name": "Get all segments",
+      "description": "Returns the segments in your account, newest first by default. This endpoint returns metadata only: ID, name, folder, creation date, and last update date. To get a segment’s contact count and definition, use [Get segment details](https://developers.brevo.com/reference/get-segment).",
+      "resource": "segments",
+      "verb": "read",
+      "tags": [
+        "segments"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "GET",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/segments",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "default": 10
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 0
+              },
+              "sort": {
+                "type": "string",
+                "enum": [
+                  "desc",
+                  "asc"
+                ],
+                "description": "Sort by creation order.\n\n| Value | Meaning |\n|---|---|\n| `desc` | Newest first (default) |\n| `asc` | Oldest first |",
+                "title": "SortOrder"
+              },
+              "segmentFolderId": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "description": "One folder id (24 hexadecimal characters). Returns only that folder's segments, and `count` is the filtered total. The default folder also returns segments without a folder or whose folder was deleted, as they are shown in it. An id that matches no folder returns 200 with an empty list; an empty or malformed value returns 400 invalid_parameter."
+              }
+            },
+            "additionalProperties": false
+          },
+          "params": [
+            {
+              "name": "limit",
+              "in": "query",
+              "pointer": "limit"
+            },
+            {
+              "name": "offset",
+              "in": "query",
+              "pointer": "offset"
+            },
+            {
+              "name": "sort",
+              "in": "query",
+              "pointer": "sort"
+            },
+            {
+              "name": "segmentFolderId",
+              "in": "query",
+              "pointer": "segmentFolderId"
+            }
+          ],
+          "source": {
+            "type": "openapi",
+            "operationId": "segments_listSegments"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "segments.replaceSegment",
+      "name": "Replace a segment",
+      "description": "Replace the name and the whole definition of a segment. `name` and `definition` are required. Conditions that cannot be expressed with this API, for example ones built only in the Brevo app, are discarded. The segment stays in its folder unless you send `segmentFolderId`. Brevo recalculates the contact count. To change only the name or the folder, use [Update segment name or folder](https://developers.brevo.com/reference/update-segment-metadata).",
+      "resource": "segments",
+      "verb": "update",
+      "tags": [
+        "segments"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "PUT",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/segments/{segmentId}",
+          "contentType": "json",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "segmentId": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "description": "The segment's name, 1 to 50 characters. It must be unique in the account, compared case-insensitively.",
+                "title": "SegmentName"
+              },
+              "segmentFolderId": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "description": "The id of a segment folder (24 hexadecimal characters), as returned by [Get all segment folders](https://developers.brevo.com/reference/list-segment-folders).",
+                "title": "SegmentFolderId"
+              },
+              "definition": {
+                "type": "object",
+                "properties": {
+                  "matchAny": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "description": "A group of conditions. A contact matches the group only if it matches every condition in it."
+                    },
+                    "description": "A contact is in the segment if it matches at least one group."
+                  }
+                },
+                "required": [
+                  "matchAny"
+                ],
+                "description": "The rules that decide which contacts are in the segment. `matchAny` lists groups combined with OR, and the `matchAll` of each group lists conditions combined with AND.",
+                "title": "SegmentDefinition"
+              }
+            },
+            "required": [
+              "segmentId",
+              "name",
+              "definition"
+            ],
+            "additionalProperties": false
+          },
+          "params": [
+            {
+              "name": "segmentId",
+              "in": "path",
+              "pointer": "segmentId"
+            },
+            {
+              "name": "name",
+              "in": "body",
+              "pointer": "/name"
+            },
+            {
+              "name": "segmentFolderId",
+              "in": "body",
+              "pointer": "/segmentFolderId"
+            },
+            {
+              "name": "definition",
+              "in": "body",
+              "pointer": "/definition"
+            }
+          ],
+          "source": {
+            "type": "openapi",
+            "operationId": "segments_replaceSegment"
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "segments.updateSegmentMetadata",
+      "name": "Update segment name or folder",
+      "description": "Rename a segment, move it to another folder, or do both. Both `name` and `segmentFolderId` are optional, but at least one is required. This endpoint never changes the definition. To change the definition, use [Replace a segment](https://developers.brevo.com/reference/replace-segment). A request that changes nothing returns `204` and saves nothing.",
+      "resource": "segments",
+      "verb": "update",
+      "tags": [
+        "segments"
+      ],
+      "visibility": "public",
+      "bindings": [
+        {
+          "kind": "public",
+          "method": "PATCH",
+          "baseUrl": "https://api.brevo.com/v3",
+          "pathTemplate": "/segments/{segmentId}",
+          "contentType": "json",
+          "auth": {
+            "type": "apiKey",
+            "header": "api-key",
+            "ref": "brevo:apiKey"
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "segmentId": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50,
+                "description": "The segment's name, 1 to 50 characters. It must be unique in the account, compared case-insensitively.",
+                "title": "SegmentName"
+              },
+              "segmentFolderId": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "description": "The id of a segment folder (24 hexadecimal characters), as returned by [Get all segment folders](https://developers.brevo.com/reference/list-segment-folders).",
+                "title": "SegmentFolderId"
+              }
+            },
+            "required": [
+              "segmentId"
+            ],
+            "additionalProperties": false
+          },
+          "params": [
+            {
+              "name": "segmentId",
+              "in": "path",
+              "pointer": "segmentId"
+            },
+            {
+              "name": "name",
+              "in": "body",
+              "pointer": "/name"
+            },
+            {
+              "name": "segmentFolderId",
+              "in": "body",
+              "pointer": "/segmentFolderId"
+            }
+          ],
+          "source": {
+            "type": "openapi",
+            "operationId": "segments_updateSegmentMetadata"
           }
         }
       ],
