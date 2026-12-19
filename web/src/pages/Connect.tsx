@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type AuthMethod, type Status } from "../api";
 import { Viewer } from "../Viewer";
 import { sessionState } from "../sessionState";
+import { shownMethods } from "../connectMethods";
 
 type Props = { productUrl: string; setProductUrl: (u: string) => void; product: string; setProduct: (p: string) => void; status: Status | null; refresh: () => Promise<void> };
 
@@ -44,9 +45,8 @@ export function Connect({ productUrl, setProductUrl, product, setProduct, status
       {err && <p className="error">{err}</p>}
       {info && <p className="note">{info}</p>}
       <div className="cards">
-        {methods?.map((m, i) => m.kind === "apiKey" ? <ApiKeyCard key={i} m={m} product={product} status={status} refresh={refresh} />
-          : m.kind === "webSession" ? <SessionCard key={i} m={m} product={product} status={status} refresh={refresh} />
-          : <div key={i} className="card"><h3>OAuth 2.0</h3><p className="muted">{m.guidance}</p></div>)}
+        {shownMethods(methods).map((m, i) => m.kind === "apiKey" ? <ApiKeyCard key={i} m={m} product={product} status={status} refresh={refresh} />
+          : m.kind === "webSession" ? <SessionCard key={i} m={m} product={product} status={status} refresh={refresh} /> : null)}
       </div>
     </section>
   );

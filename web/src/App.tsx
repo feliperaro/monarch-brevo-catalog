@@ -6,7 +6,6 @@ import { Connect } from "./pages/Connect";
 import { CatalogPage } from "./pages/Catalog";
 import { Chat } from "./pages/Chat";
 import { RecentActions } from "./pages/RecentActions";
-import { sessionState } from "./sessionState";
 
 const MARK = { done: "✓", attention: "⚠", todo: "·" } as const;
 
@@ -47,12 +46,6 @@ export function App() {
             </button>
           ))}
         </nav>
-        {product && (
-          <div className="pills">
-            <span className={status?.apiKey ? "pill ok" : "pill"}>API key</span>
-            <span className={sessionState(status?.session).pill} title={sessionState(status?.session).label}>Web session</span>
-          </div>
-        )}
       </header>
       {status && !status.anthropic && (
         <p className="banner warn">The agent is not configured on the server: set <code>ANTHROPIC_API_KEY</code> in <code>.env</code> (or run <code>ant auth login</code>), then restart.</p>
