@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { firstOpenStep, shownHint, stepState } from "../../web/src/steps";
+import { firstOpenStep, stepState } from "../../web/src/steps";
 import type { Status } from "../../web/src/api";
 
 const st = (o: { apiKey?: boolean; connected?: boolean; alive?: boolean | null } = {}): Status =>
@@ -53,9 +53,3 @@ test("connect needs attention when Brevo refuses the key from this machine's IP,
   expect(stepState(rejected, null, null).connect.hint).toMatch(/API key was rejected/i);
 });
 
-test("the hint line shows only while a step needs something: a done step repeats nothing", () => {
-  const s = stepState(st({ apiKey: true, connected: true, alive: false }), cat(339, 26, 6), null);
-  expect(shownHint(s.discover)).toBeNull();
-  expect(shownHint(s.connect)).toMatch(/expired/i);
-  expect(shownHint(stepState(null, null, null).run)).not.toBeNull();
-});

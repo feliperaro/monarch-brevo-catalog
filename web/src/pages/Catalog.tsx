@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { paginate, type Page } from "../pagination";
 import { plainBlocks } from "../text";
-import { Viewer } from "../Viewer";
 import { api, jobEvents, type Catalog, type Capture, type DiscoveryEvent, type ReplayRun, type Status } from "../api";
 
 type Action = Catalog["actions"][number];
@@ -13,17 +12,13 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [events, setEvents] = useState<DiscoveryEvent[]>([]);
   const [jobId, setJobId] = useState<string | null>(null);
-  const [recording, setRecording] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [q, setQ] = useState("");
   const [vis, setVis] = useState<"all" | "public" | "private" | "both">("all");
   const [rep, setRep] = useState<"all" | "verified" | "untested" | "failed">("all");
   const [selected, setSelected] = useState<Action | null>(null);
-  const [maxPages, setMaxPages] = useState(40);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [consent, setConsent] = useState<false | "asking">(false);
-  const [maxSteps, setMaxSteps] = useState(120);
   const stopRef = useRef<() => void>(() => {});
   /** Set when the log shown is the stored one of an earlier run, not a live job. */
   const [stored, setStored] = useState<{ kind?: string; startedAt?: string; finished?: boolean } | null>(null);
@@ -44,20 +39,12 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
     stopRef.current = jobEvents(id, (e) => {
       setEvents((xs) => [...xs, e]);
       if (e.type === "action" || e.type === "done") load();
-      if (e.type === "done" || e.type === "error") { setJobId(null); setRecording(null); load(); }
+      if (e.type === "done" || e.type === "error") { setJobId(null); load(); }
     });
   };
-  const run = async (mode: "full" | "publicOnly") => {
+  const run = async (mode: "publicOnly") => {
     setErr("");
-    try { follow((await api.startDiscovery(product, productUrl, mode, maxPages)).jobId); } catch (e) { setErr((e as Error).message); }
-  };
-  const explore = async () => {
-    setErr(""); setConsent(false);
-    try { follow((await api.explore(product, maxSteps)).jobId); } catch (e) { setErr((e as Error).message); }
-  };
-  const record = async () => {
-    setErr("");
-    try { const { jobId } = await api.recordStart(product); setRecording(jobId); follow(jobId); } catch (e) { setErr((e as Error).message); }
+    try { follow((await api.startDiscovery(product, productUrl, mode, 40)).jobId); } catch (e) { setErr((e as Error).message); }
   };
 
   const phase = [...events].reverse().find((e) => e.type === "phase") as Extract<DiscoveryEvent, { type: "phase" }> | undefined;
@@ -84,37 +71,15 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
   return (
     <section>
       <h2>Explore the catalog</h2>
+      <p className="muted">Private actions were discovered beforehand, so you don't need to explore: the app's explorer recorded the
+        calls Brevo's own web app makes, and <code>brevo-catalog discover-js</code> (Python) read Brevo's public JavaScript, with no
+        login, for the internal API hosts those calls use (<code>catalog/brevo/js-discovery.json</code>). Signing in (step 1) is only
+        needed to run them.</p>
       <div className="row wrap">
-        <button className="primary" disabled={!!jobId} onClick={() => run("full")}>Run discovery</button>
-        <label className="muted">crawl up to <input type="number" min={1} max={300} value={maxPages} onChange={(e) => setMaxPages(Number(e.target.value))} style={{ width: 64 }} /> pages</label>
-        <button disabled={!!jobId} onClick={() => run("publicOnly")}>Public API only</button>
-        {!recording ? <button disabled={!!jobId || !status?.session.connected} onClick={record} title="Opens a signed-in browser; everything you do there is captured">● Record a flow</button>
-          : <button className="danger" onClick={() => api.recordStop(recording)}>■ Stop recording &amp; analyse</button>}
-        <button disabled={!!jobId || !status?.session.connected || !status?.anthropic} onClick={() => setConsent("asking")} title="Claude drives a signed-in browser to find private actions">✦ Let Claude explore</button>
-        {jobId && !recording && <button onClick={() => api.cancelDiscovery(jobId)}>Cancel</button>}
+        <button disabled={!!jobId} onClick={() => run("publicOnly")}>Refresh public API</button>
+        {jobId && <button onClick={() => api.cancelDiscovery(jobId)}>Cancel</button>}
       </div>
-      {consent === "asking" && (
-        <div className="note consent">
-          <p><b>Claude will act in your signed-in Brevo account.</b> These rules are enforced in code, not left to the model:</p>
-          <ul>
-            <li>It types only values starting with <code>mc-test-</code> (search boxes excepted).</li>
-            <li>It changes or deletes only objects it created in this run; any other change or delete is blocked before it leaves the browser.</li>
-            <li>It sends nothing, except one test email of a campaign it created, to <code>TEST_EMAIL</code> from your .env alone, if set.</li>
-            <li>It never opens sign-out, billing or other domains. Blocked requests are listed in the log.</li>
-          </ul>
-          <div className="row wrap">
-            <label className="muted">up to <input type="number" min={5} max={300} value={maxSteps} onChange={(e) => setMaxSteps(Number(e.target.value))} style={{ width: 64 }} /> steps (stops at {(maxSteps * 12.5).toFixed(0)}k tokens)</label>
-            <button className="primary" onClick={explore}>I agree, start exploring</button>
-            <button onClick={() => setConsent(false)}>Cancel</button>
-          </div>
-        </div>
-      )}
-      {!status?.session.connected && <p className="note">Private discovery needs the web session: connect it on the Connect page first.</p>}
-      {recording && <p className="note">Recording: use the browser window that opened to do real tasks (create a list, a segment, duplicate a campaign, change a setting). Click Stop when you are done. Each distinct request becomes a candidate action.</p>}
       {err && <p className="error">{err}</p>}
-      {jobId && (recording || events.some((e) => e.type === "phase" && e.phase === "explore")) && !events.some((e) => e.type === "phase" && e.phase === "normalize") && (
-        <Viewer url={status?.viewerUrl} label={recording ? "Recording browser: do your tasks here" : "The browser Claude is driving"} />
-      )}
 
       {events.length > 0 && (
         <div className="progress">

@@ -104,15 +104,16 @@ function SessionCard({ m, product, status, refresh }: { m: Extract<AuthMethod, {
   const [msg, setMsg] = useState("");
   return (
     <div className="card">
-      <h3>Web session <span className="tag private">private actions</span></h3>
+      <h3>Sign in <span className="tag private">to run private actions</span></h3>
+      <p className="muted">The catalog already lists Brevo's private actions; Brevo's internal API accepts only a signed-in session (the API key is refused), so running one needs you to sign in once here.</p>
       <p className="muted">Login page: <code>{m.loginUrl}</code>{m.options.length ? <> · options: {m.options.join(", ")}</> : null}</p>
       <p className="muted">{m.guidance}</p>
       {status?.session.connected && !loginId ? (
         <div className="row">{(() => { const st = sessionState(status.session); return st.kind === "expired"
-          ? <span className="error">⚠ {st.label}. The app rejected the saved session: Forget it, then open the login window again.</span>
+          ? <span className="error">⚠ {st.label}. Brevo rejected the saved session. Close Brevo in your other browser tabs, click Forget, then sign in here again.</span>
           : <span className={st.kind === "alive" ? "ok-text" : "muted"}>{st.kind === "alive" ? "✓ " : ""}{st.label} ({status.session.appOrigin})</span>; })()}<button onClick={async () => { await api.forget(product, "session"); refresh(); }}>Forget</button></div>
       ) : !loginId ? (
-        <button className="primary" onClick={async () => { setErr(""); try { setLoginId((await api.loginStart(product, m.loginUrl)).loginId); } catch (e) { setErr((e as Error).message); } }}>Open login window</button>
+        <button className="primary" onClick={async () => { setErr(""); try { setLoginId((await api.loginStart(product, m.loginUrl)).loginId); } catch (e) { setErr((e as Error).message); } }}>Sign in</button>
       ) : (
         <div className="row">
           <span>Sign in in the {status?.viewerUrl ? "browser below" : "window that opened"}, wait for the dashboard, then:</span>

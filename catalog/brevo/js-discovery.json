@@ -1,0 +1,233 @@
+{
+  "start": "https://app.brevo.com/",
+  "files": 93,
+  "hosts": {
+    "fe-scoring-engine.brevo.com": 3,
+    "fe-unified-rewards-engine.brevo.com": 2,
+    "integration-microservice.brevo.com": 2,
+    "account-management-backend.brevo.com": 1,
+    "ai-assistant-backend.brevo.com": 1,
+    "analytics-api.brevo.com": 1,
+    "app-store-backend.brevo.com": 1,
+    "automation-engine-http-public.brevo.com": 1,
+    "branding-api.brevo.com": 1,
+    "campaign-common-api.brevo.com": 1,
+    "cdp-analytics-api.brevo.com": 1,
+    "challenge-management-api.brevo.com": 1,
+    "contact-service-api.brevo.com": 1,
+    "contacts-api-v2.brevo.com": 1,
+    "contacts-api.brevo.com": 1,
+    "content-library-api.brevo.com": 1,
+    "conversions-backend.brevo.com": 1,
+    "corporate-api.brevo.com": 1,
+    "crm-api.brevo.com": 1,
+    "crm-backend-api.brevo.com": 1,
+    "crm-dashboard-backend.brevo.com": 1,
+    "crm-import-export-backend-api.brevo.com": 1,
+    "dp-functions-api.brevo.com": 1,
+    "ecom-products-http.brevo.com": 1,
+    "editor-api.brevo.com": 1,
+    "email-campaigns-backend.brevo.com": 1,
+    "events-management-http.brevo.com": 1,
+    "events-timeline-http.brevo.com": 1,
+    "external-feeds-api.brevo.com": 1,
+    "folder-engine.brevo.com": 1,
+    "forms-api.brevo.com": 1,
+    "inbound-webhooks-backend.brevo.com": 1,
+    "inbox-backend-api.brevo.com": 1,
+    "integration-workflow-backend.brevo.com": 1,
+    "ip-management-api.brevo.com": 1,
+    "loyalty-api.brevo.com": 1,
+    "mailbox-templates-api.brevo.com": 1,
+    "marketing-campaign-api.brevo.com": 1,
+    "marketing-common-api.brevo.com": 1,
+    "meetings-api.brevo.com": 1,
+    "notifications-banner-api.brevo.com": 1,
+    "onboarding-api-v2.brevo.com": 1,
+    "onboarding-api.brevo.com": 1,
+    "onboarding-backend-api.brevo.com": 1,
+    "outbound-campaign-api.brevo.com": 1,
+    "phone-management-api.brevo.com": 1,
+    "pricing-backend.brevo.com": 1,
+    "push-api.brevo.com": 1,
+    "push-campaign-api.brevo.com": 1,
+    "referral-api.brevo.com": 1,
+    "scoring-engine-api-bff.brevo.com": 1,
+    "sdm-backend.brevo.com": 1,
+    "segments-api.brevo.com": 1,
+    "sidebar-backend.brevo.com": 1,
+    "tag-engine.brevo.com": 1,
+    "transactional-app-backend-sms.brevo.com": 1,
+    "transactional-app-backend.brevo.com": 1,
+    "unified-ingestion-api-bff.brevo.com": 1,
+    "unified-objects-http.brevo.com": 1,
+    "user-management-api.brevo.com": 1,
+    "views-manager-service.brevo.com": 1,
+    "wallet-campaign-api.brevo.com": 1,
+    "webhooks-backend.brevo.com": 1,
+    "whatsapp-api.brevo.com": 1,
+    "workflow-apis.brevo.com": 1
+  },
+  "privateActions": [
+    {
+      "id": "account.getCredits",
+      "call": "GET https://sidebar-backend.brevo.com/sidebar/api/v2/credit",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "accountSettings.get",
+      "call": "GET https://account-management-backend.brevo.com/api/settings",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "aiAgentChats.list",
+      "call": "GET https://agent-insight.brevo.com/api/agent/chats",
+      "hostInPublicJs": false
+    },
+    {
+      "id": "automation.getContactUsage",
+      "call": "GET https://workflow-apis.brevo.com/v1/sidebar/contactCount",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "automation.getProcessingStatus",
+      "call": "GET https://workflow-apis.brevo.com/v1/sidebar/deferredCount",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "automationProcessing.get",
+      "call": "GET https://automation-engine-http-public.brevo.com/processing-details",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "campaignTags.list",
+      "call": "GET https://tag-engine.brevo.com/tags",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "contactAttributes.list",
+      "call": "GET https://contacts-api-v2.brevo.com/v3/app/objects/contact/attributes",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "contactFolders.list",
+      "call": "GET https://contacts-api-v2.brevo.com/lists/get-folders",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "contactLists.checkAutomationDependencies",
+      "call": "GET https://automation-engine-http-public.brevo.com/dependency/check/list",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "contactLists.delete",
+      "call": "DELETE https://contacts-api-v2.brevo.com/lists/{listId}",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "contactLists.duplicate",
+      "call": "POST https://contacts-api-v2.brevo.com/lists/duplicate",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "contactLists.list",
+      "call": "GET https://contacts-api-v2.brevo.com/lists/get-lists",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "contactLists.listListsAndSegments",
+      "call": "GET https://contacts-api.brevo.com/contact/backend/contacts/lists_and_segments",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "contactOwners.list",
+      "call": "GET https://segments-api.brevo.com/segment/all-contact-owners",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "contacts.countMatching",
+      "call": "POST https://segments-api.brevo.com/segment/count",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "contacts.createList",
+      "call": "POST https://contacts-api-v2.brevo.com/lists/create",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "contacts.getAttributes",
+      "call": "GET https://contacts-api.brevo.com/contact/backend/settings/get-attributes",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "contacts.getDashboardSummary",
+      "call": "GET https://onboarding-api-v2.brevo.com/dashboard-contacts",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "contacts.getGlobalStats",
+      "call": "GET https://campaign-common-api.brevo.com/getTotalUsersConfig",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "contacts.getLists",
+      "call": "GET https://segments-api.brevo.com/segment/lists",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "contacts.query",
+      "call": "POST https://segments-api.brevo.com/segment/query",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "contacts.updateList",
+      "call": "PUT https://contacts-api-v2.brevo.com/lists/update",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "dedicatedIpDomains.list",
+      "call": "GET https://ip-management-api.brevo.com/api/domain/list",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "emailCampaigns.list",
+      "call": "GET https://email-campaigns-backend.brevo.com/email-campaign/api/campaigns",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "marketingActivities.list",
+      "call": "GET https://onboarding-backend-api.brevo.com/events/list",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "notifications.list",
+      "call": "GET https://marketing-notification.brevo.com/marketing/notification-list",
+      "hostInPublicJs": false
+    },
+    {
+      "id": "segmentEvents.listDefinitions",
+      "call": "GET https://segments-api.brevo.com/segment/events/unified",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "segments.count",
+      "call": "POST https://segments-api.brevo.com/segment/paginated_count",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "segments.listFilterProperties",
+      "call": "GET https://contacts-api.brevo.com/contact/backend/segment/properties",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "tasks.getAllTaskTypes",
+      "call": "GET https://crm-backend-api.brevo.com/crm/backend/tasktypes",
+      "hostInPublicJs": true
+    },
+    {
+      "id": "transactionalEmails.getAggregatedSmtpReport",
+      "call": "GET https://onboarding-api-v2.brevo.com/dashboard-transactional-stats",
+      "hostInPublicJs": true
+    }
+  ]
+}

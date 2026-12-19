@@ -77,7 +77,7 @@ pre { font-family: var(--mono); background: var(--ink); color: #e8e6df; padding:
 .pager button:disabled { opacity: .4; cursor: default; }
 
 /* Guided steps: the brief's three parts */
-header { display: grid; grid-template-columns: 1fr auto 1fr; }
+header { justify-content: center; }
 nav.steps { gap: 4px; justify-self: center; }
 .step { border: none; border-bottom: 2px solid transparent; background: none; padding: 8px 12px; border-radius: 0; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink-2); }
 .step:hover:not(:disabled) { color: var(--accent); border-color: transparent; border-bottom-color: var(--line-2); }
@@ -86,7 +86,6 @@ nav.steps { gap: 4px; justify-self: center; }
 .step.active, .step.active:hover:not(:disabled) { color: var(--accent); border-bottom-color: var(--accent); }
 .banner { margin: 0; padding: 8px 24px; font-size: 13px; }
 .banner.warn { background: var(--warn-bg); color: var(--warn); border-bottom: 1px solid #e5d3a8; }
-.step-hint { margin: 18px auto 0; max-width: 1400px; padding: 0 32px; font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--eyebrow); }
 .next { display: flex; justify-content: flex-end; margin: 16px 0 8px; }
 .run-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
 .recent { background: var(--card); border: 1px solid var(--line); border-radius: 2px; padding: 12px 14px; max-height: calc(100vh - 140px); overflow-y: auto; }

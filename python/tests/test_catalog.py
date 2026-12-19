@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -25,10 +26,11 @@ def test_find_root_outside_repo(tmp_path):
 def test_load_real_catalog():
     c = load_catalog(REPO)
     assert c.product == "brevo"
-    assert len(c.actions) == 336
+    total = len(json.loads((REPO / "catalog" / "brevo" / "catalog.json").read_text(encoding="utf-8"))["actions"])
+    assert total > 300 and len(c.actions) == total  # every catalogued action loads (371 after the live run)
     assert c.get("contacts.createContact")["verb"] == "create"
     assert c.get("nope") is None
-    assert sum(c.counts().values()) == 336
+    assert sum(c.counts().values()) == total
 
 
 def test_list_command(capsys):

@@ -15,8 +15,8 @@ export function stepState(status: Status | null, catalog: Counts | null, activit
         : "The API key was rejected: check it, or paste a new one." }
     : !s?.connected ? { state: "attention", hint: "Sign in to the web session for private actions." }
     : s.alive === true ? { state: "done", hint: "API key and web session connected." }
-    : s.alive === false ? { state: "attention", hint: "Web session expired: sign in again." }
-    : { state: "attention", hint: "Web session saved but not tested yet: sign in again if actions fail." };
+    : s.alive === false ? { state: "attention", hint: "Sign-in expired: sign in again to run private actions." }
+    : { state: "attention", hint: "Signed in, not tested yet: sign in again if private actions fail." };
   const discover: StepMark =
     catalog && catalog.private + catalog.both > 0 ? { state: "done", hint: `${catalog.public + catalog.private + catalog.both} actions: ${catalog.public} public · ${catalog.private} private · ${catalog.both} both.` }
     : { state: "todo", hint: catalog?.public ? "Only public actions so far: run discovery to find the private ones." : "Run discovery to build the catalog." };
@@ -30,5 +30,3 @@ export function firstOpenStep(s: Record<StepId, StepMark>): StepId {
   return (["connect", "discover", "run"] as StepId[]).find((id) => s[id].state !== "done") ?? "run";
 }
 
-/** The line under the header: only while the step still needs something (a done step's hint repeats what the page shows). */
-export const shownHint = (m: StepMark): string | null => (m.state === "done" ? null : m.hint);

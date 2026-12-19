@@ -75,6 +75,9 @@ def _parser() -> argparse.ArgumentParser:
     su.add_argument("--writes", action="store_true", help="also create/update actions (test data prefixed mc-test-)")
     su.add_argument("--actions", help="comma-separated action ids (any verb)")
     su.add_argument("--binding", choices=["public", "private"])
+    js = sub.add_parser("discover-js", help="read the app's public JavaScript (no login) for its internal API hosts; cross-check the private actions")
+    js.add_argument("--start", default="https://app.brevo.com/", help="the app shell to start from")
+    js.add_argument("--max-files", type=int, default=300)
     cl = sub.add_parser("cleanup", help="delete the mc-test- / @example.com data Python runs created, each delete approved")
     cl.add_argument("--yes-all", action="store_true", help="approve every delete without asking")
     return p
@@ -331,11 +334,33 @@ def _load_dotenv(deps: CliDeps) -> None:
         os.environ.setdefault(k, v)
 
 
+def _discover_js(args: argparse.Namespace, deps: CliDeps) -> int:
+    from .js_discovery import crosscheck, discover
+    root = deps.root()
+    cat_file = root / "catalog" / args.product / "catalog.json"
+    catalog = json.loads(cat_file.read_text(encoding="utf-8"))
+    with deps.http() as http:
+        def fetch(u: str) -> str:
+            try:
+                r = http.get(u, headers={"user-agent": "Mozilla/5.0 (catalog discovery)"}, follow_redirects=True)
+                return r.text if r.status_code == 200 else ""
+            except httpx.HTTPError:
+                return ""
+        found = discover(args.start, fetch, max_files=args.max_files)
+    rows = crosscheck(catalog, found["hosts"])
+    out = {**found, "privateActions": rows}
+    (cat_file.parent / "js-discovery.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+    seen = sum(r["hostInPublicJs"] for r in rows)
+    print(f"{found['files']} public JS files, {len(found['hosts'])} internal API hosts; "
+          f"{seen}/{len(rows)} private actions call a host named in that code -> {cat_file.parent / 'js-discovery.json'}")
+    return 0
+
+
 def main(argv: list[str] | None = None, deps: CliDeps | None = None) -> int:
     args = _parser().parse_args(argv)
     deps = deps or CliDeps()
     _load_dotenv(deps)
-    handlers = {"list": _list, "run": _run, "agent": _agent, "suite": _suite, "cleanup": _cleanup}
+    handlers = {"list": _list, "run": _run, "agent": _agent, "suite": _suite, "cleanup": _cleanup, "discover-js": _discover_js}
     try:
         return handlers[args.cmd](args, deps)
     except UsageError as e:

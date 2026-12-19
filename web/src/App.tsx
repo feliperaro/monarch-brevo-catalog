@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Dashboard, type Status } from "./api";
 import { STEPS, type StepId } from "./nav";
-import { firstOpenStep, shownHint, stepState } from "./steps";
+import { firstOpenStep, stepState } from "./steps";
 import { Connect } from "./pages/Connect";
 import { CatalogPage } from "./pages/Catalog";
 import { Chat } from "./pages/Chat";
@@ -38,10 +38,9 @@ export function App() {
   return (
     <div className="app">
       <header>
-        <div className="brand">Agent Action</div>
         <nav className="steps">
           {STEPS.map((s) => (
-            <button key={s.id} className={`step ${current === s.id ? "active" : ""} ${steps[s.id].state}`} onClick={() => setTab(s.id)} title={steps[s.id].hint}>
+            <button key={s.id} className={`step ${current === s.id ? "active" : ""} ${steps[s.id].state}`} onClick={() => setTab(s.id)}>
               <span className="mark">{MARK[steps[s.id].state]}</span> {s.label}
             </button>
           ))}
@@ -50,7 +49,6 @@ export function App() {
       {status && !status.anthropic && (
         <p className="banner warn">The agent is not configured on the server: set <code>ANTHROPIC_API_KEY</code> in <code>.env</code> (or run <code>ant auth login</code>), then restart.</p>
       )}
-      {shownHint(steps[current]) && <p className="step-hint muted">{shownHint(steps[current])}</p>}
       <Pages tab={current} go={setTab} product={product} productUrl={productUrl} setProductUrl={setProductUrl} setProduct={setProduct} status={status} refresh={refresh} workspaceLoaded={workspaceLoaded} />
     </div>
   );

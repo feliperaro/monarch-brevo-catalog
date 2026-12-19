@@ -85,7 +85,7 @@ export async function probeAuth(productUrl: string, deps: Deps = {}): Promise<Pr
   } catch { /* page could not be rendered: user can still try */ }
   methods.push({
     kind: "webSession", loginUrl: finalUrl, options,
-    guidance: "Click \"Open login window\": a browser window opens on the product's login page. Sign in yourself (2FA and captchas are fine), wait until the app's dashboard loads, then click \"I'm signed in\". Your session cookies are stored encrypted and used only to replay private actions.",
+    guidance: "Click \"Sign in\": a browser window opens on the product's login page. Sign in yourself (2FA and captchas are fine), wait until the app's dashboard loads, then click \"I'm signed in\". Your session cookies are stored encrypted and used only to replay private actions.",
   });
   return { product, methods, specUrls: found?.urls ?? [], specs };
 }
