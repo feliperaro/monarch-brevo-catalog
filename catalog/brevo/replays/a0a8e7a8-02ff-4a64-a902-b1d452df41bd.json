@@ -1,0 +1,24 @@
+{
+  "runId": "a0a8e7a8-02ff-4a64-a902-b1d452df41bd",
+  "chatId": "654f1edd-9db2-410c-a530-682ac08a24e3",
+  "at": "2026-12-19T06:08:12.306Z",
+  "actionId": "contactFolders.list",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {},
+  "request": {
+    "method": "GET",
+    "url": "https://contacts-api-v2.brevo.com/lists/get-folders",
+    "headers": {
+      "accept": "*/*",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": null
+  },
+  "ok": false
+}

@@ -1,0 +1,36 @@
+{
+  "id": "fa37acbf3e-1797659256952-0",
+  "at": "2026-12-19T05:47:36.952Z",
+  "pageUrl": "https://app.brevo.com/contact/list",
+  "request": {
+    "method": "GET",
+    "url": "https://segments-api.brevo.com/segment/lists",
+    "headers": {
+      "accept": "*/*",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36",
+      "sec-ch-ua": "\"Not)A;Brand\";v=\"99\", \"Chromium\";v=\"160\"",
+      "sec-ch-ua-mobile": "?0",
+      "sec-ch-ua-platform": "\"Linux\""
+    }
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "bodySample": {
+      "data": [
+        {
+          "folderName": "<string>",
+          "lists": [
+            {
+              "id": "<integer>",
+              "name": "<string>"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

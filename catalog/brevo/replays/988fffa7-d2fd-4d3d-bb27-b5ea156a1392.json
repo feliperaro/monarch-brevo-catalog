@@ -1,0 +1,37 @@
+{
+  "runId": "988fffa7-d2fd-4d3d-bb27-b5ea156a1392",
+  "chatId": "ffa4ab32-ad05-457f-8835-5e3d78b289fa",
+  "at": "2026-12-19T05:44:14.841Z",
+  "actionId": "contacts.createList",
+  "binding": "public",
+  "freshAgent": true,
+  "params": {
+    "name": "Newsletter",
+    "folderId": 1
+  },
+  "request": {
+    "method": "POST",
+    "url": "https://api.brevo.com/v3/contacts/lists",
+    "headers": {
+      "accept": "application/json",
+      "api-key": "[REDACTED]",
+      "content-type": "application/json"
+    },
+    "body": {
+      "folderId": 1,
+      "name": "Newsletter"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "<integer>"
+    }
+  },
+  "ok": true,
+  "verifiedBy": {
+    "runId": "f90e6300-79b5-4a06-be39-1fc7ee36afd3",
+    "actionId": "contacts.getLists"
+  },
+  "evidence": "id 3"
+}

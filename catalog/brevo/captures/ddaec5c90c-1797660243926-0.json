@@ -1,0 +1,46 @@
+{
+  "id": "ddaec5c90c-1797660243926-0",
+  "at": "2026-12-19T06:04:03.926Z",
+  "pageUrl": "https://app.brevo.com/contact/list-listing",
+  "request": {
+    "method": "GET",
+    "url": "https://contacts-api-v2.brevo.com/lists/get-lists?folder_id=%3Cstring%3E&limit=20&offset=1&sort_key=%3Cstring%3E&sort_order=%3Cstring%3E",
+    "headers": {
+      ":authority": "[REDACTED]",
+      ":method": "GET",
+      ":path": "/lists/get-lists?folder_id=&limit=20&offset=1&sort_key=entered&sort_order=desc",
+      ":scheme": "https",
+      "accept": "*/*",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "priority": "u=1, i",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua": "\"Not)A;Brand\";v=\"99\", \"Chromium\";v=\"160\"",
+      "sec-ch-ua-mobile": "?0",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "bodySample": {
+      "data": [
+        {
+          "id": "<integer>",
+          "name": "<string>",
+          "count": "<integer>",
+          "list_parent": "<integer>",
+          "entered": "<string>",
+          "isDynamicList": "<integer>"
+        }
+      ],
+      "total_count": "<integer>"
+    }
+  }
+}

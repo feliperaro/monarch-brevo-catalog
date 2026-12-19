@@ -1,6 +1,6 @@
 {
   "product": "brevo",
-  "generatedAt": "2026-12-19T05:49:02.201Z",
+  "generatedAt": "2026-12-19T06:16:09.476Z",
   "actions": [
     {
       "id": "account.getAccount",
@@ -139,8 +139,8 @@
     },
     {
       "id": "account.getCredits",
-      "name": "Get account plan credits",
-      "description": "Retrieves the account's plan and remaining credits for a given app (e.g. email or automation), including remaining sends, SMS/WhatsApp credits, renewal time, and marketing contact usage versus limit.",
+      "name": "Get account plan credits and usage",
+      "description": "Retrieves the account's current plan and remaining credits for the requested apps, such as email sends per day, SMS and WhatsApp credits, and marketing contact usage versus limits. Also returns renewal dates and plan status.",
       "resource": "account",
       "verb": "read",
       "tags": [
@@ -192,7 +192,7 @@
             "properties": {
               "apps": {
                 "type": "string",
-                "description": "App whose credits to retrieve, e.g. email or automation"
+                "description": "Comma-separated list of apps to return credit info for (e.g. email)"
               }
             }
           },
@@ -207,21 +207,20 @@
           "source": {
             "type": "capture",
             "captureIds": [
-              "a747907b68-1797659273699-0",
-              "a747907b68-1797659282196-1",
-              "a747907b68-1797659292975-2"
+              "a747907b68-1797660210057-0",
+              "a747907b68-1797660222992-1"
             ]
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "accountSettings.get",
@@ -288,19 +287,19 @@
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "aiAgentChats.list",
       "name": "List AI agent chats",
-      "description": "Retrieves the user's chat history with the Brevo AI assistant agent. Returns a list of chats.",
+      "description": "Retrieves the chat history between the user and Brevo's in-app AI assistant agent. Returns the list of previous assistant chat sessions.",
       "resource": "aiAgentChats",
       "verb": "read",
       "tags": [
@@ -349,19 +348,19 @@
           "source": {
             "type": "capture",
             "captureIds": [
-              "545b13fe60-1797659247444-0"
+              "545b13fe60-1797660214335-0"
             ]
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "automation.getContactUsage",
@@ -427,14 +426,14 @@
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "automation.getProcessingStatus",
@@ -493,14 +492,14 @@
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "automation.getWorkflow",
@@ -841,14 +840,14 @@
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "balance.beginTransaction",
@@ -3635,14 +3634,14 @@
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "companies.createACompany",
@@ -4822,7 +4821,7 @@
     {
       "id": "contactAttributes.list",
       "name": "List contact attributes",
-      "description": "Lists all contact attributes defined in the account, optionally including calculated and special attributes, with their keys, labels, types, options and metadata.",
+      "description": "Lists all contact attributes defined in the account, optionally including calculated and special attributes. Returns each attribute's key, label, type, options and metadata.",
       "resource": "contactAttributes",
       "verb": "read",
       "tags": [
@@ -4900,24 +4899,24 @@
           "source": {
             "type": "capture",
             "captureIds": [
-              "6059fb9b1f-1797659255877-0"
+              "6059fb9b1f-1797660222960-0"
             ]
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "contactFolders.list",
       "name": "List contact folders",
-      "description": "Lists all contact list folders, with each folder's name, ID, list count, and whether it is the default. Also returns the total number of lists and dynamic lists.",
+      "description": "Lists all contact list folders with their names, IDs, list counts and default flag, plus total list and dynamic list counts for the account.",
       "resource": "contactFolders",
       "verb": "read",
       "tags": [
@@ -4966,24 +4965,320 @@
           "source": {
             "type": "capture",
             "captureIds": [
-              "392ef00f3b-1797659266213-0"
+              "392ef00f3b-1797660243881-0",
+              "392ef00f3b-1797660278212-1",
+              "392ef00f3b-1797660321267-2"
             ]
           }
         }
       ],
+      "discoveredBy": "explorer",
+      "replay": {
+        "status": "failed",
+        "byBinding": {
+          "private": "failed"
+        },
+        "runs": [
+          {
+            "runId": "a0a8e7a8-02ff-4a64-a902-b1d452df41bd",
+            "at": "2026-12-19T06:08:12.306Z",
+            "ok": false,
+            "freshAgent": true,
+            "verified": false,
+            "binding": "private"
+          }
+        ]
+      }
+    },
+    {
+      "id": "contactLists.checkAutomationDependencies",
+      "name": "Check automation dependencies of a contact list",
+      "description": "Checks which automation workflows depend on a given contact list, for example before deleting it. Returns the dependent workflows and a total count.",
+      "resource": "contactLists",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://automation-engine-http-public.brevo.com",
+          "pathTemplate": "/dependency/check/list",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "listId": {
+                "type": "string",
+                "description": "ID of the contact list to check for automation dependencies"
+              },
+              "limit": {
+                "type": "string",
+                "description": "Maximum number of dependencies to return"
+              }
+            },
+            "required": [
+              "listId"
+            ]
+          },
+          "params": [
+            {
+              "name": "listId",
+              "in": "query",
+              "pointer": "entity_id"
+            },
+            {
+              "name": "limit",
+              "in": "query",
+              "pointer": "limit"
+            }
+          ],
+          "captureKey": "GET https://automation-engine-http-public.brevo.com/dependency/check/list",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "23144238bc-1797660275002-0"
+            ]
+          }
+        }
+      ],
+      "discoveredBy": "recording",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
+    },
+    {
+      "id": "contactLists.delete",
+      "name": "Delete a contact list",
+      "description": "Permanently deletes a contact list by its ID. Returns no content on success.",
+      "resource": "contactLists",
+      "verb": "delete",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "DELETE",
+          "baseUrl": "https://contacts-api-v2.brevo.com",
+          "pathTemplate": "/lists/{listId}",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "listId": {
+                "type": [
+                  "string",
+                  "integer"
+                ],
+                "description": "ID of the contact list to delete"
+              }
+            },
+            "required": [
+              "listId"
+            ]
+          },
+          "params": [
+            {
+              "name": "listId",
+              "in": "path",
+              "pointer": "listId"
+            }
+          ],
+          "captureKey": "DELETE https://contacts-api-v2.brevo.com/lists/{id}",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "4a786cdf09-1797660321013-0"
+            ]
+          }
+        }
+      ],
+      "discoveredBy": "recording",
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "contactLists.duplicate",
+      "name": "Duplicate a contact list",
+      "description": "Creates a copy of an existing contact list under a new name in the specified folder. Returns the ID of the newly created list.",
+      "resource": "contactLists",
+      "verb": "create",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "POST",
+          "baseUrl": "https://contacts-api-v2.brevo.com",
+          "pathTemplate": "/lists/duplicate",
+          "contentType": "json",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "content-type",
+                "source": {
+                  "kind": "static",
+                  "value": "application/json"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "sourceListId": {
+                "type": "integer",
+                "description": "ID of the list to duplicate"
+              },
+              "listName": {
+                "type": "string",
+                "description": "Name for the new duplicated list"
+              },
+              "folderId": {
+                "type": "integer",
+                "description": "ID of the folder to place the new list in"
+              }
+            },
+            "required": [
+              "sourceListId",
+              "listName",
+              "folderId"
+            ]
+          },
+          "params": [
+            {
+              "name": "sourceListId",
+              "in": "body",
+              "pointer": "/source_list"
+            },
+            {
+              "name": "listName",
+              "in": "body",
+              "pointer": "/list_name"
+            },
+            {
+              "name": "folderId",
+              "in": "body",
+              "pointer": "/folder_id"
+            }
+          ],
+          "bodyTemplate": {
+            "source_list": "<sourceListId>",
+            "list_name": "<listName>",
+            "folder_id": "<folderId>"
+          },
+          "captureKey": "POST https://contacts-api-v2.brevo.com/lists/duplicate",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "5873f521fe-1797660304519-0"
+            ]
+          }
+        }
+      ],
+      "discoveredBy": "recording",
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      }
     },
     {
       "id": "contactLists.list",
       "name": "List contact lists",
-      "description": "Retrieves a paginated, sortable list of contact lists, optionally filtered by folder. Returns each list's id, name, contact count, parent folder, creation date and whether it is dynamic, plus the total count.",
+      "description": "Retrieves a paginated, sortable list of contact lists, optionally filtered by folder. Returns each list's id, name, contact count, parent folder, creation date and dynamic flag, plus the total count.",
       "resource": "contactLists",
       "verb": "read",
       "tags": [
@@ -5032,11 +5327,11 @@
               },
               "limit": {
                 "type": "string",
-                "description": "Number of lists to return per page"
+                "description": "Number of lists per page"
               },
               "offset": {
                 "type": "string",
-                "description": "Pagination offset (page index)"
+                "description": "Page offset (1-based)"
               },
               "sortKey": {
                 "type": "string",
@@ -5079,25 +5374,27 @@
           "source": {
             "type": "capture",
             "captureIds": [
-              "ddaec5c90c-1797659266231-0"
+              "ddaec5c90c-1797660243926-0",
+              "ddaec5c90c-1797660278245-1",
+              "ddaec5c90c-1797660321530-2"
             ]
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "contactLists.listListsAndSegments",
       "name": "List contact lists, folders and segments",
-      "description": "Retrieves all contact folders, lists, segments and segment categories in the account in one call, including names, parent folders and contact counts.",
-      "resource": "contactLists",
+      "description": "Retrieves all contact folders, lists, segments and segment categories in the account in one call. Returns each list's ID, name, parent folder, creation date and contact count.",
+      "resource": "contacts",
       "verb": "read",
       "tags": [
         "captured"
@@ -5145,19 +5442,20 @@
           "source": {
             "type": "capture",
             "captureIds": [
-              "336c2af9af-1797659255925-0"
+              "336c2af9af-1797660222993-0",
+              "336c2af9af-1797660244084-1"
             ]
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "contactOwners.list",
@@ -5216,14 +5514,14 @@
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "contacts.addContactToList",
@@ -5295,7 +5593,7 @@
     {
       "id": "contacts.countMatching",
       "name": "Count contacts matching a filter",
-      "description": "Counts the contacts that match a segment-style filter query and optional search term. Returns the matching contact count and the total contact count.",
+      "description": "Counts the contacts that match a segment-style filter query and an optional search term. Returns the matching contact count and the total contact count.",
       "resource": "contacts",
       "verb": "read",
       "tags": [
@@ -5349,11 +5647,11 @@
               "filterQuery": {
                 "type": "object",
                 "properties": {},
-                "description": "Segment filter conditions to apply to contacts"
+                "description": "Segment filter conditions used to select contacts; empty matches all contacts"
               },
               "searchBy": {
                 "type": "string",
-                "description": "Search term to filter contacts by (e.g. email or name)"
+                "description": "Free-text search term to filter contacts (e.g. email or name)"
               }
             }
           },
@@ -5377,19 +5675,19 @@
           "source": {
             "type": "capture",
             "captureIds": [
-              "732f16ea9b-1797659255905-0"
+              "732f16ea9b-1797660222966-0"
             ]
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "contacts.createAttribute",
@@ -5928,7 +6226,7 @@
       "tags": [
         "contacts"
       ],
-      "visibility": "public",
+      "visibility": "both",
       "bindings": [
         {
           "kind": "public",
@@ -5976,12 +6274,105 @@
             "type": "openapi",
             "operationId": "contacts_createList"
           }
+        },
+        {
+          "kind": "private",
+          "method": "POST",
+          "baseUrl": "https://contacts-api-v2.brevo.com",
+          "pathTemplate": "/lists/create",
+          "contentType": "json",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "content-type",
+                "source": {
+                  "kind": "static",
+                  "value": "application/json"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Name of the new list"
+              },
+              "folderId": {
+                "type": "integer",
+                "description": "ID of the folder that will hold the list"
+              },
+              "folderName": {
+                "type": "string",
+                "description": "Name of the folder that will hold the list"
+              }
+            },
+            "required": [
+              "name",
+              "folderId"
+            ]
+          },
+          "params": [
+            {
+              "name": "name",
+              "in": "body",
+              "pointer": "/name"
+            },
+            {
+              "name": "folderId",
+              "in": "body",
+              "pointer": "/folder_id"
+            },
+            {
+              "name": "folderName",
+              "in": "body",
+              "pointer": "/folder_name"
+            }
+          ],
+          "bodyTemplate": {
+            "name": "<name>",
+            "is_folder": false,
+            "folder_id": "<folderId>",
+            "folder_name": "<folderName>"
+          },
+          "captureKey": "POST https://contacts-api-v2.brevo.com/lists/create",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "d00e6b1c4d-1797660243621-0"
+            ]
+          }
         }
       ],
       "replay": {
         "status": "verified",
         "byBinding": {
-          "public": "verified"
+          "public": "verified",
+          "private": "untested"
         },
         "runs": [
           {
@@ -5991,9 +6382,18 @@
             "freshAgent": true,
             "verified": true,
             "binding": "public"
+          },
+          {
+            "runId": "ace17b7a-7d44-454c-910e-0cce6e5ce938",
+            "at": "2026-12-19T06:08:17.864Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "public"
           }
         ]
-      }
+      },
+      "discoveredBy": "recording"
     },
     {
       "id": "contacts.deleteAttribute",
@@ -6413,7 +6813,7 @@
           "source": {
             "type": "capture",
             "captureIds": [
-              "a16f7899ab-1797659254905-0"
+              "a16f7899ab-1797660221658-0"
             ]
           }
         }
@@ -6869,9 +7269,9 @@
     },
     {
       "id": "contacts.getDashboardSummary",
-      "name": "Get a contacts dashboard summary",
-      "description": "Retrieves a summary of the account's contacts for the home dashboard, including total contacts and contacts added in the last 30 days.",
-      "resource": "contacts",
+      "name": "Get a contacts summary for the dashboard",
+      "description": "Retrieves contact statistics for the account dashboard. Returns the total number of contacts and the number of contacts added in the last 30 days, along with onboarding flags.",
+      "resource": "dashboardContacts",
       "verb": "read",
       "tags": [
         "captured"
@@ -6926,20 +7326,20 @@
           "source": {
             "type": "capture",
             "captureIds": [
-              "f25e52b55a-1797659247850-0",
-              "f25e52b55a-1797659247851-1"
+              "f25e52b55a-1797660213718-0",
+              "f25e52b55a-1797660213867-1"
             ]
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "contacts.getFolder",
@@ -7179,6 +7579,14 @@
             "freshAgent": true,
             "verified": true,
             "binding": "public"
+          },
+          {
+            "runId": "d808972d-f77b-488a-bc01-35011b73c10b",
+            "at": "2026-12-19T06:08:16.307Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "public"
           }
         ]
       }
@@ -7243,14 +7651,14 @@
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "contacts.getList",
@@ -7319,11 +7727,20 @@
         }
       ],
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "public": "untested"
+          "public": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "a27606b8-b07e-4f97-b007-29b403ded9fc",
+            "at": "2026-12-19T06:08:20.438Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "public"
+          }
+        ]
       }
     },
     {
@@ -7760,7 +8177,7 @@
     {
       "id": "contacts.query",
       "name": "Query contacts by filter",
-      "description": "Searches contacts matching a segmentation filter query, with pagination. Returns matching contacts with their attributes and subscription status, plus total counts.",
+      "description": "Searches contacts matching a segmentation filter query, with pagination. Returns matching contacts with their attributes, subscription status and total counts.",
       "resource": "contacts",
       "verb": "read",
       "tags": [
@@ -7811,7 +8228,7 @@
           "inputSchema": {
             "type": "object",
             "properties": {
-              "filterQuery": {
+              "query": {
                 "type": "object",
                 "properties": {},
                 "description": "Segmentation filter conditions to match contacts (empty for all contacts)"
@@ -7828,7 +8245,7 @@
           },
           "params": [
             {
-              "name": "filterQuery",
+              "name": "query",
               "in": "body",
               "pointer": "/fe_query"
             },
@@ -7844,7 +8261,7 @@
             }
           ],
           "bodyTemplate": {
-            "fe_query": "<filterQuery>",
+            "fe_query": "<query>",
             "page": "<page>",
             "limit": "<limit>",
             "force_refresh": true
@@ -7853,19 +8270,19 @@
           "source": {
             "type": "capture",
             "captureIds": [
-              "1a4cc48277-1797659256213-0"
+              "1a4cc48277-1797660223538-0"
             ]
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "contacts.removeContactFromList",
@@ -8521,7 +8938,7 @@
       "tags": [
         "contacts"
       ],
-      "visibility": "public",
+      "visibility": "both",
       "bindings": [
         {
           "kind": "public",
@@ -8578,15 +8995,98 @@
             "type": "openapi",
             "operationId": "contacts_updateList"
           }
+        },
+        {
+          "kind": "private",
+          "method": "PUT",
+          "baseUrl": "https://contacts-api-v2.brevo.com",
+          "pathTemplate": "/lists/update",
+          "contentType": "json",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "content-type",
+                "source": {
+                  "kind": "static",
+                  "value": "application/json"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "listId": {
+                "type": "integer",
+                "description": "ID of the contact list to rename"
+              },
+              "listName": {
+                "type": "string",
+                "description": "New name for the list"
+              }
+            },
+            "required": [
+              "listId",
+              "listName"
+            ]
+          },
+          "params": [
+            {
+              "name": "listId",
+              "in": "body",
+              "pointer": "/list_id"
+            },
+            {
+              "name": "listName",
+              "in": "body",
+              "pointer": "/list_name"
+            }
+          ],
+          "bodyTemplate": {
+            "list_id": "<listId>",
+            "list_name": "<listName>"
+          },
+          "captureKey": "PUT https://contacts-api-v2.brevo.com/lists/update",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "e15348a01b-1797660277952-0"
+            ]
+          }
         }
       ],
       "replay": {
         "status": "untested",
         "byBinding": {
-          "public": "untested"
+          "public": "untested",
+          "private": "untested"
         },
         "runs": []
-      }
+      },
+      "discoveredBy": "recording"
     },
     {
       "id": "contacts.updateMultipleContacts",
@@ -10989,9 +11489,9 @@
     },
     {
       "id": "dedicatedIpDomains.list",
-      "name": "List domains in IP management",
-      "description": "Lists the domains registered in the IP management service (domains linked to dedicated IPs), with pagination. Returns the domains along with the total count, current page, and total pages.",
-      "resource": "dedicatedIpDomains",
+      "name": "List sending domains",
+      "description": "Retrieves a paginated list of the account's domains managed in IP management (domains associated with dedicated IPs). Returns the domains along with total count, current page and total pages.",
+      "resource": "domains",
       "verb": "read",
       "tags": [
         "captured"
@@ -11042,7 +11542,7 @@
             "properties": {
               "limit": {
                 "type": "string",
-                "description": "Number of domains per page"
+                "description": "Number of domains to return per page"
               },
               "page": {
                 "type": "string",
@@ -11066,20 +11566,20 @@
           "source": {
             "type": "capture",
             "captureIds": [
-              "71fa045121-1797659246433-0",
-              "71fa045121-1797659246434-1"
+              "71fa045121-1797660211666-0",
+              "71fa045121-1797660211968-1"
             ]
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "domains.authenticateDomain",
@@ -15405,14 +15905,14 @@
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "emailCampaigns.sendEmailCampaignNow",
@@ -18471,9 +18971,9 @@
     },
     {
       "id": "marketingActivities.list",
-      "name": "List marketing activities",
-      "description": "Lists the account's marketing activities (e.g. campaigns), such as items sent or queued for sending, as shown on the home dashboard. Results can be filtered by activity type, status, and date or time range, then sorted and limited.",
-      "resource": "marketingActivities",
+      "name": "List scheduled and sent marketing events",
+      "description": "Lists upcoming or past marketing sends (e.g. campaigns) shown on the home dashboard calendar, filtered by date range, event type and status. Returns a list of event items.",
+      "resource": "scheduledEvents",
       "verb": "read",
       "tags": [
         "captured"
@@ -18522,29 +19022,29 @@
           "inputSchema": {
             "type": "object",
             "properties": {
-              "eventType": {
-                "type": "string",
-                "description": "Type of activity to include, e.g. all or campaign"
-              },
-              "status": {
-                "type": "string",
-                "description": "Status filter, e.g. sent or sent_queued"
-              },
-              "date": {
-                "type": "string",
-                "description": "Calendar date (YYYY-MM-DD) to list activities for"
-              },
               "startAt": {
                 "type": "string",
-                "description": "Start of time range as a Unix timestamp"
+                "description": "Start of the time range (Unix timestamp, seconds)"
               },
               "endAt": {
                 "type": "string",
-                "description": "End of time range as a Unix timestamp"
+                "description": "End of the time range (Unix timestamp, seconds)"
+              },
+              "date": {
+                "type": "string",
+                "description": "Calendar day to list events for (YYYY-MM-DD)"
+              },
+              "eventType": {
+                "type": "string",
+                "description": "Type of event to include, e.g. all or campaign"
+              },
+              "status": {
+                "type": "string",
+                "description": "Event status filter, e.g. sent or sent_queued"
               },
               "limit": {
                 "type": "string",
-                "description": "Maximum number of items to return"
+                "description": "Maximum number of events to return"
               },
               "sort": {
                 "type": "string",
@@ -18554,21 +19054,6 @@
           },
           "params": [
             {
-              "name": "eventType",
-              "in": "query",
-              "pointer": "eventType"
-            },
-            {
-              "name": "status",
-              "in": "query",
-              "pointer": "status"
-            },
-            {
-              "name": "date",
-              "in": "query",
-              "pointer": "date"
-            },
-            {
               "name": "startAt",
               "in": "query",
               "pointer": "startAt"
@@ -18577,6 +19062,21 @@
               "name": "endAt",
               "in": "query",
               "pointer": "endAt"
+            },
+            {
+              "name": "date",
+              "in": "query",
+              "pointer": "date"
+            },
+            {
+              "name": "eventType",
+              "in": "query",
+              "pointer": "eventType"
+            },
+            {
+              "name": "status",
+              "in": "query",
+              "pointer": "status"
             },
             {
               "name": "limit",
@@ -18593,20 +19093,20 @@
           "source": {
             "type": "capture",
             "captureIds": [
-              "ca4d5978aa-1797659246291-0",
-              "ca4d5978aa-1797659247726-1"
+              "ca4d5978aa-1797660212417-0",
+              "ca4d5978aa-1797660213718-1"
             ]
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "masterAccount.associateAnIpToSubAccounts",
@@ -21488,6 +21988,101 @@
         "status": "untested",
         "byBinding": {
           "public": "untested"
+        },
+        "runs": []
+      }
+    },
+    {
+      "id": "notifications.list",
+      "name": "List account notifications",
+      "description": "Lists recent marketing activity notifications for the account (e.g. list created, renamed, duplicated, deleted), with their status and timestamps, paginated.",
+      "resource": "notifications",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://marketing-notification.brevo.com",
+          "pathTemplate": "/marketing/notification-list",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "content-type",
+                "source": {
+                  "kind": "static",
+                  "value": "application/json"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "string",
+                "description": "Number of notifications per page"
+              },
+              "page": {
+                "type": "string",
+                "description": "Page number to retrieve"
+              }
+            }
+          },
+          "params": [
+            {
+              "name": "number",
+              "in": "query",
+              "pointer": "number"
+            },
+            {
+              "name": "page",
+              "in": "query",
+              "pointer": "page"
+            }
+          ],
+          "captureKey": "GET https://marketing-notification.brevo.com/marketing/notification-list",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "cbe1e75313-1797660209555-0",
+              "cbe1e75313-1797660269460-1",
+              "cbe1e75313-1797660329543-2"
+            ]
+          }
+        }
+      ],
+      "discoveredBy": "recording",
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
         },
         "runs": []
       }
@@ -25221,14 +25816,103 @@
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
+    },
+    {
+      "id": "segments.count",
+      "name": "Count segments",
+      "description": "Returns the total number of segments in the account, optionally filtered by a search term. Used for paginating the segment listing.",
+      "resource": "segments",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "POST",
+          "baseUrl": "https://segments-api.brevo.com",
+          "pathTemplate": "/segment/paginated_count",
+          "contentType": "json",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "content-type",
+                "source": {
+                  "kind": "static",
+                  "value": "text/plain;charset=UTF-8"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "searchBy": {
+                "type": "string",
+                "description": "Search text used to filter segments by name"
+              }
+            }
+          },
+          "params": [
+            {
+              "name": "searchBy",
+              "in": "body",
+              "pointer": "/searchBy"
+            }
+          ],
+          "bodyTemplate": {
+            "fe_query": {},
+            "searchBy": "<searchBy>"
+          },
+          "captureKey": "POST https://segments-api.brevo.com/segment/paginated_count",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "da17543977-1797660224078-0"
+            ]
+          }
+        }
+      ],
+      "discoveredBy": "recording",
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      }
     },
     {
       "id": "segments.createSegment",
@@ -25493,14 +26177,14 @@
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "segments.listSegmentFolders",
@@ -27776,7 +28460,7 @@
           "source": {
             "type": "capture",
             "captureIds": [
-              "258d8d9371-1797659245871-0"
+              "258d8d9371-1797660211664-0"
             ]
           }
         }
@@ -29737,7 +30421,7 @@
           "source": {
             "type": "capture",
             "captureIds": [
-              "1cbe4f07f7-1797659247886-0"
+              "1cbe4f07f7-1797660213946-0"
             ]
           }
         }

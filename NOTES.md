@@ -102,3 +102,7 @@ These are raw facts for writing the email yourself; the brief asks for that expl
 - Also on this branch: `.env` `PRODUCT_URL` / `PRODUCT_API_KEY` run Detect and store the key on start; the API-key check tries several reads so a plan-gated 403 does not reject a valid key.
 - Tests: 304 passing in 41 files (`npm test`).
 - Browser walkthrough passed on 2026-12-19: setup, invite, agent limited to Chat and Dashboard, agent delete blocked before it runs, deactivate ends the session, last-admin guard, restart leads to login.
+
+## Live run (2026-12-19)
+
+- Brief 03 proof action: `contactLists.duplicate` (private only). Found by recording on 2026-12-19 03:06. Brevo's public API has no duplicate-list operation: no public action in the catalog has "duplicate" in its id, name or path.

@@ -1,0 +1,61 @@
+{
+  "id": "6059fb9b1f-1797660222960-0",
+  "at": "2026-12-19T06:03:42.960Z",
+  "pageUrl": "https://app.brevo.com/contact/list",
+  "request": {
+    "method": "GET",
+    "url": "https://contacts-api-v2.brevo.com/v3/app/objects/contact/attributes?includeCalculated=true&includeSpecial=true&includeTypes=%3Cstring%3E",
+    "headers": {
+      ":authority": "[REDACTED]",
+      ":method": "GET",
+      ":path": "/v3/app/objects/contact/attributes?includeCalculated=true&includeSpecial=true&includeTypes=tag",
+      ":scheme": "https",
+      "accept": "*/*",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "priority": "u=1, i",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua": "\"Not)A;Brand\";v=\"99\", \"Chromium\";v=\"160\"",
+      "sec-ch-ua-mobile": "?0",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "bodySample": {
+      "attributes": [
+        {
+          "key": "<string>",
+          "label": "<string>",
+          "type": "<string>",
+          "owner": "<string>",
+          "modification_metadata": {
+            "is_read_only": "<boolean>",
+            "is_options_read_only": "<boolean>",
+            "is_value_read_only": "<boolean>"
+          },
+          "additional_metadata": {
+            "field_key": "<string>"
+          },
+          "created_at": "<string>",
+          "updated_at": "<string>",
+          "is_system": "<boolean>"
+        }
+      ],
+      "special_attributes": [
+        {
+          "key": "<string>",
+          "label": "<string>",
+          "type": "<string>"
+        }
+      ]
+    }
+  }
+}

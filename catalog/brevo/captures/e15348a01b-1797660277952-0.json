@@ -1,0 +1,39 @@
+{
+  "id": "e15348a01b-1797660277952-0",
+  "at": "2026-12-19T06:04:37.952Z",
+  "pageUrl": "https://app.brevo.com/contact/list-listing",
+  "request": {
+    "method": "PUT",
+    "url": "https://contacts-api-v2.brevo.com/lists/update",
+    "headers": {
+      ":authority": "[REDACTED]",
+      ":method": "PUT",
+      ":path": "/lists/update",
+      ":scheme": "https",
+      "accept": "*/*",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "content-length": "43",
+      "content-type": "application/json",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "priority": "u=1, i",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua": "\"Not)A;Brand\";v=\"99\", \"Chromium\";v=\"160\"",
+      "sec-ch-ua-mobile": "?0",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    },
+    "body": {
+      "list_id": 4,
+      "list_name": "mc-test-list-1b"
+    }
+  },
+  "response": {
+    "status": 204,
+    "contentType": "application/json"
+  }
+}

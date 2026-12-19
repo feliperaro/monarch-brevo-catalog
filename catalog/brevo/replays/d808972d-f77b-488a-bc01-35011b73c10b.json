@@ -1,0 +1,36 @@
+{
+  "runId": "d808972d-f77b-488a-bc01-35011b73c10b",
+  "chatId": "654f1edd-9db2-410c-a530-682ac08a24e3",
+  "at": "2026-12-19T06:08:16.307Z",
+  "actionId": "contacts.getFolders",
+  "binding": "public",
+  "freshAgent": true,
+  "params": {
+    "limit": 50,
+    "offset": 0
+  },
+  "request": {
+    "method": "GET",
+    "url": "https://api.brevo.com/v3/contacts/folders?limit=50&offset=0",
+    "headers": {
+      "accept": "application/json",
+      "api-key": "[REDACTED]"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "folders": [
+        {
+          "id": "<integer>",
+          "name": "<string>",
+          "uniqueSubscribers": "<integer>",
+          "totalSubscribers": "<integer>",
+          "totalBlacklisted": "<integer>"
+        }
+      ],
+      "count": "<integer>"
+    }
+  },
+  "ok": true
+}

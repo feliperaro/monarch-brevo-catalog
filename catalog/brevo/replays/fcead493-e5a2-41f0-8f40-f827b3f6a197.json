@@ -1,0 +1,41 @@
+{
+  "runId": "fcead493-e5a2-41f0-8f40-f827b3f6a197",
+  "chatId": "ffa4ab32-ad05-457f-8835-5e3d78b289fa",
+  "at": "2026-12-19T05:44:57.254Z",
+  "actionId": "contacts.createContact",
+  "binding": "public",
+  "freshAgent": true,
+  "params": {
+    "email": "user-1@example.com",
+    "listIds": [
+      3
+    ]
+  },
+  "request": {
+    "method": "POST",
+    "url": "https://api.brevo.com/v3/contacts",
+    "headers": {
+      "accept": "application/json",
+      "api-key": "[REDACTED]",
+      "content-type": "application/json"
+    },
+    "body": {
+      "email": "user-1@example.com",
+      "listIds": [
+        3
+      ]
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "<integer>"
+    }
+  },
+  "ok": true,
+  "verifiedBy": {
+    "runId": "7edeee25-9a46-4aa5-a1cf-96657729c749",
+    "actionId": "contacts.getContactsFromList"
+  },
+  "evidence": "id 2"
+}

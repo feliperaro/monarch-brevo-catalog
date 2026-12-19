@@ -1,0 +1,43 @@
+{
+  "runId": "7edeee25-9a46-4aa5-a1cf-96657729c749",
+  "chatId": "ffa4ab32-ad05-457f-8835-5e3d78b289fa",
+  "at": "2026-12-19T05:44:58.569Z",
+  "actionId": "contacts.getContactsFromList",
+  "binding": "public",
+  "freshAgent": true,
+  "params": {
+    "listId": 3
+  },
+  "request": {
+    "method": "GET",
+    "url": "https://api.brevo.com/v3/contacts/lists/3/contacts",
+    "headers": {
+      "accept": "application/json",
+      "api-key": "[REDACTED]"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "contacts": [
+        {
+          "id": "<integer>",
+          "email": "<string>",
+          "emailBlacklisted": "<boolean>",
+          "smsBlacklisted": "<boolean>",
+          "whatsappBlacklisted": "<boolean>",
+          "createdAt": "<string>",
+          "modifiedAt": "<string>",
+          "listIds": [
+            "<integer>"
+          ],
+          "listUnsubscribed": [],
+          "attributes": {},
+          "subscriptions": {}
+        }
+      ],
+      "count": "<integer>"
+    }
+  },
+  "ok": true
+}

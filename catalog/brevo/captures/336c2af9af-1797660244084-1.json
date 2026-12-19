@@ -1,0 +1,77 @@
+{
+  "id": "336c2af9af-1797660244084-1",
+  "at": "2026-12-19T06:04:04.084Z",
+  "pageUrl": "https://app.brevo.com/contact/list-listing",
+  "request": {
+    "method": "GET",
+    "url": "https://contacts-api.brevo.com/contact/backend/contacts/lists_and_segments",
+    "headers": {
+      ":authority": "[REDACTED]",
+      ":method": "GET",
+      ":path": "/contact/backend/contacts/lists_and_segments",
+      ":scheme": "https",
+      "accept": "*/*",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "priority": "u=1, i",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua": "\"Not)A;Brand\";v=\"99\", \"Chromium\";v=\"160\"",
+      "sec-ch-ua-mobile": "?0",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "bodySample": {
+      "folder": [
+        {
+          "_id": {
+            "timestamp": "<integer>"
+          },
+          "id": "<integer>",
+          "name": "<string>",
+          "entered": "<string>",
+          "listorder": "<integer>",
+          "list_parent": "<integer>",
+          "clientid": "<integer>",
+          "is_folder": "<integer>",
+          "blacklisted": "<integer>",
+          "count": "<integer>",
+          "is_default_folder": "<boolean>"
+        }
+      ],
+      "list": [
+        {
+          "_id": {
+            "timestamp": "<integer>"
+          },
+          "id": "<integer>",
+          "name": "<string>",
+          "entered": "<string>",
+          "listorder": "<integer>",
+          "list_parent": "<integer>",
+          "parent_name": "<string>",
+          "clientid": "<integer>",
+          "is_folder": "<integer>",
+          "blacklisted": "<integer>",
+          "count": "<integer>"
+        }
+      ],
+      "segment": [],
+      "category": [
+        {
+          "id": "<string>",
+          "name": "<string>",
+          "default": "<boolean>"
+        }
+      ]
+    }
+  }
+}

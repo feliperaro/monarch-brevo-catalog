@@ -1,0 +1,41 @@
+{
+  "id": "258d8d9371-1797660211664-0",
+  "at": "2026-12-19T06:03:31.664Z",
+  "pageUrl": "https://app.brevo.com/",
+  "request": {
+    "method": "GET",
+    "url": "https://crm-backend-api.brevo.com/crm/backend/tasktypes",
+    "headers": {
+      ":authority": "[REDACTED]",
+      ":method": "GET",
+      ":path": "/crm/backend/tasktypes",
+      ":scheme": "https",
+      "accept": "*/*",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "en-US,en;q=0.9",
+      "content-type": "application/json",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "priority": "u=1, i",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua": "\"Not)A;Brand\";v=\"99\", \"Chromium\";v=\"160\"",
+      "sec-ch-ua-mobile": "?0",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "bodySample": [
+      {
+        "id": "<string>",
+        "title": "<string>",
+        "icon": "<string>"
+      }
+    ]
+  }
+}

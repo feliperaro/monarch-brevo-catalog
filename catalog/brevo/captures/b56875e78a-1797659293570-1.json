@@ -1,0 +1,36 @@
+{
+  "id": "b56875e78a-1797659293570-1",
+  "at": "2026-12-19T05:48:13.570Z",
+  "pageUrl": "https://app.brevo.com/settings/advanced",
+  "request": {
+    "method": "GET",
+    "url": "https://account-management-backend.brevo.com/api/settings",
+    "headers": {
+      "accept": "*/*",
+      "content-type": "application/json",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36",
+      "sec-ch-ua": "\"Not)A;Brand\";v=\"99\", \"Chromium\";v=\"160\"",
+      "sec-ch-ua-mobile": "?0",
+      "sec-ch-ua-platform": "\"Linux\""
+    }
+  },
+  "response": {
+    "status": 200,
+    "contentType": "application/json",
+    "bodySample": {
+      "account_timezone": "<string>",
+      "organization_timezone": "<string>",
+      "time_format": "<string>",
+      "date_format": "<string>",
+      "invoices_renewal": "<boolean>",
+      "disable_notification_email": "<boolean>",
+      "is_user_accessible": "<boolean>",
+      "sms_notification_enable": "<boolean>",
+      "sms_limit": "<integer>",
+      "account_locale": "<string>"
+    }
+  }
+}
