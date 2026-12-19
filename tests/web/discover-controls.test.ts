@@ -2,13 +2,14 @@ import { test, expect } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-test("step 2 ships the catalog ready: no crawl, recording or Claude-explore controls; only a public-spec refresh", async () => {
+test("step 2: reviewers start discovery without signing in; no crawl, recording or Claude-explore controls", async () => {
   (globalThis as any).localStorage = { getItem: () => null, setItem: () => {} };
   const { CatalogPage } = await import("../../web/src/pages/Catalog");
   const html = renderToStaticMarkup(createElement(CatalogPage, { product: "brevo", productUrl: "https://www.brevo.com", status: null }));
-  for (const gone of ["Let Claude explore", "Record a flow", "crawl up to", "Run discovery"]) expect(html).not.toContain(gone);
+  for (const gone of ["Let Claude explore", "Record a flow", "crawl up to"]) expect(html).not.toContain(gone);
+  expect(html).toContain("Run discovery");
   expect(html).toContain("Refresh public API");
-  expect(html).toMatch(/discovered beforehand/i);
+  expect(html).toMatch(/no sign-in needed/i);
 });
 
 test("the header has only the three steps: no brand and no hint line under it", async () => {

@@ -208,3 +208,10 @@ test("status?recheck=1 tests the API key again at once (after approving the IP i
   expect((await (await app.request("/api/status/brevo", { headers: { cookie } })).json()).apiKeyCheck.ok).toBe(false); // cached
   expect((await (await app.request("/api/status/brevo?recheck=1", { headers: { cookie } })).json()).apiKeyCheck.ok).toBe(true);
 });
+
+test("discovery without a Claude key: full and publicOnly start; only the signed-in crawl needs the model", async () => {
+  const full = await post("/api/discovery", { product: "brevo", productUrl: "https://www.brevo.com", mode: "full" });
+  expect(full.status).toBe(200);
+  expect((await full.json()).jobId).toBeTruthy();
+  expect((await post("/api/discovery", { product: "brevo", productUrl: "https://www.brevo.com", mode: "crawl" })).status).toBe(400);
+});

@@ -102,7 +102,7 @@ describe("4 · labelling prompts never carry session values", () => {
     await vault.set("brevo:appOrigin", origin);
     const deps = { vault, store: new CatalogStore(join(dir, "c"), "brevo"), client, findSpecs: async () => null,
       crawlFn: async (o: any) => { o.onExchange(ex({ method: "POST", url: origin + "/ajax/w/SESSIONVALabc/campaigns?v=SESSIONVALabc", requestBody: JSON.stringify({ name: "x", st: "SESSIONVALabc" }) })); } };
-    await finished(startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps));
+    await finished(startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "crawl" }, deps));
     expect(prompts.length).toBe(1);
     expect(prompts[0]).not.toContain("SESSIONVALabc");
   });
@@ -122,7 +122,7 @@ describe("5 · the crawl's refreshed session is saved and used", () => {
         o.onExchange(ex({ method: "POST", url: origin + "/api/segments", requestBody: '{"name":"a"}', requestHeaders: { "content-type": "application/json", "x-xsrf-token": "ROTATED-xsrf-999" } }));
         return fresh;
       } };
-    await finished(startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps));
+    await finished(startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "crawl" }, deps));
     const b = (await store.load()).actions[0].bindings[0];
     expect(b.auth.type === "session" && b.auth.headers.find((h) => h.name === "x-xsrf-token")!.source).toEqual({ kind: "cookie", cookie: "XSRF-TOKEN" });
     expect(JSON.parse(vault.get("brevo:storageState")!).cookies[0].value).toBe("ROTATED-xsrf-999");

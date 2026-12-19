@@ -4,9 +4,9 @@ import { plainBlocks } from "../text";
 import { api, jobEvents, type Catalog, type Capture, type DiscoveryEvent, type ReplayRun, type Status } from "../api";
 
 type Action = Catalog["actions"][number];
-const PHASES = ["public", "crawl", "record", "explore", "normalize", "label", "save"] as const;
+const PHASES = ["public", "javascript", "crawl", "record", "explore", "normalize", "label", "save"] as const;
 /** Phases shown only when the job ran them. */
-const OPTIONAL_PHASES = new Set(["record", "explore"]);
+const OPTIONAL_PHASES = new Set(["javascript", "crawl", "record", "explore", "normalize", "label"]);
 
 export function CatalogPage({ product, productUrl, status, active = true }: { product: string; productUrl: string; status: Status | null; active?: boolean }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -42,7 +42,7 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
       if (e.type === "done" || e.type === "error") { setJobId(null); load(); }
     });
   };
-  const run = async (mode: "publicOnly") => {
+  const run = async (mode: "full" | "publicOnly") => {
     setErr("");
     try { follow((await api.startDiscovery(product, productUrl, mode, 40)).jobId); } catch (e) { setErr((e as Error).message); }
   };
@@ -71,11 +71,11 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
   return (
     <section>
       <h2>Explore the catalog</h2>
-      <p className="muted">Private actions were discovered beforehand, so you don't need to explore: the app's explorer recorded the
-        calls Brevo's own web app makes, and <code>brevo-catalog discover-js</code> (Python) read Brevo's public JavaScript, with no
-        login, for the internal API hosts those calls use (<code>catalog/brevo/js-discovery.json</code>). Signing in (step 1) is only
-        needed to run them.</p>
+      <p className="muted">Discovery reads Brevo's public API spec and the public JavaScript of its web app, then checks every captured
+        private action against the internal API hosts that code names (no sign-in needed). The private actions themselves were captured
+        beforehand from the calls Brevo's own web app makes; signing in (step 1) is only needed to run them.</p>
       <div className="row wrap">
+        <button className="primary" disabled={!!jobId} onClick={() => run("full")}>Run discovery</button>
         <button disabled={!!jobId} onClick={() => run("publicOnly")}>Refresh public API</button>
         {jobId && <button onClick={() => api.cancelDiscovery(jobId)}>Cancel</button>}
       </div>

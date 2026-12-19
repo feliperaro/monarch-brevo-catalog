@@ -35,7 +35,7 @@ const labeller = (answers: (Label | Error)[]) => ({
   messages: { parse: async () => { const a = answers.shift() ?? { ...lbl(), isBusinessAction: false }; if (a instanceof Error) throw a; return { stop_reason: "end_turn", parsed_output: a }; } },
 }) as unknown as LlmClient;
 const finished = (job: DiscoveryJob) => new Promise<void>((r) => { if (job.finished) r(); job.subscribe((e) => { if (e.type === "done" || e.type === "error") r(); }); });
-const run = (deps: any) => { const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps); return finished(job).then(() => job); };
+const run = (deps: any) => { const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "crawl" }, deps); return finished(job).then(() => job); };
 
 async function discoveryDeps(exchanges: RawExchange[], answers: (Label | Error)[], ss: unknown = storageState) {
   const dir = tmp();

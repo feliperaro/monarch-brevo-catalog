@@ -47,7 +47,7 @@ const readCaptures = () => {
 };
 
 test("full run emits phases in order and saves public, private and both actions with redacted captures", async () => {
-  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps);
+  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "crawl" }, deps);
   await finished(job);
   expect(job.events.filter((e) => e.type === "phase").map((e: any) => e.phase)).toEqual(["public", "crawl", "normalize", "label", "save"]);
   const c = await store.load();
@@ -63,7 +63,7 @@ test("full run emits phases in order and saves public, private and both actions 
 });
 
 test("header-recipe secrets go to the vault, never to the catalog", async () => {
-  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps);
+  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "crawl" }, deps);
   await finished(job);
   const seg = (await store.load()).actions.find((a) => a.bindings.some((b) => b.pathTemplate === "/api/segments"))!.bindings.find((b) => b.kind === "private")!;
   const rec = seg.auth.type === "session" ? seg.auth.headers.find((h) => h.name === "x-app-token")! : undefined;
@@ -77,14 +77,14 @@ test("publicOnly mode skips the crawl; no session also skips it with a warning",
   await finished(a);
   expect(a.events.filter((e) => e.type === "phase").map((e: any) => e.phase)).toEqual(["public", "save"]);
   await vault.delete("brevo:storageState");
-  const b = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps);
+  const b = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "crawl" }, deps);
   await finished(b);
   expect(b.events.some((e) => e.type === "log" && e.level === "warn" && /not connected/i.test(e.message))).toBe(true);
 });
 
 test("cancel stops the job and emits error 'cancelled'", async () => {
   deps.crawlFn = (o: any) => new Promise<void>((resolve) => o.signal.addEventListener("abort", () => resolve()));
-  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps);
+  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "crawl" }, deps);
   await new Promise((r) => setTimeout(r, 50));
   job.cancel();
   await finished(job);
@@ -104,7 +104,7 @@ test("guided recording: stop() processes what was recorded and refreshes the ses
 });
 
 test("saved captures carry request test values and response shapes only", async () => {
-  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps);
+  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "crawl" }, deps);
   await finished(job);
   const d = join(dir, "catalog", "captures");
   const caps = readdirSync(d).map((f) => JSON.parse(readFileSync(join(d, f), "utf8")));
@@ -129,7 +129,7 @@ test("exploration saves private actions marked discoveredBy explorer and warns a
 });
 
 test("crawl marks its private actions discoveredBy crawl", async () => {
-  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps);
+  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "crawl" }, deps);
   await finished(job);
   expect((await store.load()).actions.find((a) => a.id === "segments.create")!.discoveredBy).toBe("crawl");
 });
@@ -140,4 +140,29 @@ test("an exploration that ends with an empty browser state keeps the saved sessi
   const job = startExploration({ product: "brevo" }, { ...deps, explore: async () => ({ exchanges, storageState: { cookies: [], origins: [] }, leftovers: [], steps: 1, usage: { input: 1, output: 1 }, stopped: "finished" as const }) });
   await finished(job);
   expect(vault.get("brevo:storageState")).toBe(before);
+});
+
+const JS_BUNDLE = 'const A="https://contacts-api-v2.brevo.com";fetch(A+"/lists/get-lists")';
+const fetchJs = async (u: string) => (u === "https://app.brevo.com/" ? '<script src="https://mfe.brevo.com/b.js"></script>' : JS_BUNDLE);
+
+test("full discovery needs no session or model: public spec, then the public JavaScript, then the cross-check", async () => {
+  await vault.delete("brevo:storageState");
+  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" },
+    { ...deps, client: null, crawlFn: async () => { throw new Error("must not crawl"); }, fetchText: fetchJs });
+  await finished(job);
+  expect(job.events.filter((e) => e.type === "phase").map((e: any) => e.phase)).toEqual(["public", "javascript", "save"]);
+  expect(job.events.some((e: any) => e.type === "progress" && e.phase === "javascript")).toBe(true);
+  expect(job.events.at(-1)!.type).toBe("done");
+  const out = JSON.parse(readFileSync(join(store.dir, "js-discovery.json"), "utf8"));
+  expect(out).toMatchObject({ start: "https://app.brevo.com/", files: 2, hosts: { "contacts-api-v2.brevo.com": 1 } });
+  expect(Array.isArray(out.privateActions)).toBe(true);
+});
+
+test("cancel during the JavaScript read ends 'cancelled' and writes no js-discovery.json", async () => {
+  let job!: DiscoveryJob, calls = 0;
+  job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" },
+    { ...deps, fetchText: async (u: string) => { if (++calls === 2) job.controller.abort(); return fetchJs(u); } });
+  await finished(job);
+  expect(job.events.at(-1)).toEqual({ type: "error", message: "cancelled" });
+  expect(existsSync(join(store.dir, "js-discovery.json"))).toBe(false);
 });

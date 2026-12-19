@@ -208,9 +208,10 @@ export function createApp(deps: AppDeps) {
   });
 
   app.post("/api/discovery", async (c) => {
-    const { product, productUrl, mode, maxPages } = await c.req.json<{ product?: string; productUrl: string; mode?: "full" | "publicOnly"; maxPages?: number }>();
+    const { product, productUrl, mode, maxPages } = await c.req.json<{ product?: string; productUrl: string; mode?: "full" | "publicOnly" | "crawl"; maxPages?: number }>();
     const p = product ?? productIdFromUrl(productUrl);
-    if ((mode ?? "full") === "full" && !deps.client) return c.json({ error: NO_LLM }, 400);
+    // full (public spec + public JavaScript) and publicOnly need neither a session nor the model; the signed-in crawl labels with Claude.
+    if (mode === "crawl" && !deps.client) return c.json({ error: NO_LLM }, 400);
     const job = disc.start({ product: p, productUrl, mode: mode ?? "full", maxPages }, jobDeps(p));
     lastJobs.set(job.id, job);
     return c.json({ jobId: job.id });

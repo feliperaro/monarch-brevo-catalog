@@ -1,4 +1,5 @@
 import { randomUUID, createHash } from "node:crypto";
+import { join } from "node:path";
 import type { Action, Binding, Capture, Visibility } from "../catalog/schema";
 import type { CatalogStore } from "../catalog/store";
 import { CatalogIndex } from "../catalog/search";
@@ -14,9 +15,11 @@ import { bodySecretRecipes, headerRecipes, urlSecretRecipes } from "./authRecipe
 import { clusterToAction, labelCluster, mapLimit, type Label } from "./label";
 import { DEFAULT_BUDGET, runExplorer, type ExploreBudget } from "../explore/agent";
 import { registrableDomain } from "../config";
+import { appShellUrl, crosscheck, readPublicJs } from "./jsRead";
+import { writeAtomic } from "../fsutil";
 
 export type DiscoveryEvent =
-  | { type: "phase"; phase: "public" | "crawl" | "record" | "explore" | "normalize" | "label" | "save" }
+  | { type: "phase"; phase: "public" | "javascript" | "crawl" | "record" | "explore" | "normalize" | "label" | "save" }
   | { type: "progress"; phase: string; done: number; total?: number; message: string }
   | { type: "action"; id: string; name: string; visibility: Visibility }
   | { type: "log"; level: "info" | "warn"; message: string }
@@ -49,6 +52,14 @@ type Deps = {
   recordFn?: typeof startGuidedRecording;
   findSpecs?: (url: string) => Promise<{ urls: string[]; specs: OpenAPIDoc[] } | null>;
   maxPages?: number;
+  /** Public files only (the JavaScript read): no cookie, no key. Default: fetch with a 20 s timeout, "" when not 200. */
+  fetchText?: (url: string) => Promise<string>;
+};
+
+const JS_MAX_FILES = 300;
+const defaultFetchText = async (u: string) => {
+  const r = await fetch(u, { headers: { "user-agent": "Mozilla/5.0 (catalog discovery)" }, signal: AbortSignal.timeout(20_000) });
+  return r.ok ? r.text() : "";
 };
 
 class Cancelled extends Error { constructor() { super("cancelled"); } }
@@ -202,7 +213,7 @@ function fail(job: DiscoveryJob, e: unknown) {
   job.emit({ type: "error", message: e instanceof Cancelled || job.signal.aborted ? "cancelled" : (e as Error).message });
 }
 
-export function startDiscovery(opts: { product: string; productUrl: string; mode: "full" | "publicOnly"; maxPages?: number }, deps: Deps): DiscoveryJob {
+export function startDiscovery(opts: { product: string; productUrl: string; mode: "full" | "publicOnly" | "crawl"; maxPages?: number }, deps: Deps): DiscoveryJob {
   const job = new DiscoveryJob(opts.product, "discovery");
   jobs.set(job.id, job);
   (async () => {
@@ -219,6 +230,20 @@ export function startDiscovery(opts: { product: string; productUrl: string; mode
     const ss = loadStorageState(opts.product, deps.vault);
     const appOrigin = deps.vault.get(refs.appOrigin(opts.product));
     if (opts.mode === "full") {
+      // No session, no model: read the app's public JavaScript for the internal API hosts its calls use.
+      job.emit({ type: "phase", phase: "javascript" });
+      const start = appShellUrl(opts.productUrl, appOrigin);
+      const read = await readPublicJs(start, deps.fetchText ?? defaultFetchText, {
+        maxFiles: JS_MAX_FILES, signal: job.signal,
+        onFile: (url, n) => job.emit({ type: "progress", phase: "javascript", done: n, total: JS_MAX_FILES, message: url.split("?")[0] }),
+      });
+      check(job);
+      const rows = crosscheck((await deps.store.load()).actions, read.hosts);
+      job.emit({ type: "progress", phase: "javascript", done: read.files, total: read.files, message: `${read.files} public JS files → ${Object.keys(read.hosts).length} internal API hosts; ${rows.filter((r) => r.hostInPublicJs).length}/${rows.length} private actions call one` });
+      for (const r of rows) job.emit({ type: "log", level: "info", message: `${r.hostInPublicJs ? "✓" : "·"} ${r.call}${r.hostInPublicJs ? "" : " (host not named in the public JS)"}` });
+      await writeAtomic(join(deps.store.dir, "js-discovery.json"), JSON.stringify({ ...read, privateActions: rows }, null, 2) + "\n");
+    }
+    if (opts.mode === "crawl") {
       if (!ss || !appOrigin) job.emit({ type: "log", level: "warn", message: "Web session not connected: skipping private discovery. Connect it on the Connect page." });
       else {
         job.emit({ type: "phase", phase: "crawl" });

@@ -46,7 +46,7 @@ describe("1 · captured body fields never reach catalog.json", () => {
   test("csrf token and real emails in the body become recipes; replay re-injects both", async () => {
     const body = JSON.stringify({ name: "Seg", owner: "felipe.real@gmail.com", meta: { csrfToken: "SECRETCSRF123456" } });
     const { dir, vault, store, deps } = await discoveryDeps([ex({ method: "POST", url: origin + "/api/segments", requestBody: body })], [lbl()]);
-    const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps);
+    const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "crawl" }, deps);
     await finished(job);
     const raw = readFileSync(join(dir, "catalog", "catalog.json"), "utf8");
     expect(raw).not.toContain("SECRETCSRF123456");
@@ -112,8 +112,8 @@ describe("6 · re-running discovery reuses private action ids", () => {
   test("same endpoint labelled differently twice stays one action", async () => {
     const e = ex({ method: "GET", url: origin + "/api/lists" });
     const { store, deps } = await discoveryDeps([e], [lbl({ id: "lists.list", verb: "read", params: [] }), lbl({ id: "lists.getAll", verb: "read", params: [] })]);
-    await finished(startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps));
-    await finished(startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" }, deps));
+    await finished(startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "crawl" }, deps));
+    await finished(startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "crawl" }, deps));
     const ids = (await store.load()).actions.map((a) => a.id);
     expect(ids).toEqual(["lists.list"]);
   });
