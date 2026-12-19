@@ -10,6 +10,8 @@ export const ROUTES: { method: string; path: string; access: Access }[] = [
   { method: "POST", path: "/api/auth/logout", access: "any" },
   { method: "POST", path: "/api/auth/password", access: "any" },
   { method: "GET", path: "/api/status/:product", access: "any" },
+  { method: "GET", path: "/api/workspace", access: "any" },
+  { method: "GET", path: "/api/dashboard", access: "any" },
   { method: "GET", path: "/api/catalog/:product", access: "any" },
   { method: "GET", path: "/api/captures/:product/:id", access: "any" },
   { method: "GET", path: "/api/replays/:product/:runId", access: "any" },

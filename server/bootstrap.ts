@@ -9,7 +9,7 @@ export type BootstrapResult = { product: null } | { product: string; apiKey?: "s
  * On start: PRODUCT_URL runs Detect, and PRODUCT_API_KEY is checked and stored in the vault the way the Connect page's
  * Save does. Nothing here stops the server; problems are logged. The key is never logged.
  */
-export async function bootstrapFromEnv(deps: Pick<AppDeps, "vault" | "storeFor" | "fetch" | "probe">, env: Env, log: (m: string) => void = console.log): Promise<BootstrapResult> {
+export async function bootstrapFromEnv(deps: Pick<AppDeps, "vault" | "storeFor" | "fetch" | "probe" | "workspaceFile">, env: Env, log: (m: string) => void = console.log): Promise<BootstrapResult> {
   const url = env.PRODUCT_URL?.trim();
   const key = env.PRODUCT_API_KEY?.trim();
   if (!url) {

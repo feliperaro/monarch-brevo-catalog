@@ -1,0 +1,113 @@
+import { test, expect, beforeEach } from "vitest";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createApp, type AppDeps } from "../server/app";
+import { Vault } from "../server/vault";
+import { CatalogStore } from "../server/catalog/store";
+import { UserStore } from "../server/auth/users";
+import { ActivityLog } from "../server/activity";
+import { getWorkspace } from "../server/workspace";
+import { refs } from "../server/connect/session";
+import { signIn } from "./helpers/session";
+import { action, fixtureActions } from "./fixtures/actions";
+
+const mini = JSON.parse(readFileSync("tests/fixtures/openapi-mini.json", "utf8"));
+const H = { host: "127.0.0.1:5174", "content-type": "application/json" };
+
+let dir: string, app: ReturnType<typeof createApp>, users: UserStore, activity: ActivityLog, store: CatalogStore, deps: AppDeps, script: unknown[];
+const create = action({ id: "contacts.createContact", name: "Create a contact", verb: "create" });
+const getInfo = action({ id: "contacts.getContactInfo", name: "Get a contact's details", verb: "read" });
+
+let n = 0;
+const toolUse = (name: string, input: unknown) => ({ id: `m${n}`, type: "message", role: "assistant", model: "m", stop_reason: "tool_use", usage: {}, content: [{ type: "tool_use", id: `tu${++n}`, name, input }] });
+const endTurn = { id: "m", type: "message", role: "assistant", model: "m", stop_reason: "end_turn", usage: {}, content: [{ type: "text", text: "done" }] };
+
+beforeEach(async () => {
+  dir = mkdtempSync(join(tmpdir(), "activity-"));
+  const vault = await Vault.open(join(dir, "v.enc"), randomBytes(32));
+  await vault.set(refs.apiKey("brevo"), "k-123456");
+  store = new CatalogStore(join(dir, "catalog"), "brevo");
+  await store.upsertActions([create, getInfo, ...fixtureActions.filter((a) => a.visibility !== "public")]);
+  users = await UserStore.open(join(dir, "users.json"));
+  activity = await ActivityLog.open(join(dir, "activity.jsonl"));
+  script = [];
+  const client = { beta: { messages: { create: async () => { const r = script.shift(); if (!r) throw new Error("script exhausted"); return r; } } } } as any;
+  deps = {
+    vault, storeFor: () => store, client, anthropicConfigured: () => true, users, activity, workspaceFile: join(dir, "workspace.json"),
+    fetch: (async () => Response.json({ id: 9, email: "mc-test-a@example.com" })) as typeof fetch,
+    probe: async () => ({ product: "brevo", methods: [], specUrls: ["u"], specs: [mini] }),
+  };
+  app = createApp(deps);
+});
+
+const call = (method: string, path: string, cookie: string, body?: unknown) =>
+  app.request("http://127.0.0.1:5174" + path, { method, headers: { ...H, cookie }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+
+async function chatTurn(cookie: string, steps: unknown[]) {
+  script.push(...steps);
+  const { chatId } = await (await call("POST", "/api/chats", cookie, { product: "brevo" })).json() as { chatId: string };
+  const res = await call("POST", `/api/chats/${chatId}/messages`, cookie, { text: "go" });
+  await res.text(); // the stream ends after the activity writes
+  return chatId;
+}
+const runSteps = (email = "mc-test-a@example.com") => [
+  toolUse("search_catalog", { query: "contact" }),
+  toolUse("execute_action", { action_id: "contacts.createContact", binding: "public", params: { email } }),
+  toolUse("execute_action", { action_id: "contacts.getContactInfo", params: { email } }),
+  endTurn,
+];
+
+test("a chat's run_action becomes an activity entry, and verified marks it", async () => {
+  const cookie = await signIn(app, users, "admin");
+  const chatId = await chatTurn(cookie, runSteps());
+  const list = activity.list();
+  expect(list).toHaveLength(2); // search_catalog is not logged
+  const w = list.find((e) => e.actionId === "contacts.createContact")!;
+  expect(w).toMatchObject({ username: "test-admin", chatId, actionName: "Create a contact", binding: "public", ok: true, verified: true });
+  expect(w.runId).toBeTruthy();
+  expect(list.find((e) => e.actionId === "contacts.getContactInfo")).toMatchObject({ verified: false, ok: true });
+  expect((await ActivityLog.open(join(dir, "activity.jsonl"))).list()).toEqual(list);
+});
+
+test("the activity file holds no params", async () => {
+  const cookie = await signIn(app, users, "admin");
+  await chatTurn(cookie, runSteps());
+  const text = readFileSync(join(dir, "activity.jsonl"), "utf8");
+  expect(text).toContain("contacts.createContact");
+  expect(text).not.toContain("mc-test-a");
+});
+
+test("an agent's dashboard shows only their activity; an admin's shows everyone's plus users", async () => {
+  const admin = await signIn(app, users, "admin");
+  const agent = await signIn(app, users, "agent");
+  await call("POST", "/api/probe", admin, { url: "https://www.brevo.com" });
+  await chatTurn(admin, runSteps());
+  await chatTurn(agent, [toolUse("execute_action", { action_id: "contacts.getContactInfo", params: { email: "mc-test-a@example.com" } }), endTurn]);
+  await users.invite("pending-one", "agent");
+
+  const a = await (await call("GET", "/api/dashboard", agent)).json() as any;
+  expect(a.users).toBeUndefined();
+  expect(a.activity).toMatchObject({ total: 1, verified: 0, failed: 0 });
+  expect(a.activity.recent.every((e: any) => e.username === "test-agent")).toBe(true);
+  expect(a.status).toMatchObject({ apiKey: true });
+  expect(a.catalog.public + a.catalog.private + a.catalog.both).toBeGreaterThan(0);
+
+  const d = await (await call("GET", "/api/dashboard", admin)).json() as any;
+  expect(d.activity).toMatchObject({ total: 3, verified: 1, failed: 0 });
+  expect(d.activity.recent).toHaveLength(3);
+  expect(d.users).toEqual({ total: 3, agents: 2, pendingInvites: 1 });
+});
+
+test("Detect saves the workspace, and /api/workspace returns it to an agent", async () => {
+  const admin = await signIn(app, users, "admin");
+  const agent = await signIn(app, users, "agent");
+  expect(await (await call("GET", "/api/workspace", agent)).json()).toEqual({ product: null });
+  const dash = await (await call("GET", "/api/dashboard", agent)).json() as any;
+  expect(dash.status).toBeNull();
+  expect(dash.catalog).toBeNull();
+  await call("POST", "/api/probe", admin, { url: "https://www.brevo.com" });
+  expect(getWorkspace(join(dir, "workspace.json"))).toEqual({ product: "brevo", productUrl: "https://www.brevo.com" });
+  expect(await (await call("GET", "/api/workspace", agent)).json()).toEqual({ product: "brevo", productUrl: "https://www.brevo.com" });
+});

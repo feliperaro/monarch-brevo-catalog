@@ -40,7 +40,7 @@ test("routeAccess matches params and fails closed", () => {
 const EXPECTED: { method: string; path: string; access: string }[] = [
   ...["GET /api/auth/state", "POST /api/auth/setup", "POST /api/auth/login", "POST /api/auth/accept-invite"].map((s) => ({ s, access: "public" })),
   ...["POST /api/auth/logout", "POST /api/auth/password", "GET /api/status/:product", "GET /api/catalog/:product", "GET /api/captures/:product/:id",
-    "GET /api/replays/:product/:runId", "POST /api/chats", "POST /api/chats/:id/messages", "POST /api/chats/:id/approvals/:toolId"].map((s) => ({ s, access: "any" })),
+    "GET /api/replays/:product/:runId", "POST /api/chats", "POST /api/chats/:id/messages", "POST /api/chats/:id/approvals/:toolId", "GET /api/workspace", "GET /api/dashboard"].map((s) => ({ s, access: "any" })),
   ...["POST /api/probe", "POST /api/connect/apikey", "POST /api/connect/login/start", "POST /api/connect/login/finish", "POST /api/connect/login/cancel",
     "POST /api/connect/forget", "POST /api/discovery", "GET /api/discovery/:jobId/events", "POST /api/discovery/:jobId/cancel", "POST /api/explore",
     "POST /api/record/start", "POST /api/record/stop",

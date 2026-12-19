@@ -3,14 +3,16 @@ import { probeAuth } from "./authProbe";
 import { refs } from "./session";
 import { openApiToActions } from "../discovery/openapi";
 import { executeAction } from "../exec/executor";
+import { setWorkspace } from "../workspace";
 
-type SetupDeps = Pick<AppDeps, "vault" | "storeFor" | "fetch" | "probe">;
+type SetupDeps = Pick<AppDeps, "vault" | "storeFor" | "fetch" | "probe" | "workspaceFile">;
 
 /** Detect: find the product's public API specs and login page, and add the public actions to its catalog. */
 export async function detectProduct(deps: SetupDeps, url: string) {
   const r = await (deps.probe ?? probeAuth)(url, deps.fetch ? { fetch: deps.fetch } : {});
   const actions = r.specs.flatMap((s) => openApiToActions(s, { product: r.product }));
   if (actions.length) await deps.storeFor(r.product).upsertActions(actions);
+  if (deps.workspaceFile) await setWorkspace(deps.workspaceFile, { product: r.product, productUrl: url });
   return { product: r.product, methods: r.methods, specUrls: r.specUrls, publicActions: actions.length };
 }
 

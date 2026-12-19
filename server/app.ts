@@ -19,6 +19,8 @@ import { Sessions } from "./auth/sessions";
 import type { UserStore } from "./auth/users";
 import { routeAccess } from "./auth/permissions";
 import { detectProduct, saveApiKey } from "./connect/setup";
+import type { ActivityLog } from "./activity";
+import { getWorkspace } from "./workspace";
 
 export const HOST = "127.0.0.1";
 
@@ -28,6 +30,10 @@ export type AppDeps = {
   client: LlmClient | null;
   anthropicConfigured: () => boolean;
   users: UserStore;
+  /** Where chat runs are logged (data/activity.jsonl). Without it nothing is logged. */
+  activity?: ActivityLog;
+  /** Where Detect saves the team's product (data/workspace.json). Without it nothing is saved. */
+  workspaceFile?: string;
   fetch?: typeof fetch;
   probe?: typeof probeAuth;
   discovery?: { start: typeof startDiscovery; record: typeof startRecording; explore?: typeof startExploration };
@@ -139,11 +145,31 @@ export function createApp(deps: AppDeps) {
     return c.json({ ok: true });
   });
 
-  app.get("/api/status/:product", (c) => {
-    const p = c.req.param("product");
-    return c.json({ apiKey: deps.vault.has(refs.apiKey(p)), session: sessionStatus(p, deps.vault), anthropic: deps.anthropicConfigured(),
-      // Set in Docker: where the in-container browser can be watched and used (noVNC).
-      viewerUrl: process.env.VIEWER_URL || null });
+  const statusOf = (p: string) => ({ apiKey: deps.vault.has(refs.apiKey(p)), session: sessionStatus(p, deps.vault), anthropic: deps.anthropicConfigured(),
+    // Set in Docker: where the in-container browser can be watched and used (noVNC).
+    viewerUrl: process.env.VIEWER_URL || null });
+  app.get("/api/status/:product", (c) => c.json(statusOf(c.req.param("product"))));
+
+  app.get("/api/workspace", (c) => c.json((deps.workspaceFile && getWorkspace(deps.workspaceFile)) || { product: null }));
+
+  app.get("/api/dashboard", async (c) => {
+    const user = c.get("user");
+    const ws = deps.workspaceFile ? getWorkspace(deps.workspaceFile) : null;
+    let catalog: { public: number; private: number; both: number } | null = null;
+    if (ws) {
+      catalog = { public: 0, private: 0, both: 0 };
+      for (const a of (await storeFor(ws.product).load()).actions) catalog[a.visibility]++;
+    }
+    const mine = deps.activity?.list(user.role === "admin" ? {} : { userId: user.id }) ?? [];
+    const users = user.role === "admin" ? (() => {
+      const all = deps.users.list();
+      return { total: all.length, agents: all.filter((u) => u.role === "agent").length, pendingInvites: all.filter((u) => u.pendingInvite).length };
+    })() : undefined;
+    return c.json({
+      status: ws ? statusOf(ws.product) : null, catalog,
+      activity: { total: mine.length, verified: mine.filter((e) => e.verified).length, failed: mine.filter((e) => !e.ok).length, recent: mine.slice(0, 10) },
+      ...(users ? { users } : {}),
+    });
   });
 
   const sse = (c: any, job: DiscoveryJob) => streamSSE(c, async (stream) => {
@@ -240,12 +266,34 @@ export function createApp(deps: AppDeps) {
       const { text } = await c.req.json<{ text: string }>();
       const { chat } = entry;
       const store = storeFor(chat.product);
-      const index = new CatalogIndex((await store.load()).actions);
+      const catalogActions = (await store.load()).actions;
+      const index = new CatalogIndex(catalogActions);
       streaming = true;
       return streamSSE(c, async (stream) => {
         try {
           let chain = Promise.resolve();
-          const emit = (e: AgentEvent) => { chain = chain.then(() => stream.writeSSE({ data: JSON.stringify(e) })); };
+          const emit = (e: AgentEvent) => { chain = chain.then(() => stream.writeSSE({ data: JSON.stringify(e) })); recordActivity(e); };
+          // Activity is written off the stream's chain, so a slow or failing disk never delays or breaks the chat.
+          const calls = new Map<string, { actionId: string; binding?: "public" | "private" }>();
+          let acts: Promise<unknown> = Promise.resolve();
+          const recordActivity = (e: AgentEvent) => {
+            const log = deps.activity;
+            if (!log) return;
+            const write = (f: () => Promise<void>) => { acts = acts.then(f).catch((err) => console.error(`activity log: ${(err as Error).message}`)); };
+            if (e.type === "tool_call" && e.name === "execute_action") {
+              const i = (e.input ?? {}) as { action_id?: unknown; binding?: unknown };
+              calls.set(e.id, { actionId: String(i.action_id ?? ""), binding: i.binding === "public" || i.binding === "private" ? i.binding : undefined });
+            } else if (e.type === "tool_result" && calls.has(e.id)) {
+              const call = calls.get(e.id)!;
+              calls.delete(e.id);
+              write(() => log.append({
+                at: new Date().toISOString(), userId: user.id, username: user.username, chatId: chat.id, actionId: call.actionId,
+                actionName: catalogActions.find((a) => a.id === call.actionId)?.name ?? call.actionId,
+                ...(call.binding ? { binding: call.binding } : {}), ok: !e.isError, ...(e.runId ? { runId: e.runId } : {}), verified: false,
+              }));
+            } else if (e.type === "verified") write(() => log.markVerified(e.writeRunId));
+          };
+          const settleActivity = async () => { await chain; await acts; };
           await runAgentTurn(chat, text, {
             client: deps.client!, index, store, emit,
             exec: (a, p, prefer) => executeAction(a, p, { vault: deps.vault, product: chat.product, prefer, fetch: deps.fetch }),
@@ -256,7 +304,7 @@ export function createApp(deps: AppDeps) {
               setTimeout(() => { if (entry.approvals.delete(id)) resolve(false); }, 5 * 60_000);
             }),
           });
-          await chain;
+          await settleActivity();
         } finally {
           entry.busy = false;
         }
