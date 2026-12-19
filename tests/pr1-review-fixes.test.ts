@@ -241,7 +241,7 @@ describe("L · switching tabs keeps pages mounted", () => {
     expect(html).toContain("Explore the catalog");
     expect(html).toContain("Run actions through chat");
     expect(html).toContain("Connect an account");
-    expect(html).toContain("Users: coming next");
+    expect(html).toContain("Invite");
     // chat is active (not hidden); the catalog wrapper is hidden
     expect(html).toMatch(/<div hidden="">\s*<section>(?:(?!<\/section>).)*Explore the catalog/s);
     expect(html).not.toMatch(/<div hidden="">\s*<section[^>]*class="chat/);
@@ -252,7 +252,7 @@ describe("L · switching tabs keeps pages mounted", () => {
     expect(html).toContain("Run actions through chat");
     expect(html).not.toContain("Connect an account");
     expect(html).not.toContain("Explore the catalog");
-    expect(html).not.toContain("Users: coming next");
+    expect(html).not.toContain("Pending invite");
   });
 });
 
