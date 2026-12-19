@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { paginate, type Page } from "../pagination";
 import { plainBlocks } from "../text";
 import { Viewer } from "../Viewer";
 import { api, jobEvents, type Catalog, type Capture, type DiscoveryEvent, type ReplayRun, type Status } from "../api";
@@ -19,6 +20,8 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
   const [rep, setRep] = useState<"all" | "verified" | "untested" | "failed">("all");
   const [selected, setSelected] = useState<Action | null>(null);
   const [maxPages, setMaxPages] = useState(40);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [consent, setConsent] = useState<false | "asking">(false);
   const [maxSteps, setMaxSteps] = useState(120);
   const stopRef = useRef<() => void>(() => {});
@@ -61,6 +64,9 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
       (vis === "all" || a.visibility === vis) && (rep === "all" || a.replay.status === rep) &&
       (!needle || `${a.id} ${a.name} ${a.description} ${a.resource}`.toLowerCase().includes(needle)));
   }, [catalog, q, vis, rep]);
+  // A new search or filter starts again at page 1.
+  useEffect(() => setPage(1), [q, vis, rep, pageSize]);
+  const pg = paginate(actions, page, pageSize);
   const counts = useMemo(() => {
     const c = { public: 0, private: 0, both: 0, verified: 0 };
     for (const a of catalog?.actions ?? []) { c[a.visibility]++; if (a.replay.status === "verified") c.verified++; }
@@ -132,15 +138,32 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
       <div className="split">
         <table className="actions">
           <thead><tr><th>Action</th><th>Resource</th><th>Verb</th><th>Visibility</th><th>Replay</th></tr></thead>
-          <tbody>{actions.slice(0, 500).map((a) => (
+          <tbody>{pg.rows.map((a) => (
             <tr key={a.id} onClick={() => setSelected(a)} className={selected?.id === a.id ? "sel" : ""}>
               <td><div>{a.name}</div><div className="muted mono small">{a.id}</div></td><td>{a.resource}</td><td>{a.verb}</td>
               <td><Badge v={a.visibility} />{a.discoveredBy && a.discoveredBy !== "crawl" ? <span className="badge found-by" title="who found the private request">{a.discoveredBy}</span> : null}</td><td><RepStatus a={a} /></td>
             </tr>))}</tbody>
+          <tfoot><tr><td colSpan={5}><Pager pg={pg} setPage={setPage} pageSize={pageSize} setPageSize={setPageSize} /></td></tr></tfoot>
         </table>
         {selected && <Detail product={product} a={selected} onClose={() => setSelected(null)} />}
       </div>
     </section>
+  );
+}
+
+/** Page controls under the actions table. */
+function Pager({ pg, setPage, pageSize, setPageSize }: { pg: Page<Action>; setPage: (p: number) => void; pageSize: number; setPageSize: (n: number) => void }) {
+  return (
+    <div className="row wrap pager">
+      <span className="muted">{pg.total ? `${pg.from}–${pg.to} of ${pg.total}` : "no actions match"}</span>
+      <span className="grow" />
+      <button disabled={pg.page <= 1} onClick={() => setPage(1)} title="first page">«</button>
+      <button disabled={pg.page <= 1} onClick={() => setPage(pg.page - 1)} title="previous page">‹ Prev</button>
+      <span>page {pg.page} of {pg.pages}</span>
+      <button disabled={pg.page >= pg.pages} onClick={() => setPage(pg.page + 1)} title="next page">Next ›</button>
+      <button disabled={pg.page >= pg.pages} onClick={() => setPage(pg.pages)} title="last page">»</button>
+      <select value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))} title="rows per page">{[25, 50, 100].map((n) => <option key={n} value={n}>{n} / page</option>)}</select>
+    </div>
   );
 }
 
