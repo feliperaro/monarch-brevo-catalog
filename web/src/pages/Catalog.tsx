@@ -21,7 +21,7 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
   const [selected, setSelected] = useState<Action | null>(null);
   const [maxPages, setMaxPages] = useState(40);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [pageSize, setPageSize] = useState(10);
   const [consent, setConsent] = useState<false | "asking">(false);
   const [maxSteps, setMaxSteps] = useState(120);
   const stopRef = useRef<() => void>(() => {});
@@ -162,7 +162,7 @@ function Pager({ pg, setPage, pageSize, setPageSize }: { pg: Page<Action>; setPa
       <span>page {pg.page} of {pg.pages}</span>
       <button disabled={pg.page >= pg.pages} onClick={() => setPage(pg.page + 1)} title="next page">Next ›</button>
       <button disabled={pg.page >= pg.pages} onClick={() => setPage(pg.pages)} title="last page">»</button>
-      <select value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))} title="rows per page">{[25, 50, 100].map((n) => <option key={n} value={n}>{n} / page</option>)}</select>
+      <select value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))} title="rows per page">{[10, 25, 50].map((n) => <option key={n} value={n}>{n} / page</option>)}</select>
     </div>
   );
 }

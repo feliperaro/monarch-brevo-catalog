@@ -1,6 +1,6 @@
 {
   "product": "brevo",
-  "generatedAt": "2026-12-19T03:35:52.859Z",
+  "generatedAt": "2026-12-19T05:49:02.201Z",
   "actions": [
     {
       "id": "account.getAccount",
@@ -136,6 +136,371 @@
         },
         "runs": []
       }
+    },
+    {
+      "id": "account.getCredits",
+      "name": "Get account plan credits",
+      "description": "Retrieves the account's plan and remaining credits for a given app (e.g. email or automation), including remaining sends, SMS/WhatsApp credits, renewal time, and marketing contact usage versus limit.",
+      "resource": "account",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://sidebar-backend.brevo.com",
+          "pathTemplate": "/sidebar/api/v2/credit",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "content-type",
+                "source": {
+                  "kind": "static",
+                  "value": "application/json"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "apps": {
+                "type": "string",
+                "description": "App whose credits to retrieve, e.g. email or automation"
+              }
+            }
+          },
+          "params": [
+            {
+              "name": "apps",
+              "in": "query",
+              "pointer": "apps"
+            }
+          ],
+          "captureKey": "GET https://sidebar-backend.brevo.com/sidebar/api/v2/credit",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "a747907b68-1797659273699-0",
+              "a747907b68-1797659282196-1",
+              "a747907b68-1797659292975-2"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
+    },
+    {
+      "id": "accountSettings.get",
+      "name": "Get account settings",
+      "description": "Retrieves the account's advanced settings, including account and organization timezone, time and date format, locale, invoice renewal, notification email and SMS notification preferences, and SMS limit.",
+      "resource": "accountSettings",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://account-management-backend.brevo.com",
+          "pathTemplate": "/api/settings",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "content-type",
+                "source": {
+                  "kind": "static",
+                  "value": "application/json"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "params": [],
+          "captureKey": "GET https://account-management-backend.brevo.com/api/settings",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "b56875e78a-1797659284049-0",
+              "b56875e78a-1797659293570-1"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
+    },
+    {
+      "id": "aiAgentChats.list",
+      "name": "List AI agent chats",
+      "description": "Retrieves the user's chat history with the Brevo AI assistant agent. Returns a list of chats.",
+      "resource": "aiAgentChats",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://agent-insight.brevo.com",
+          "pathTemplate": "/api/agent/chats",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "application/json"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "params": [],
+          "captureKey": "GET https://agent-insight.brevo.com/api/agent/chats",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "545b13fe60-1797659247444-0"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
+    },
+    {
+      "id": "automation.getContactUsage",
+      "name": "Get automation contact usage",
+      "description": "Returns how many contacts are currently counted in marketing automation workflows and the plan's automation contact limit.",
+      "resource": "automation",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://workflow-apis.brevo.com",
+          "pathTemplate": "/v1/sidebar/contactCount",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "content-type",
+                "source": {
+                  "kind": "static",
+                  "value": "application/json"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "params": [],
+          "captureKey": "GET https://workflow-apis.brevo.com/v1/sidebar/contactCount",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "149f1b44df-1797659283479-0"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
+    },
+    {
+      "id": "automation.getProcessingStatus",
+      "name": "Get automation email processing status",
+      "description": "Retrieves the automation email processing status, including the count of deferred emails, the sending rate limit, and the current delivery delay in hours and minutes.",
+      "resource": "automation",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://workflow-apis.brevo.com",
+          "pathTemplate": "/v1/sidebar/deferredCount",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "params": [],
+          "captureKey": "GET https://workflow-apis.brevo.com/v1/sidebar/deferredCount",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "c1c6f54168-1797659284023-0"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
     },
     {
       "id": "automation.getWorkflow",
@@ -410,6 +775,80 @@
         },
         "runs": []
       }
+    },
+    {
+      "id": "automationProcessing.get",
+      "name": "Get automation processing status",
+      "description": "Retrieves the current processing health of the account's automation engine. Returns the processing status, the counts of pending actions, events and triggers, and the action and event rate limits.",
+      "resource": "automationProcessing",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://automation-engine-http-public.brevo.com",
+          "pathTemplate": "/processing-details",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "content-type",
+                "source": {
+                  "kind": "static",
+                  "value": "application/json"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "params": [],
+          "captureKey": "GET https://automation-engine-http-public.brevo.com/processing-details",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "06ce815a99-1797659283480-0",
+              "06ce815a99-1797659284050-1"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
     },
     {
       "id": "balance.beginTransaction",
@@ -3140,6 +3579,72 @@
       }
     },
     {
+      "id": "campaignTags.list",
+      "name": "List campaign tags",
+      "description": "Lists the tags available for organizing campaigns in the account. Returns an array of tags, which may be empty.",
+      "resource": "campaignTags",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://tag-engine.brevo.com",
+          "pathTemplate": "/tags",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "params": [],
+          "captureKey": "GET https://tag-engine.brevo.com/tags",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "4394651de5-1797659274031-0"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
+    },
+    {
       "id": "companies.createACompany",
       "name": "Create a company",
       "description": "Create a new CRM company with the specified name, attributes, and optional associations to contacts and deals. The company name is required, and you can optionally provide a country code when a phone number attribute is included.",
@@ -4315,6 +4820,412 @@
       }
     },
     {
+      "id": "contactAttributes.list",
+      "name": "List contact attributes",
+      "description": "Lists all contact attributes defined in the account, optionally including calculated and special attributes, with their keys, labels, types, options and metadata.",
+      "resource": "contactAttributes",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://contacts-api-v2.brevo.com",
+          "pathTemplate": "/v3/app/objects/contact/attributes",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "includeCalculated": {
+                "type": "string",
+                "description": "Whether to include calculated attributes"
+              },
+              "includeSpecial": {
+                "type": "string",
+                "description": "Whether to include special/system attributes"
+              },
+              "includeTypes": {
+                "type": "string",
+                "description": "Additional attribute types to include (e.g. tag)"
+              }
+            }
+          },
+          "params": [
+            {
+              "name": "includeCalculated",
+              "in": "query",
+              "pointer": "includeCalculated"
+            },
+            {
+              "name": "includeSpecial",
+              "in": "query",
+              "pointer": "includeSpecial"
+            },
+            {
+              "name": "includeTypes",
+              "in": "query",
+              "pointer": "includeTypes"
+            }
+          ],
+          "captureKey": "GET https://contacts-api-v2.brevo.com/v3/app/objects/contact/attributes",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "6059fb9b1f-1797659255877-0"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
+    },
+    {
+      "id": "contactFolders.list",
+      "name": "List contact folders",
+      "description": "Lists all contact list folders, with each folder's name, ID, list count, and whether it is the default. Also returns the total number of lists and dynamic lists.",
+      "resource": "contactFolders",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://contacts-api-v2.brevo.com",
+          "pathTemplate": "/lists/get-folders",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "params": [],
+          "captureKey": "GET https://contacts-api-v2.brevo.com/lists/get-folders",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "392ef00f3b-1797659266213-0"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
+    },
+    {
+      "id": "contactLists.list",
+      "name": "List contact lists",
+      "description": "Retrieves a paginated, sortable list of contact lists, optionally filtered by folder. Returns each list's id, name, contact count, parent folder, creation date and whether it is dynamic, plus the total count.",
+      "resource": "contactLists",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://contacts-api-v2.brevo.com",
+          "pathTemplate": "/lists/get-lists",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "folderId": {
+                "type": "string",
+                "description": "Only return lists in this folder (empty for all folders)"
+              },
+              "limit": {
+                "type": "string",
+                "description": "Number of lists to return per page"
+              },
+              "offset": {
+                "type": "string",
+                "description": "Pagination offset (page index)"
+              },
+              "sortKey": {
+                "type": "string",
+                "description": "Field to sort by, e.g. entered (creation date)"
+              },
+              "sortOrder": {
+                "type": "string",
+                "description": "Sort direction: asc or desc"
+              }
+            }
+          },
+          "params": [
+            {
+              "name": "folderId",
+              "in": "query",
+              "pointer": "folder_id"
+            },
+            {
+              "name": "limit",
+              "in": "query",
+              "pointer": "limit"
+            },
+            {
+              "name": "offset",
+              "in": "query",
+              "pointer": "offset"
+            },
+            {
+              "name": "sortKey",
+              "in": "query",
+              "pointer": "sort_key"
+            },
+            {
+              "name": "sortOrder",
+              "in": "query",
+              "pointer": "sort_order"
+            }
+          ],
+          "captureKey": "GET https://contacts-api-v2.brevo.com/lists/get-lists",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "ddaec5c90c-1797659266231-0"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
+    },
+    {
+      "id": "contactLists.listListsAndSegments",
+      "name": "List contact lists, folders and segments",
+      "description": "Retrieves all contact folders, lists, segments and segment categories in the account in one call, including names, parent folders and contact counts.",
+      "resource": "contactLists",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://contacts-api.brevo.com",
+          "pathTemplate": "/contact/backend/contacts/lists_and_segments",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "params": [],
+          "captureKey": "GET https://contacts-api.brevo.com/contact/backend/contacts/lists_and_segments",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "336c2af9af-1797659255925-0"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
+    },
+    {
+      "id": "contactOwners.list",
+      "name": "List contact owners",
+      "description": "Lists all users who can be assigned as contact owners in the account, for use in filtering or segmenting contacts. Returns each owner's ID, display name, and status.",
+      "resource": "contactOwners",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://segments-api.brevo.com",
+          "pathTemplate": "/segment/all-contact-owners",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "params": [],
+          "captureKey": "GET https://segments-api.brevo.com/segment/all-contact-owners",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "865d2f477b-1797659257307-0"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
+    },
+    {
       "id": "contacts.addContactToList",
       "name": "Add existing contacts to a list",
       "description": "Add existing contacts to a list",
@@ -4380,6 +5291,105 @@
         },
         "runs": []
       }
+    },
+    {
+      "id": "contacts.countMatching",
+      "name": "Count contacts matching a filter",
+      "description": "Counts the contacts that match a segment-style filter query and optional search term. Returns the matching contact count and the total contact count.",
+      "resource": "contacts",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "POST",
+          "baseUrl": "https://segments-api.brevo.com",
+          "pathTemplate": "/segment/count",
+          "contentType": "json",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "content-type",
+                "source": {
+                  "kind": "static",
+                  "value": "text/plain;charset=UTF-8"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "filterQuery": {
+                "type": "object",
+                "properties": {},
+                "description": "Segment filter conditions to apply to contacts"
+              },
+              "searchBy": {
+                "type": "string",
+                "description": "Search term to filter contacts by (e.g. email or name)"
+              }
+            }
+          },
+          "params": [
+            {
+              "name": "filterQuery",
+              "in": "body",
+              "pointer": "/fe_query"
+            },
+            {
+              "name": "searchBy",
+              "in": "body",
+              "pointer": "/searchBy"
+            }
+          ],
+          "bodyTemplate": {
+            "fe_query": "<filterQuery>",
+            "searchBy": "<searchBy>"
+          },
+          "captureKey": "POST https://segments-api.brevo.com/segment/count",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "732f16ea9b-1797659255905-0"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
     },
     {
       "id": "contacts.createAttribute",
@@ -4695,11 +5705,20 @@
         }
       ],
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "public": "untested"
+          "public": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "fcead493-e5a2-41f0-8f40-f827b3f6a197",
+            "at": "2026-12-19T05:44:57.254Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "public"
+          }
+        ]
       }
     },
     {
@@ -4960,11 +5979,20 @@
         }
       ],
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "public": "untested"
+          "public": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "988fffa7-d2fd-4d3d-bb27-b5ea156a1392",
+            "at": "2026-12-19T05:44:14.841Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "public"
+          }
+        ]
       }
     },
     {
@@ -5321,7 +6349,7 @@
       "tags": [
         "contacts"
       ],
-      "visibility": "public",
+      "visibility": "both",
       "bindings": [
         {
           "kind": "public",
@@ -5343,15 +6371,62 @@
             "type": "openapi",
             "operationId": "contacts_getAttributes"
           }
+        },
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://contacts-api.brevo.com",
+          "pathTemplate": "/contact/backend/settings/get-attributes",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "params": [],
+          "captureKey": "GET https://contacts-api.brevo.com/contact/backend/settings/get-attributes",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "a16f7899ab-1797659254905-0"
+            ]
+          }
         }
       ],
       "replay": {
         "status": "untested",
         "byBinding": {
-          "public": "untested"
+          "public": "untested",
+          "private": "untested"
         },
         "runs": []
-      }
+      },
+      "discoveredBy": "explorer"
     },
     {
       "id": "contacts.getContactInfo",
@@ -5695,11 +6770,20 @@
         }
       ],
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "public": "untested"
+          "public": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "7edeee25-9a46-4aa5-a1cf-96657729c749",
+            "at": "2026-12-19T05:44:58.569Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "public"
+          }
+        ]
       }
     },
     {
@@ -5782,6 +6866,80 @@
         },
         "runs": []
       }
+    },
+    {
+      "id": "contacts.getDashboardSummary",
+      "name": "Get a contacts dashboard summary",
+      "description": "Retrieves a summary of the account's contacts for the home dashboard, including total contacts and contacts added in the last 30 days.",
+      "resource": "contacts",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://onboarding-api-v2.brevo.com",
+          "pathTemplate": "/dashboard-contacts",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "content-type",
+                "source": {
+                  "kind": "static",
+                  "value": "application/json"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "params": [],
+          "captureKey": "GET https://onboarding-api-v2.brevo.com/dashboard-contacts",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "f25e52b55a-1797659247850-0",
+              "f25e52b55a-1797659247851-1"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
     },
     {
       "id": "contacts.getFolder",
@@ -6009,12 +7167,90 @@
         }
       ],
       "replay": {
+        "status": "verified",
+        "byBinding": {
+          "public": "verified"
+        },
+        "runs": [
+          {
+            "runId": "98025ac6-2f46-4802-96ab-e6596e4d9a2e",
+            "at": "2026-12-19T05:44:12.872Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "public"
+          }
+        ]
+      }
+    },
+    {
+      "id": "contacts.getGlobalStats",
+      "name": "Get global contact engagement stats",
+      "description": "Returns account-wide contact statistics, including counts and percentages of blacklisted contacts, readers, and clickers, along with the plan total and when the stats were last refreshed.",
+      "resource": "contacts",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://campaign-common-api.brevo.com",
+          "pathTemplate": "/getTotalUsersConfig",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "params": [],
+          "queryTemplate": {
+            "language": "en"
+          },
+          "captureKey": "GET https://campaign-common-api.brevo.com/getTotalUsersConfig",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "8862809cc1-1797659273943-0"
+            ]
+          }
+        }
+      ],
+      "replay": {
         "status": "untested",
         "byBinding": {
-          "public": "untested"
+          "private": "untested"
         },
         "runs": []
-      }
+      },
+      "discoveredBy": "explorer"
     },
     {
       "id": "contacts.getList",
@@ -6099,7 +7335,7 @@
       "tags": [
         "contacts"
       ],
-      "visibility": "public",
+      "visibility": "both",
       "bindings": [
         {
           "kind": "public",
@@ -6162,15 +7398,87 @@
             "type": "openapi",
             "operationId": "contacts_getLists"
           }
+        },
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://segments-api.brevo.com",
+          "pathTemplate": "/segment/lists",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "params": [],
+          "captureKey": "GET https://segments-api.brevo.com/segment/lists",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "fa37acbf3e-1797659256952-0"
+            ]
+          }
         }
       ],
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "public": "untested"
+          "public": "verified",
+          "private": "untested"
         },
-        "runs": []
-      }
+        "runs": [
+          {
+            "runId": "c3ecf343-4bf2-4539-ae91-bed45b4c9e97",
+            "at": "2026-12-19T05:30:24.062Z",
+            "ok": false,
+            "freshAgent": true,
+            "verified": false,
+            "binding": "public"
+          },
+          {
+            "runId": "c91ad00e-3af8-41d2-95d2-807933fa88af",
+            "at": "2026-12-19T05:44:11.411Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "public"
+          },
+          {
+            "runId": "f90e6300-79b5-4a06-be39-1fc7ee36afd3",
+            "at": "2026-12-19T05:44:16.217Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "public"
+          }
+        ]
+      },
+      "discoveredBy": "explorer"
     },
     {
       "id": "contacts.getSegments",
@@ -6448,6 +7756,116 @@
         },
         "runs": []
       }
+    },
+    {
+      "id": "contacts.query",
+      "name": "Query contacts by filter",
+      "description": "Searches contacts matching a segmentation filter query, with pagination. Returns matching contacts with their attributes and subscription status, plus total counts.",
+      "resource": "contacts",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "POST",
+          "baseUrl": "https://segments-api.brevo.com",
+          "pathTemplate": "/segment/query",
+          "contentType": "json",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "content-type",
+                "source": {
+                  "kind": "static",
+                  "value": "text/plain;charset=UTF-8"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "filterQuery": {
+                "type": "object",
+                "properties": {},
+                "description": "Segmentation filter conditions to match contacts (empty for all contacts)"
+              },
+              "page": {
+                "type": "integer",
+                "description": "Page number of results"
+              },
+              "limit": {
+                "type": "integer",
+                "description": "Number of contacts per page"
+              }
+            }
+          },
+          "params": [
+            {
+              "name": "filterQuery",
+              "in": "body",
+              "pointer": "/fe_query"
+            },
+            {
+              "name": "page",
+              "in": "body",
+              "pointer": "/page"
+            },
+            {
+              "name": "limit",
+              "in": "body",
+              "pointer": "/limit"
+            }
+          ],
+          "bodyTemplate": {
+            "fe_query": "<filterQuery>",
+            "page": "<page>",
+            "limit": "<limit>",
+            "force_refresh": true
+          },
+          "captureKey": "POST https://segments-api.brevo.com/segment/query",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "1a4cc48277-1797659256213-0"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
     },
     {
       "id": "contacts.removeContactFromList",
@@ -9568,6 +10986,100 @@
         },
         "runs": []
       }
+    },
+    {
+      "id": "dedicatedIpDomains.list",
+      "name": "List domains in IP management",
+      "description": "Lists the domains registered in the IP management service (domains linked to dedicated IPs), with pagination. Returns the domains along with the total count, current page, and total pages.",
+      "resource": "dedicatedIpDomains",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://ip-management-api.brevo.com",
+          "pathTemplate": "/api/domain/list",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "content-type",
+                "source": {
+                  "kind": "static",
+                  "value": "application/json"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "limit": {
+                "type": "string",
+                "description": "Number of domains per page"
+              },
+              "page": {
+                "type": "string",
+                "description": "Page number to retrieve"
+              }
+            }
+          },
+          "params": [
+            {
+              "name": "limit",
+              "in": "query",
+              "pointer": "limit"
+            },
+            {
+              "name": "page",
+              "in": "query",
+              "pointer": "page"
+            }
+          ],
+          "captureKey": "GET https://ip-management-api.brevo.com/api/domain/list",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "71fa045121-1797659246433-0",
+              "71fa045121-1797659246434-1"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
     },
     {
       "id": "domains.authenticateDomain",
@@ -13804,6 +15316,105 @@
       }
     },
     {
+      "id": "emailCampaigns.list",
+      "name": "List email campaigns",
+      "description": "Lists email campaigns with pagination, optionally filtered by status (e.g. sent). Returns the campaigns along with total record and page counts.",
+      "resource": "emailCampaigns",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://email-campaigns-backend.brevo.com",
+          "pathTemplate": "/email-campaign/api/campaigns",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "description": "Filter campaigns by status (e.g. sent, draft, scheduled)"
+              },
+              "pageNumber": {
+                "type": "string",
+                "description": "Page number to retrieve"
+              },
+              "pagingLimit": {
+                "type": "string",
+                "description": "Number of campaigns per page"
+              }
+            }
+          },
+          "params": [
+            {
+              "name": "status",
+              "in": "query",
+              "pointer": "status"
+            },
+            {
+              "name": "pageNumber",
+              "in": "query",
+              "pointer": "pageNumber"
+            },
+            {
+              "name": "pagingLimit",
+              "in": "query",
+              "pointer": "pagingLimit"
+            }
+          ],
+          "queryTemplate": {
+            "showTotal": "true"
+          },
+          "captureKey": "GET https://email-campaigns-backend.brevo.com/email-campaign/api/campaigns",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "3f78f33de2-1797659273955-0",
+              "3f78f33de2-1797659274242-1"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
+    },
+    {
       "id": "emailCampaigns.sendEmailCampaignNow",
       "name": "Send an email campaign immediately, based on campaignId",
       "description": "Send an existing email campaign immediately by scheduling it for the current time. The campaign must have valid recipients and content configured before sending. The system verifies your account''s send limit and credit balance before dispatching; if credits are insufficient, a 402 error is returned.",
@@ -16857,6 +18468,145 @@
         },
         "runs": []
       }
+    },
+    {
+      "id": "marketingActivities.list",
+      "name": "List marketing activities",
+      "description": "Lists the account's marketing activities (e.g. campaigns), such as items sent or queued for sending, as shown on the home dashboard. Results can be filtered by activity type, status, and date or time range, then sorted and limited.",
+      "resource": "marketingActivities",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://onboarding-backend-api.brevo.com",
+          "pathTemplate": "/events/list",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "content-type",
+                "source": {
+                  "kind": "static",
+                  "value": "application/json"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "eventType": {
+                "type": "string",
+                "description": "Type of activity to include, e.g. all or campaign"
+              },
+              "status": {
+                "type": "string",
+                "description": "Status filter, e.g. sent or sent_queued"
+              },
+              "date": {
+                "type": "string",
+                "description": "Calendar date (YYYY-MM-DD) to list activities for"
+              },
+              "startAt": {
+                "type": "string",
+                "description": "Start of time range as a Unix timestamp"
+              },
+              "endAt": {
+                "type": "string",
+                "description": "End of time range as a Unix timestamp"
+              },
+              "limit": {
+                "type": "string",
+                "description": "Maximum number of items to return"
+              },
+              "sort": {
+                "type": "string",
+                "description": "Sort order: asc or desc"
+              }
+            }
+          },
+          "params": [
+            {
+              "name": "eventType",
+              "in": "query",
+              "pointer": "eventType"
+            },
+            {
+              "name": "status",
+              "in": "query",
+              "pointer": "status"
+            },
+            {
+              "name": "date",
+              "in": "query",
+              "pointer": "date"
+            },
+            {
+              "name": "startAt",
+              "in": "query",
+              "pointer": "startAt"
+            },
+            {
+              "name": "endAt",
+              "in": "query",
+              "pointer": "endAt"
+            },
+            {
+              "name": "limit",
+              "in": "query",
+              "pointer": "limit"
+            },
+            {
+              "name": "sort",
+              "in": "query",
+              "pointer": "sort"
+            }
+          ],
+          "captureKey": "GET https://onboarding-backend-api.brevo.com/events/list",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "ca4d5978aa-1797659246291-0",
+              "ca4d5978aa-1797659247726-1"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
     },
     {
       "id": "masterAccount.associateAnIpToSubAccounts",
@@ -23415,6 +25165,72 @@
       }
     },
     {
+      "id": "segmentEvents.listDefinitions",
+      "name": "List event definitions for segmentation",
+      "description": "Retrieves the catalog of event types available for building segments, grouped by source (e.g. coupons, deals, tasks), with each event's property names and data types.",
+      "resource": "segmentEvents",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://segments-api.brevo.com",
+          "pathTemplate": "/segment/events/unified",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "params": [],
+          "captureKey": "GET https://segments-api.brevo.com/segment/events/unified",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "7c1b053025-1797659257313-0"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
+    },
+    {
       "id": "segments.createSegment",
       "name": "Create a segment",
       "description": "Create a segment from a definition, the rules that decide which contacts belong to it. The response returns the `id` of the new segment. Brevo counts the contacts in the background, so the response does not include the contact count or `countStatus`. To follow the count, use the new `id` with [Get segment details](https://developers.brevo.com/reference/get-segment). `countStatus` is `inProgress` right after creation, then `computed` once the count is ready. After a `504`, the segment may already exist, and a second create with the same name returns `duplicate_parameter`. Check [Get all segment",
@@ -23619,6 +25435,72 @@
         },
         "runs": []
       }
+    },
+    {
+      "id": "segments.listFilterProperties",
+      "name": "List segment filter properties",
+      "description": "Retrieves the contact attributes and properties available for building segment filters, including each field's data type and category values. Returns the list of attributes with keys, types, and options.",
+      "resource": "segments",
+      "verb": "read",
+      "tags": [
+        "captured"
+      ],
+      "visibility": "private",
+      "bindings": [
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://contacts-api.brevo.com",
+          "pathTemplate": "/contact/backend/segment/properties",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "params": [],
+          "captureKey": "GET https://contacts-api.brevo.com/contact/backend/segment/properties",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "78d9bea537-1797659257355-0"
+            ]
+          }
+        }
+      ],
+      "replay": {
+        "status": "untested",
+        "byBinding": {
+          "private": "untested"
+        },
+        "runs": []
+      },
+      "discoveredBy": "explorer"
     },
     {
       "id": "segments.listSegmentFolders",
@@ -25823,7 +27705,7 @@
       "tags": [
         "tasks"
       ],
-      "visibility": "public",
+      "visibility": "both",
       "bindings": [
         {
           "kind": "public",
@@ -25845,15 +27727,69 @@
             "type": "openapi",
             "operationId": "tasks_getAllTaskTypes"
           }
+        },
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://crm-backend-api.brevo.com",
+          "pathTemplate": "/crm/backend/tasktypes",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "content-type",
+                "source": {
+                  "kind": "static",
+                  "value": "application/json"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "params": [],
+          "captureKey": "GET https://crm-backend-api.brevo.com/crm/backend/tasktypes",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "258d8d9371-1797659245871-0"
+            ]
+          }
         }
       ],
       "replay": {
         "status": "untested",
         "byBinding": {
-          "public": "untested"
+          "public": "untested",
+          "private": "untested"
         },
         "runs": []
-      }
+      },
+      "discoveredBy": "explorer"
     },
     {
       "id": "tasks.getATask",
@@ -27690,7 +29626,7 @@
       "tags": [
         "transactionalEmails"
       ],
-      "visibility": "public",
+      "visibility": "both",
       "bindings": [
         {
           "kind": "public",
@@ -27752,15 +29688,69 @@
             "type": "openapi",
             "operationId": "transactionalEmails_getAggregatedSmtpReport"
           }
+        },
+        {
+          "kind": "private",
+          "method": "GET",
+          "baseUrl": "https://onboarding-api-v2.brevo.com",
+          "pathTemplate": "/dashboard-transactional-stats",
+          "auth": {
+            "type": "session",
+            "ref": "brevo:storageState",
+            "headers": [
+              {
+                "name": "accept",
+                "source": {
+                  "kind": "static",
+                  "value": "*/*"
+                }
+              },
+              {
+                "name": "content-type",
+                "source": {
+                  "kind": "static",
+                  "value": "application/json"
+                }
+              },
+              {
+                "name": "origin",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com"
+                }
+              },
+              {
+                "name": "referer",
+                "source": {
+                  "kind": "static",
+                  "value": "https://app.brevo.com/"
+                }
+              }
+            ]
+          },
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "params": [],
+          "captureKey": "GET https://onboarding-api-v2.brevo.com/dashboard-transactional-stats",
+          "source": {
+            "type": "capture",
+            "captureIds": [
+              "1cbe4f07f7-1797659247886-0"
+            ]
+          }
         }
       ],
       "replay": {
         "status": "untested",
         "byBinding": {
-          "public": "untested"
+          "public": "untested",
+          "private": "untested"
         },
         "runs": []
-      }
+      },
+      "discoveredBy": "explorer"
     },
     {
       "id": "transactionalEmails.getBlockedDomains",
