@@ -87,6 +87,75 @@ A fresh agent has verified 31 of them: 22 private, 5 both and 4 public
 (`contacts.createContact`, `contacts.getContactsFromList`, `contacts.getFolders`,
 `contacts.getList`).
 
+## Catalog format
+
+The catalog is one JSON file per product,
+[`catalog/brevo/catalog.json`](catalog/brevo/catalog.json). Each entry is a
+**business action**, not an endpoint. This is the private-only action from the
+brief 03 proof, shortened:
+
+```json
+{
+  "id": "contactLists.duplicate",
+  "name": "Duplicate a contact list",
+  "resource": "contacts",
+  "verb": "create",
+  "visibility": "private",
+  "discoveredBy": "recording",
+  "bindings": [{
+    "kind": "private",
+    "method": "POST",
+    "baseUrl": "https://contacts-api-v2.brevo.com",
+    "pathTemplate": "/lists/duplicate",
+    "auth": { "type": "session", "ref": "brevo:storageState" },
+    "inputSchema": { "type": "object",
+      "properties": { "sourceListId": { "type": "integer" },
+                      "listName": { "type": "string" },
+                      "folderId": { "type": "integer" } },
+      "required": ["sourceListId", "listName", "folderId"] },
+    "bodyTemplate": { "source_list": "<sourceListId>", "list_name": "<listName>",
+                      "folder_id": "<folderId>" },
+    "source": { "type": "capture", "captureIds": ["5873f521fe-1797660304519-0"] }
+  }],
+  "replay": { "status": "verified", "byBinding": { "private": "verified" },
+              "runs": [{ "runId": "94e61086-…", "freshAgent": true, "verified": true }] }
+}
+```
+
+Why it is shaped this way:
+
+- **One action, one or more bindings.** People ask for outcomes ("duplicate my
+  list"), so the agent chooses an action first and a way to run it second. A
+  public binding (API key) and a private binding (web-app request with the
+  signed-in session) share the same fields; only `auth` differs. That is how an
+  action is labelled `both`. It is also why a private action runs as a single
+  HTTP request rather than UI automation.
+- **Secrets by reference.** `auth.ref` names an entry in the local encrypted
+  vault (`brevo:apiKey`, `brevo:storageState`). No key, cookie or token is
+  stored in the catalog, so the file can be public and each user brings their
+  own account.
+- **JSON Schema inputs.** The model reads the same schema it uses for tool calls.
+  The app checks params against it before sending, so a wrong field name comes
+  back to the agent and never reaches Brevo.
+- **Three tools, not 371.** The agent gets `search_catalog` (up to 8 matches),
+  `describe_action` (one action in full) and `execute_action`. It does not need
+  every action loaded as a separate model tool, and the catalog can grow, or
+  cover another product, without changing the agent.
+- **Evidence lives with the action.** Each private binding points to the
+  capture it came from. `replay` records every fresh-agent run per binding.
+  `verified` is set only when a later read in the same chat confirms the
+  change, or when a 404 confirms a delete. An HTTP 2xx alone does not count.
+- **A plain file.** The catalog can be diffed in git and read from any
+  language. The Python client in `python/` runs it without sharing code with
+  the app.
+
+Other shapes and why they do not fit:
+- **One model tool per endpoint:** too many tools for 371 actions, and the
+  public and private versions become separate entries.
+- **Separate public and private catalogs:** cannot express `both`.
+- **An OpenAPI file with extensions:** OpenAPI is centred on endpoints and has
+  no place for one action with two bindings.
+
 ## Evidence
 
 - **A fresh agent ran a private action (brief 03).**
