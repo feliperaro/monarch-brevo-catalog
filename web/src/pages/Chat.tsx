@@ -15,6 +15,8 @@ export function Chat({ product, status, onTurnEnd }: { product: string; status: 
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
+  // The server says no model is set: nothing can be sent. App's banner says why, so this page adds no second warning.
+  const noModel = status?.anthropic === false;
 
   const fresh = async () => { setItems([]); setChatId((await api.newChat(product)).chatId); };
   useEffect(() => { fresh(); }, [product]);
@@ -23,7 +25,7 @@ export function Chat({ product, status, onTurnEnd }: { product: string; status: 
   const onEvent = (e: AgentEvent) => setItems((xs) => chatReducer(xs, e));
 
   const send = async (t = text) => {
-    if (busy || !chatId || !t.trim()) return; // Enter while a turn runs must not start a second one
+    if (busy || noModel || !chatId || !t.trim()) return; // Enter while a turn runs must not start a second one
     setText(""); setBusy(true);
     setItems((xs) => [...xs, { kind: "user", text: t }]);
     try { await sendChat(chatId, t, onEvent); } finally { setBusy(false); onTurnEnd?.(); }
@@ -43,9 +45,8 @@ export function Chat({ product, status, onTurnEnd }: { product: string; status: 
         <button onClick={fresh} disabled={busy} title="A new agent that knows nothing but the catalog">New chat (fresh agent)</button>
       </div>
       <p className="muted small">Each chat is a fresh agent: it sees only the catalog tools (search, describe, execute). Every call it makes is saved as replay evidence. Deletes and sends ask for your approval first.</p>
-      {!status?.anthropic && <p className="error">The model is not configured on the server: set ANTHROPIC_API_KEY in .env (or run `ant auth login`) and restart.</p>}
       <div className="transcript">
-        {items.length === 0 && <div className="samples">{SAMPLES.map((s) => <button key={s} className="sample" onClick={() => send(s)} disabled={busy}>{s}</button>)}</div>}
+        {items.length === 0 && <div className="samples">{SAMPLES.map((s) => <button key={s} className="sample" onClick={() => send(s)} disabled={busy || noModel}>{s}</button>)}</div>}
         {items.map((it, i) => {
           if (it.kind === "user") return <div key={i} className="msg user">{it.text}</div>;
           if (it.kind === "assistant") return <div key={i} className="msg assistant">{it.text}</div>;
@@ -69,9 +70,9 @@ export function Chat({ product, status, onTurnEnd }: { product: string; status: 
         <div ref={end} />
       </div>
       <div className="row composer">
-        <textarea className="grow" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask for something in plain language…"
+        <textarea className="grow" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask for something in plain language…" disabled={noModel}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} />
-        <button className="primary" onClick={() => send()} disabled={busy || !text.trim()}>Send</button>
+        <button className="primary" onClick={() => send()} disabled={busy || noModel || !text.trim()}>Send</button>
       </div>
     </section>
   );

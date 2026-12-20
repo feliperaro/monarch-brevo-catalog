@@ -9,6 +9,18 @@ import { RecentActions } from "./pages/RecentActions";
 
 const MARK = { done: "✓", attention: "⚠", todo: "·" } as const;
 
+/** The one warning when the server has no model: shown above every step, so the chat page adds none of its own. */
+export function ModelBanner({ status }: { status: Status | null }) {
+  if (!status || status.anthropic) return null;
+  return <p className="banner warn">The model is not configured on the server: set <code>ANTHROPIC_API_KEY</code> in <code>.env</code> (or run <code>ant auth login</code>), then restart.</p>;
+}
+
+/** Open a step from the top: a step or "Next" button clicked low on a long page must not leave the new title cut off. */
+export function goToStep(id: StepId, setTab: (id: StepId) => void, scrollTop: () => void = () => window.scrollTo({ top: 0 })) {
+  setTab(id);
+  scrollTop();
+}
+
 /** The brief's three parts are the whole app: no app sign-in, it runs on the reviewer's own machine. */
 export function App() {
   const [tab, setTab] = useState<StepId | null>(null);
@@ -34,22 +46,21 @@ export function App() {
   // Open on the first step that is not done, once what the server knows has loaded.
   useEffect(() => { if (tab === null && workspaceLoaded && (dash || !product)) setTab(firstOpenStep(steps)); }, [workspaceLoaded, dash, product]);
   const current = tab ?? "connect";
+  const go = (id: StepId) => goToStep(id, setTab);
 
   return (
     <div className="app">
       <header>
         <nav className="steps">
           {STEPS.map((s) => (
-            <button key={s.id} className={`step ${current === s.id ? "active" : ""} ${steps[s.id].state}`} onClick={() => setTab(s.id)}>
+            <button key={s.id} className={`step ${current === s.id ? "active" : ""} ${steps[s.id].state}`} onClick={() => go(s.id)}>
               <span className="mark">{MARK[steps[s.id].state]}</span> {s.label}
             </button>
           ))}
         </nav>
       </header>
-      {status && !status.anthropic && (
-        <p className="banner warn">The agent is not configured on the server: set <code>ANTHROPIC_API_KEY</code> in <code>.env</code> (or run <code>ant auth login</code>), then restart.</p>
-      )}
-      <Pages tab={current} go={setTab} product={product} productUrl={productUrl} setProductUrl={setProductUrl} setProduct={setProduct} status={status} refresh={refresh} workspaceLoaded={workspaceLoaded} />
+      <ModelBanner status={status} />
+      <Pages tab={current} go={go} product={product} productUrl={productUrl} setProductUrl={setProductUrl} setProduct={setProduct} status={status} refresh={refresh} workspaceLoaded={workspaceLoaded} />
     </div>
   );
 }
