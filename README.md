@@ -2,10 +2,10 @@
 
 Give it a product URL (built and tested on **Brevo**). It:
 
-1. **Connect:** finds how you can authenticate (API key / OAuth from the public OpenAPI spec, plus the web login page and its options) and walks you through connecting **your own** account.
+1. **Connect:** finds how you can authenticate (the API key from the public OpenAPI spec, plus the web login page and its options) and walks you through connecting **your own** account. Each product you detect is one connection; Brevo is the one this was built on.
 2. **Explore catalog:** discovers business actions:
    - **public:** every operation in the product's published OpenAPI spec (Brevo: 14 specs, 315 operations), plus what its published Postman collection documents and the specs leave out (Brevo: 21 more, mostly the Reseller API), for 336 public actions
-   - **private:** requests the signed-in web app makes that the public API doesn't document. They come from a read-only crawl of the app, plus a guided "record a flow" mode where you do real tasks in a browser window. Captured requests are templated, grouped, and labelled by Claude as business actions.
+   - **private:** requests the signed-in web app makes that the public API doesn't document. We captured them beforehand (a read-only crawl, a guided recording and a Claude explorer, all in our own account), templated and grouped them, and Claude labelled them as business actions; each one keeps its redacted capture. A reviewer does not explore: **Run discovery** needs no sign-in. It reads the public spec, then the web app's **public JavaScript** (93 files) for the internal API hosts it calls (65), and cross-checks every captured private action against them (`catalog/brevo/js-discovery.json`, 30 of 32 hosts named).
    - **both:** a captured request that Claude matched to the documented operation with the same effect
 3. **Chat:** a fresh Claude agent per chat finds and runs actions through three catalog tools. Private actions run as **plain HTTP** with your session's cookies and the header recipe learned from the capture. Nothing clicks through the UI at execution time. Each call is saved as replay evidence, and writes are verified by a later read.
 
@@ -28,21 +28,26 @@ The app has no sign-in of its own: it is meant to run on the reviewer's own mach
 
 The UI is the brief's three parts as three steps: **1 Connect**, **2 Explore catalog**, **3 Ask the agent**. Each step shows ✓ done, ⚠ needs attention or · to do, and the app opens on the first step that is not done.
 
-Optional: `PRODUCT_URL` and `PRODUCT_API_KEY` in `.env` connect the product on start (Detect runs and the key is checked and stored). The web session still needs **Open login window**.
+Optional: `PRODUCT_URL` and `PRODUCT_API_KEY` in `.env` connect the product on start (Detect runs and the key is checked and stored). Running private actions still needs **Sign in**.
+
+### Assumptions
+
+- Brief 04 asks "Can we sign in…": we read it as signing in to **your own Brevo account** through the app (step 1). The app has no accounts of its own; it runs on the reviewer's machine, on 127.0.0.1 only.
+- Private actions are discovered once by us and shipped in the catalog with their captures. Brevo's internal APIs accept only the signed-in session cookie (measured on 2026-12-19: 200 with it, 403 without it, 403 with the API key), so running one needs you to sign in; discovering them again does not.
 
 ### Walkthrough
 
-1. **Connect:** enter `https://www.brevo.com` and click **Detect auth methods**. The app finds Brevo's OpenAPI specs (via `developers.brevo.com/llms.txt`) and the login page (`login.brevo.com`: password, Google, Apple, SAML), and adds the 315 public actions to the catalog.
-   - **API key (public actions):** in Brevo, go to *Settings → SMTP & API → API Keys → Generate a new API key*, then paste it in the card. It is checked with a parameter-free read call, then stored **encrypted** in `data/vault.enc` (AES-256-GCM, key = `APP_SECRET`). The UI never gets it back. If Brevo answers "unrecognised IP address", approve your IP under *Security → Authorised IPs*.
-   - **Web session (private actions):** click **Open login window**, sign in yourself (2FA and captchas are fine), wait for the dashboard, then click **I'm signed in**. Cookies and localStorage are stored encrypted in the same vault.
-2. **Explore catalog:** click **Run discovery** for the public spec, a read-only crawl and Claude labelling, and follow the phases and live log. Then click **● Record a flow**, do a few real tasks in the window that opens (create a list, create a segment, duplicate a campaign draft, rename a template, change a setting), and click **■ Stop**. Filter by visibility (public / private / both) and replay status. Click an action to see its bindings, input schema, **captures** (redacted request/response) and **replay runs**.
+1. **Connect:** click **+ Add a product** (open by default the first time), enter `https://www.brevo.com` and click **Detect auth methods**. The app finds Brevo's OpenAPI specs (via `developers.brevo.com/llms.txt`) and the login page (`login.brevo.com`: password, Google, Apple, SAML), adds the 315 public actions to the catalog, and lists Brevo under **Connections** with the state of each door. Below it, the ways to connect are numbered and say where each was found.
+   - **API key (public actions):** in Brevo, go to *Settings → SMTP & API → API Keys → Generate a new API key*, then paste it in the card. It is checked with a parameter-free read call, then stored **encrypted** in `data/vault.enc` (AES-256-GCM, key = `APP_SECRET`). The UI never gets it back. The app tests the saved key on each visit: if Brevo blocks this machine's IP (*"Blocked: unrecognised IP address"*), the card shows the IP, a link to *Security → Authorised IPs* and **I approved it, check again**. Home IPv6 addresses change often; turning IP blocking off there avoids approving each one.
+   - **Sign in (to run private actions):** click **Sign in**, sign in yourself in the window that opens (2FA and captchas are fine), wait for the dashboard, then click **I'm signed in**. Cookies and localStorage are stored encrypted in the same vault.
+2. **Explore catalog:** click **Run discovery** and follow the phases (public → javascript → save) and the live log: one line per captured private action, ✓ when its host is named in Brevo's public JavaScript. It needs no sign-in and no model; **Refresh public API** re-reads only the spec. Filter by visibility (public / private / both) and replay status. Click an action to see its bindings, input schema, **captures** (redacted request/response) and **replay runs**.
 3. **Ask the agent:** click **New chat (fresh agent)** and ask in plain language. For example: *"Create a contact for Eduardo (eduardo@example.com) and add him to the Newsletter list."* Tool cards show every request and response. A green "verified" chip appears when a write is confirmed by a later read of the same resource: a create by the new id (or a distinctive value it sent) in the read, an update by its new values, a delete by a lookup of the item that answers 404 or no longer contains it. Deletes and sends wait for your approval, and so does any HTTP DELETE request or action whose verb is "other" (a private action's verb comes from Claude's label, so the request method is checked too). Public operations that delete through POST (`deleteHardbounces`, `.../remove`) are catalogued as deletes.
 
 ## Where the data lives
 
 - `data/vault.enc`: the Brevo API key and web session, encrypted
 - `data/activity.jsonl`: the actions the agent ran (action, binding and outcome; no params or results), shown beside the chat
-- `data/workspace.json`: the product and the connection methods found by Detect
+- `data/workspace.json`: every connection (product URL and the methods Detect found) and which one is current
 - `data/discovery-last-<product>.json`: the last discovery's log, shown on step 2
 
 `data/` is gitignored.
@@ -180,9 +185,9 @@ cd python && uv run pytest -q   # 215 Python tests
 
 - Brevo's tracker API (`in-automate.brevo.com`: identify, track event/page/link) is in the Postman collection but not in the catalog: it takes a separate "ma-key" that the Connect page does not collect. Postman-only actions have no documented required fields (a collection shows examples, not a schema), so the agent learns them from `VALIDATION`/HTTP 400 answers.
 - **Writes only come from recording.** The crawler only navigates. Private create/update/delete actions come from the guided recording. Next: an LLM explorer that opens "create" forms and submits them with `mc-test-` data in a sandbox account.
-- **Endpoints that were never triggered are missed.** Mining the SPA's JavaScript bundles for API path strings would list endpoints that were never triggered. They would show as "uncaptured candidates" and need a capture before they count.
+- **Endpoints that were never triggered are missed.** The public JavaScript read finds the internal API hosts (65) but not yet their paths: Brevo's per-product bundles load from a manifest the read does not follow. `catalog/brevo/app-map.md` lists the calls each app page makes, mapped by hand in a signed-in browser; turning those into catalog actions needs a capture each.
 - **Session lifetime:** expired sessions are detected (`SESSION_EXPIRED`) but not refreshed automatically. Reconnect on the Connect page.
-- **OAuth** is detected but not implemented (the API key covers public actions).
+- **OAuth** is detected but not implemented or shown (the API key covers public actions).
 - **One user, one machine:** the vault, chats and jobs are local and in memory. There is no multi-tenant auth.
 - **Numeric contact attributes fail validation.** Brevo's `attributes` schema is a `oneOf` of number, integer, string,
   boolean and array. With Ajv's type conversion, `30` or `true` matches several branches and is rejected as `VALIDATION`.

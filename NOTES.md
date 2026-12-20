@@ -96,12 +96,17 @@ These are raw facts for writing the email yourself; the brief asks for that expl
 - Python: Ruling: `cleanup` never targets `user-N@example.com`, because redaction turns real emails into that form in evidence files — cost if wrong: a real test address of that form is never cleaned.
 - Python: Ruling: `search_catalog` in Python uses word scoring. Words in an action's name count most, then its id, then the resource and tags, then the description. It is pinned by a test on four everyday queries — cost if wrong: the agent needs a second phrasing, which its prompt already asks for.
 
-## Users and roles
+## Users and roles (removed 2026-12-19)
 
-- Added: first-run admin setup, one-time invite links (`/invite#<token>`, 72 h), `admin` and `agent` roles, a route permission table (`server/auth/permissions.ts`) tested route by route, chats owned by whoever started them, agent delete and send blocked before they run (shown as blocked on the Dashboard), a Dashboard with activity in `data/activity.jsonl` (no params or results), `data/users.json` with scrypt hashes, in-memory sessions, and the team product in `data/workspace.json`.
-- Also on this branch: `.env` `PRODUCT_URL` / `PRODUCT_API_KEY` run Detect and store the key on start; the API-key check tries several reads so a plan-gated 403 does not reject a valid key.
-- Tests: 304 passing in 41 files (`npm test`).
-- Browser walkthrough passed on 2026-12-19: setup, invite, agent limited to Chat and Dashboard, agent delete blocked before it runs, deactivate ends the session, last-admin guard, restart leads to login.
+- Built, then removed the same day at the user's call: the app runs on the reviewer's own machine, so it has no sign-in, users or roles (`cce18df`). "Sign in" in brief 04 is read as signing in to the reviewer's own Brevo account.
+
+## Last day (2026-12-19 evening)
+
+- Internal APIs accept only the session cookie: `contacts-api-v2.brevo.com/lists/get-lists` answered 200 with cookies and 403 without, in a signed-in Chrome; `crm-backend-api.brevo.com/crm/backend/companies` 403 without; the API key 403 (header and Bearer).
+- Public JavaScript read (no login): 93 files, 65 internal API hosts, 30 of 32 private actions call a host named there (the 2 misses, `agent-insight` and `marketing-notification`, have no api-like word in the host). Python `brevo-catalog discover-js` and the app's discovery job write the same `js-discovery.json`, byte for byte.
+- `catalog/brevo/app-map.md`: internal calls per app page, mapped read-only in the user's signed-in Chrome (28 menu routes visited, no clicks on create/send/delete).
+- Saved session: refused within 9–10 s of "I'm signed in", by Node and by a fresh browser loading it, with and without Brevo open in other browsers (20:31 test, signed out of Chrome first).
+- Connect: connections list (`/api/connections`), API key tested on each visit with the blocked IP shown.
 
 ## Live run (2026-12-19)
 
