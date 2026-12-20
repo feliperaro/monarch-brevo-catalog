@@ -34,7 +34,8 @@ test("the catalog filters say what they filter", async () => {
   const { CatalogPage } = await import("../../web/src/pages/Catalog");
   const html = renderToStaticMarkup(createElement(CatalogPage, { product: "brevo", productUrl: "https://www.brevo.com", status: null }));
   expect(html).toMatch(/<label[^>]*>Visibility\s*<select/);
-  expect(html).toMatch(/<label[^>]*>Replay\s*<select/);
+  expect(html).toMatch(/<label[^>]*>Tested\s*<select/);
+  expect(html).toContain(">Not yet</option>");
 });
 
 test("a job's end reloads the catalog once and refreshes the steps", async () => {
@@ -71,4 +72,31 @@ test("the log starts closed, live or stored, behind Show log", async () => {
   const stored = renderToStaticMarkup(createElement(LogDetails, { entries: [], stored: { kind: "discovery", finished: true } }));
   expect(stored).toMatch(/^<details>/);
   expect(stored).toContain("Log of the last discovery");
+});
+
+test("the actions table has three columns: Action, Visibility, Tested", async () => {
+  (globalThis as any).localStorage = { getItem: () => null, setItem: () => {} };
+  const { CatalogPage } = await import("../../web/src/pages/Catalog");
+  const html = renderToStaticMarkup(createElement(CatalogPage, { product: "brevo", productUrl: "https://www.brevo.com", status: null }));
+  expect(html).toContain("<thead><tr><th>Action</th><th>Visibility</th><th>Tested</th></tr></thead>");
+});
+
+test("a row is the name with resource · verb under it, the visibility, and whether it was tested", async () => {
+  const { ActionRow } = await import("../../web/src/pages/Catalog");
+  const { action } = await import("../fixtures/actions");
+  const a = { ...action({ id: "account.getCredits", name: "Get account plan credits and usage", verb: "read", resource: "account", visibility: "private" }), discoveredBy: "explorer" };
+  const html = renderToStaticMarkup(createElement("table", null, createElement("tbody", null, createElement(ActionRow, { a: a as any, selected: false, onSelect: () => {} }))));
+  expect(html.match(/<td/g)).toHaveLength(3);
+  expect(html).toContain("Get account plan credits and usage");
+  expect(html).toContain("account · read");
+  expect(html).not.toContain("account.getCredits");
+  expect(html).not.toMatch(/explorer/i);
+});
+
+test("Tested says Verified, Not yet or Failed; a both action says it per binding", async () => {
+  const { testedLabel, RepStatus } = await import("../../web/src/pages/Catalog");
+  expect(["verified", "untested", "failed"].map(testedLabel)).toEqual(["✓ Verified", "Not yet", "Failed"]);
+  const both = renderToStaticMarkup(createElement(RepStatus, { a: { visibility: "both", replay: { status: "verified", byBinding: { public: "verified" } } } }));
+  expect(both).toContain("Public: ✓ Verified");
+  expect(both).toContain("Private: Not yet");
 });

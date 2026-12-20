@@ -124,17 +124,13 @@ export function CatalogPage({ product, productUrl, status, active = true, refres
         <span className="muted">{catalog?.actions.length ?? 0} actions: {counts.public} public · {counts.private} private · {counts.both} both · {counts.verified} verified by a fresh agent</span>
         <input className="grow" placeholder="search…" value={q} onChange={(e) => setQ(e.target.value)} />
         <label className="filter">Visibility <select value={vis} onChange={(e) => setVis(e.target.value as any)}>{["all", "public", "private", "both"].map((v) => <option key={v}>{v}</option>)}</select></label>
-        <label className="filter">Replay <select value={rep} onChange={(e) => setRep(e.target.value as any)}>{["all", "verified", "untested", "failed"].map((v) => <option key={v}>{v}</option>)}</select></label>
+        <label className="filter">Tested <select value={rep} onChange={(e) => setRep(e.target.value as any)}>{["all", "verified", "untested", "failed"].map((v) => <option key={v} value={v}>{v === "all" ? "all" : testedLabel(v)}</option>)}</select></label>
       </div>
       <div className="split">
         <table className="actions">
-          <thead><tr><th>Action</th><th>Resource</th><th>Verb</th><th>Visibility</th><th>Replay</th></tr></thead>
-          <tbody>{pg.rows.map((a) => (
-            <tr key={a.id} onClick={() => setSelected(a)} className={selected?.id === a.id ? "sel" : ""}>
-              <td><div>{a.name}</div><div className="muted mono small">{a.id}</div></td><td>{a.resource}</td><td>{a.verb}</td>
-              <td><Badge v={a.visibility} />{a.discoveredBy && a.discoveredBy !== "crawl" ? <span className="badge found-by" title="who found the private request">{a.discoveredBy}</span> : null}</td><td><RepStatus a={a} /></td>
-            </tr>))}</tbody>
-          <tfoot><tr><td colSpan={5}><Pager pg={pg} setPage={setPage} pageSize={pageSize} setPageSize={setPageSize} /></td></tr></tfoot>
+          <thead><tr><th>Action</th><th>Visibility</th><th>Tested</th></tr></thead>
+          <tbody>{pg.rows.map((a) => <ActionRow key={a.id} a={a} selected={selected?.id === a.id} onSelect={() => setSelected(a)} />)}</tbody>
+          <tfoot><tr><td colSpan={3}><Pager pg={pg} setPage={setPage} pageSize={pageSize} setPageSize={setPageSize} /></td></tr></tfoot>
         </table>
         {selected && <Detail product={product} a={selected} onClose={() => setSelected(null)} />}
       </div>
@@ -177,7 +173,7 @@ function Detail({ product, a, onClose }: { product: string; a: Action; onClose: 
   return (
     <aside className="detail">
       <div className="row"><h3 className="grow">{a.name}</h3><button onClick={onClose}>×</button></div>
-      <p className="mono small">{a.id} · <Badge v={a.visibility} /> · {a.verb}{a.discoveredBy ? ` · found by ${a.discoveredBy}` : ""}</p>
+      <p className="mono small">{a.id} · <Badge v={a.visibility} /> · {a.verb}{a.discoveredBy ? ` · ${FOUND_BY[a.discoveredBy] ?? `found by ${a.discoveredBy}`}` : ""}</p>
       <Description text={a.description} />
       {a.bindings.map((b) => (
         <div key={b.kind} className="binding">
@@ -189,10 +185,10 @@ function Detail({ product, a, onClose }: { product: string; a: Action; onClose: 
           <details><summary>input schema</summary><pre>{JSON.stringify(b.inputSchema, null, 2)}</pre></details>
         </div>
       ))}
-      <h4>Replays ({a.replay.runs.length})</h4>
+      <h4>Agent runs ({a.replay.runs.length})</h4>
       {a.replay.runs.length === 0 ? <p className="muted">Not run by an agent yet.</p> : (
         <ul className="runs">{a.replay.runs.map((r) => (
-          <li key={r.runId}><button className="small" onClick={async () => setShown({ title: `Replay ${r.runId}`, data: await api.replay(product, r.runId) })}>{r.at.slice(0, 19).replace("T", " ")}</button>{" "}{r.binding ? <span className="muted">{r.binding} · </span> : null}
+          <li key={r.runId}><button className="small" onClick={async () => setShown({ title: `Run ${r.runId}`, data: await api.replay(product, r.runId) })}>{r.at.slice(0, 19).replace("T", " ")}</button>{" "}{r.binding ? <span className="muted">{r.binding} · </span> : null}
             {r.ok ? "ok" : "failed"}{r.verified ? " · verified ✓" : ""}{r.freshAgent ? " · fresh agent" : ""}</li>))}</ul>
       )}
       {shown && <><h4>{shown.title}</h4>{"verifiedBy" in shown.data && shown.data.verifiedBy && (
@@ -201,9 +197,27 @@ function Detail({ product, a, onClose }: { product: string; a: Action; onClose: 
   );
 }
 
-/** Overall replay status; for "both" actions, one chip per binding so a public-only replay isn't read as a private one. */
-function RepStatus({ a }: { a: any }) {
+/** Whether a fresh agent ran the action and a later read confirmed it. */
+export function testedLabel(status: string): string {
+  return status === "verified" ? "✓ Verified" : status === "failed" ? "Failed" : "Not yet";
+}
+
+const FOUND_BY: Record<string, string> = { explorer: "found by the agent exploring the app", recording: "found in a recording", crawl: "found by the crawl" };
+
+/** One line of the actions table: the name with resource · verb under it, the visibility, and whether it was tested. */
+export function ActionRow({ a, selected, onSelect }: { a: Action; selected: boolean; onSelect: () => void }) {
+  return (
+    <tr onClick={onSelect} className={selected ? "sel" : ""}>
+      <td><div>{a.name}</div><div className="muted small">{a.resource} · {a.verb}</div></td>
+      <td><Badge v={a.visibility} /></td>
+      <td><RepStatus a={a} /></td>
+    </tr>
+  );
+}
+
+/** Tested; for "both" actions, one chip per binding so a public-only run isn't read as a private one. */
+export function RepStatus({ a }: { a: any }) {
   const by = a.replay.byBinding ?? {};
-  if (a.visibility !== "both") return <span className={`rep ${a.replay.status}`}>{a.replay.status}</span>;
-  return <>{(["public", "private"] as const).map((k) => <span key={k} className={`rep ${by[k] ?? "untested"}`} title={`${k} binding`}>{k[0].toUpperCase()}: {by[k] ?? "untested"}</span>)}</>;
+  if (a.visibility !== "both") return <span className={`rep ${a.replay.status}`}>{testedLabel(a.replay.status)}</span>;
+  return <>{(["public", "private"] as const).map((k) => <span key={k} className={`rep ${by[k] ?? "untested"}`} title={`${k} binding`}>{k === "public" ? "Public" : "Private"}: {testedLabel(by[k] ?? "untested")}</span>)}</>;
 }
