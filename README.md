@@ -24,8 +24,9 @@ Open <http://127.0.0.1:5173> and follow the three steps:
 
 1. **Connect:** enter `https://www.brevo.com` and click **Detect auth methods**.
    - Paste a Brevo API key (Brevo → SMTP & API → API keys) and click **Save**.
-     If Brevo blocks this machine's IP, Connect names the address. Approve it
-     under Security → Authorised IPs, or turn IP blocking off, then save again.
+     If Brevo blocks this machine's IP, Connect names the address. Click
+     **Open Authorised IPs**, approve it there (or turn IP blocking off), then
+     click **I approved it, save again**.
    - To run private actions, click **Sign in** and sign in to your account in
      the window that opens. Brevo may ask you to confirm the new device by
      email. Wait for the dashboard, then click **I'm signed in**.
@@ -133,10 +134,10 @@ The agent runs on the Claude API through `@anthropic-ai/sdk`.
 ## Development checks
 
 ```bash
-npm test                          # 346 tests
+npm test                          # 367 tests
 npm run typecheck
 npm run check:secrets             # scans catalog/ for keys and the vault's real values
-cd python && uv run pytest -q     # 240 tests (needs uv and Python 3.12+)
+cd python && uv run pytest -q     # 241 tests (needs uv and Python 3.12+)
 ```
 
 `npm start` builds the production UI and serves the app at
@@ -187,9 +188,10 @@ Inside the container, the model needs `ANTHROPIC_API_KEY` in `.env`. An
 - **Sessions:** web sessions are not refreshed automatically. Sign in again
   after one expires. Any 403 from a private host reads as an expired session.
 - **OAuth** is detected, but public actions cannot run with it.
-- **The "verified" mark** needs a later read of the same resource. A write
-  checked through a related read stays unverified even when the result is
-  right, for example a duplicated list followed by `contacts.getLists`.
+- **The "verified" mark:** a write counts as verified only when a later read
+  of the same resource returns it. The two live duplicate runs (before the
+  resource fix) stay unverified in the catalog; a new fresh-agent run is
+  needed to record the proof (needs Anthropic credit).
 - **Not replayed by a fresh agent:**
   - `contacts.countMatching`, `contacts.query` and `segments.count`: private
     reads sent as POST.
