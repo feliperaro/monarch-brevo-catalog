@@ -70,7 +70,7 @@ pre { font-family: var(--mono); background: var(--ink); color: #e8e6df; padding:
 .viewer { margin: 10px 0; border: 1px solid var(--line-2); border-radius: 0; padding: 8px; background: var(--paper); }
 .viewer iframe { width: 100%; aspect-ratio: 1366 / 900; border: 0; background: #111; }
 
-.note .row { margin-top: 6px; } form.row { margin: 12px 0; } .note { margin: 12px 0; }
+.note code { overflow-wrap: anywhere; } .note .row { margin-top: 6px; } form.row { margin: 12px 0; } .note { margin: 12px 0; }
 
 /* Catalog pager */
 .pager { gap: 8px; align-items: center; padding: 6px 0; }

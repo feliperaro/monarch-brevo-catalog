@@ -17,10 +17,26 @@ export type Dashboard = {
 export type Workspace = { product: string; productUrl: string; methods?: AuthMethod[] } | { product: null };
 export type Connection = { product: string; productUrl: string; methods?: AuthMethod[]; current: boolean; status: Status; catalog: { public: number; private: number; both: number } };
 
+/** A refused request: the message the server gave, plus its whole JSON body (e.g. `ip` on Brevo's IP block). */
+export class ApiError extends Error {
+  status: number;
+  body: Record<string, unknown>;
+  constructor(message: string, status: number, body: Record<string, unknown>) {
+    super(message);
+    this.status = status;
+    this.body = body;
+  }
+}
+
+/** The address the server says the product blocked, when a refusal names one. */
+export function blockedIpOf(e: unknown): string | undefined {
+  return e instanceof ApiError && typeof e.body.ip === "string" ? e.body.ip : undefined;
+}
+
 async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`);
+  if (!r.ok) throw new ApiError(j.error ?? `HTTP ${r.status}`, r.status, j);
   return j as T;
 }
 

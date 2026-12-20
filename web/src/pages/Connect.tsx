@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type AuthMethod, type Connection, type Status } from "../api";
+import { api, blockedIpOf, type AuthMethod, type Connection, type Status } from "../api";
 import { connectionSummary, displayName, methodSource } from "../connections";
 import { Viewer } from "../Viewer";
 import { sessionState } from "../sessionState";
@@ -117,18 +117,34 @@ export function ConnectionList({ connections, onSelect }: { connections: Connect
   );
 }
 
+/** Brevo blocks API calls from addresses not on the account's list: name this one and let the user retry once approved. */
+export function IpApprovalPanel({ ip, retryLabel, onRetry }: { ip: string; retryLabel: string; onRetry: () => void }) {
+  return (
+    <div className="note">
+      Approve this IP in Brevo: <code>{ip}</code>
+      <div className="row"><a className="button primary" href="https://app.brevo.com/security/authorised_ips" target="_blank" rel="noreferrer">Open Authorised IPs ↗</a>
+        <button onClick={onRetry}>{retryLabel}</button></div>
+      <p className="muted small">Brevo checks the IP of every API call. Home connections change IPv6 addresses often; you can also turn IP blocking off on that page.</p>
+    </div>
+  );
+}
+
 function ApiKeyCard({ m, product, status, refresh }: { m: Extract<AuthMethod, { kind: "apiKey" }>; product: string; status: Status | null; refresh: () => Promise<void> }) {
   const [key, setKey] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const [blocked, setBlocked] = useState<string | null>(null);
   const save = async () => {
     setErr(""); setMsg("");
     try {
       const r = await api.saveApiKey(product, key);
-      setKey("");
+      setKey(""); setBlocked(null);
       setMsg(r.validatedWith ? `Saved and checked with “${r.validatedWith}”.${r.note ? " " + r.note : ""}` : r.note ?? "Saved.");
       await refresh();
-    } catch (e) { setErr((e as Error).message); }
+    } catch (e) {
+      const ip = blockedIpOf(e);
+      if (ip) setBlocked(ip); else { setBlocked(null); setErr((e as Error).message); }
+    }
   };
   return (
     <div className="card">
@@ -142,12 +158,8 @@ function ApiKeyCard({ m, product, status, refresh }: { m: Extract<AuthMethod, { 
             : <span className="ok-text grow">✓ API key saved (encrypted){status.apiKeyCheck?.ok ? " and working" : ""}</span>}
             <button onClick={async () => { await api.forget(product, "apiKey"); refresh(); }}>Forget</button></div>
           {status.apiKeyCheck?.ok === false && status.apiKeyCheck.ip && (
-            <div className="note">
-              Approve this IP in Brevo: <code>{status.apiKeyCheck.ip}</code>
-              <div className="row"><a className="button primary" href="https://app.brevo.com/security/authorised_ips" target="_blank" rel="noreferrer">Open Authorised IPs ↗</a>
-                <button onClick={async () => { await api.status(product, true).catch(() => null); refresh(); }}>I approved it, check again</button></div>
-              <p className="muted small">Brevo checks the IP of every API call. Home connections change IPv6 addresses often; you can also turn IP blocking off on that page.</p>
-            </div>
+            <IpApprovalPanel ip={status.apiKeyCheck.ip} retryLabel="I approved it, check again"
+              onRetry={async () => { await api.status(product, true).catch(() => null); refresh(); }} />
           )}
           {status.apiKeyCheck?.ok === false && !status.apiKeyCheck.ip && <p className="error small">{status.apiKeyCheck.reason}</p>}
         </>
@@ -157,6 +169,10 @@ function ApiKeyCard({ m, product, status, refresh }: { m: Extract<AuthMethod, { 
           <button className="primary" onClick={save} disabled={!key}>Save</button>
         </div>
       )}
+      {blocked && !status?.apiKey && <>
+        <p className="error">⚠ {displayName(product)} refused the key from this machine's address.</p>
+        <IpApprovalPanel ip={blocked} retryLabel="I approved it, save again" onRetry={save} />
+      </>}
       {msg && <p className="ok-text">{msg}</p>}
       {err && <p className="error">{err}</p>}
     </div>
