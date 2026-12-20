@@ -34,7 +34,7 @@ Open <http://127.0.0.1:5173> and follow the three steps:
    the actions labelled public, private or both, with their inputs, captures
    and replay status. The shipped catalog can be browsed straight away; the
    step turns ✓ once a discovery run finishes on your machine.
-3. **Ask the agent:** click **New chat (fresh agent)** and ask in plain
+3. **Ask the agent:** click **New chat** and ask in plain
    language, for example *"Duplicate one of my contact lists as mc-test-copy, then
    show me it exists."* Brevo's public API cannot duplicate a list, so the agent
    runs the private action. Deletes, sends and unclear actions wait for your
