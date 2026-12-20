@@ -115,7 +115,13 @@ a.button.primary:hover { background: var(--accent-deep); }
 .connection-body:empty { display: none; }
 .connection-body .note { margin: 14px 0 0; }
 .connection-body .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; }
-@media (max-width: 800px) { .connection-body .cards { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .connection-body .cards { grid-template-columns: minmax(0, 1fr); } }
+/* A phone (390px): the three step names stay on one line each, and the URL box gets its own line above Detect. */
+@media (max-width: 480px) { h2 { font-size: 28px; } .chat > .row:first-child { flex-wrap: wrap; } .chat > .row:first-child h2 { flex-basis: 100%; } .connection-body { padding: 0 12px 12px; } .connection-body .row input { min-width: 0; } .step { padding: 8px 6px; font-size: 13px; white-space: nowrap; } .add-product .row { flex-wrap: wrap; } .add-product .row input { flex-basis: 100%; } }
+/* Narrow screens: the open action's detail goes above the table instead of beside it. */
+@media (max-width: 800px) { .split:has(.detail) { grid-template-columns: minmax(0, 1fr); } .detail { position: static; max-height: none; order: -1; } }
+/* A phone: the table keeps Action, Visibility and Replay; long ids wrap. */
+@media (max-width: 480px) { table.actions th:nth-child(2), table.actions td:nth-child(2), table.actions th:nth-child(3), table.actions td:nth-child(3) { display: none; } table.actions .mono { overflow-wrap: anywhere; } .filters input { flex-basis: 100%; } }
 .conn-name { font-family: var(--serif); font-size: 20px; }
 .conn-state { text-align: right; color: var(--accent); font-family: var(--mono); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
 .door { font-size: 13px; white-space: nowrap; } .door.done { color: var(--accent); } .door.attention { color: var(--bronze); } .door.todo { color: var(--muted); }
