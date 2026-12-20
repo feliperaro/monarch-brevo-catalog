@@ -16,14 +16,21 @@ export function currentStep(events: DiscoveryEvent[]): string | null {
   return p?.message ?? null;
 }
 
-/** The step-by-step log, closed by default: the phases, the bar and the current step already say where the run is. */
+const isWarning = (e: DiscoveryEvent) => (e.type === "log" && e.level === "warn") || (e.type === "progress" && /^(blocked|refused):/.test(e.message));
+const LogLine = ({ e }: { e: DiscoveryEvent }) =>
+  e.type === "action" ? <>➕ <b>{e.name}</b> <Badge v={e.visibility} /></> : e.type === "progress" ? <><span className="muted">[{e.phase}]</span> {e.message}</> : e.type === "log" ? <>{e.message}</> : null;
+
+/** The step-by-step log, closed by default: the phases, the bar and the current step already say where the run is. Warnings stay on screen above it. */
 export function LogDetails({ entries, stored }: { entries: DiscoveryEvent[]; stored: { kind?: string; startedAt?: string; finished?: boolean } | null }) {
+  const warnings = entries.filter(isWarning);
+  const count = warnings.length ? ` (${warnings.length} warning${warnings.length === 1 ? "" : "s"})` : "";
   return (
-    <details><summary>{stored ? <>Log of the last {stored.kind ?? "run"}{stored.startedAt ? ` (${new Date(stored.startedAt).toLocaleString()})` : ""}{stored.finished ? "" : ": did not finish (the server restarted)"}</> : "Show log"}</summary>
-      <ul className="log">{entries.map((e, i) => <li key={i} className={(e.type === "log" && e.level === "warn") || (e.type === "progress" && /^(blocked|refused):/.test(e.message)) ? "warn" : ""}>
-        {e.type === "action" ? <>➕ <b>{e.name}</b> <Badge v={e.visibility} /></> : e.type === "progress" ? <><span className="muted">[{e.phase}]</span> {e.message}</> : e.type === "log" ? e.message : null}
-      </li>)}</ul>
-    </details>
+    <>
+      {warnings.length > 0 && <ul className="log">{warnings.map((e, i) => <li key={i} className="warn"><LogLine e={e} /></li>)}</ul>}
+      <details><summary>{stored ? <>Log of the last {stored.kind ?? "run"}{stored.startedAt ? ` (${new Date(stored.startedAt).toLocaleString()})` : ""}{stored.finished ? "" : ": did not finish (the server restarted)"}{count}</> : `Show log${count}`}</summary>
+        <ul className="log">{entries.map((e, i) => <li key={i} className={isWarning(e) ? "warn" : ""}><LogLine e={e} /></li>)}</ul>
+      </details>
+    </>
   );
 }
 
