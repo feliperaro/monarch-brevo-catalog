@@ -37,7 +37,7 @@ export function Connect({ productUrl, setProductUrl, product, setProduct, status
       setProduct(r.product);
       setMethods(r.methods);
       setAdding(false);
-      setInfo(r.publicActions ? `Found ${r.specUrls.length} OpenAPI spec(s): ${r.publicActions} public actions added to the catalog.` : "No public API spec found.");
+      setInfo(detectedLine(r));
       await loadConnections();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
@@ -55,6 +55,7 @@ export function Connect({ productUrl, setProductUrl, product, setProduct, status
   return (
     <section>
       <h2>Connect an account</h2>
+      {none && <Intro />}
       <div className="row connections-head">
         <h3 className="grow">Connections</h3>
         {!none && !adding && <button onClick={() => setAdding(true)}>+ Add a product</button>}
@@ -84,6 +85,18 @@ export function Connect({ productUrl, setProductUrl, product, setProduct, status
       {err && <p className="error">{err}</p>}
     </section>
   );
+}
+
+/** What Detect read, in discovery's own words: the specs' documented operations, not the catalog's total. */
+export function detectedLine(r: { specUrls: string[]; publicActions: number }): string {
+  if (!r.publicActions) return "No public API spec found.";
+  const n = r.specUrls.length;
+  return `Found ${n} OpenAPI spec${n === 1 ? "" : "s"} with ${r.publicActions} documented operations.`;
+}
+
+/** The first screen's one line: what the three steps are. */
+export function Intro() {
+  return <p className="note">Connect a product, explore what it can do, then ask the agent to do it.</p>;
 }
 
 const MARK = { done: "✓", attention: "⚠", todo: "·" } as const;

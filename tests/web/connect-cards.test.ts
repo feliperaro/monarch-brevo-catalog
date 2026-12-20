@@ -72,3 +72,15 @@ test("while a retry runs the panel says so and cannot be clicked again; a repeat
   expect(panel({ again: true })).toContain("Still blocked. Brevo can take a minute to apply an approval; try again shortly.");
   expect(panel({})).not.toContain("Still blocked");
 });
+
+test("detect names documented operations, not catalog actions", async () => {
+  const { detectedLine } = await import("../../web/src/pages/Connect");
+  expect(detectedLine({ specUrls: Array(15).fill("u"), publicActions: 324 })).toBe("Found 15 OpenAPI specs with 324 documented operations.");
+  expect(detectedLine({ specUrls: ["u"], publicActions: 3 })).toBe("Found 1 OpenAPI spec with 3 documented operations.");
+  expect(detectedLine({ specUrls: [], publicActions: 0 })).toBe("No public API spec found.");
+});
+
+test("the intro names the three steps", async () => {
+  const { Intro } = await import("../../web/src/pages/Connect");
+  expect(renderToStaticMarkup(createElement(Intro))).toContain("Connect a product, explore what it can do, then ask the agent to do it.");
+});
