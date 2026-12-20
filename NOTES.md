@@ -21,26 +21,23 @@ These are raw facts for writing the email yourself; the brief asks for that expl
 11. Python client on branch `python-client` (`python/`, design and plan in `docs/superpowers/`). It is a second program that calls Brevo using only `catalog.json` and the vault, and shares no code with the TS app. It has `run` (scripted, optional verifying read), `agent` (fresh Claude conversation with the same three tools), `suite` (Python twin of `replay:suite`) and `cleanup` (deletes `mc-test-` / `@example.com` test data, each delete approved). To keep the two in step, `npm run export:golden` runs the real TS functions on shared inputs and writes `python/tests/fixtures/golden.json`. It covers 14 request, 8 cookie, 70 validation, 32 verify and 10 redact cases, plus the vault format. Python is tested against it, and `tests/golden.test.ts` fails when the file is stale. An extra one-off check ran Python and TS input checking on every catalog schema with empty, all-`"1"` and all-`true` params: 1008 cases, 0 differences. The golden file showed an existing TS behaviour: Brevo's contact `attributes` `oneOf` rejects numeric and boolean values once Ajv converts types (several branches match). Python keeps the same behaviour.
 
 ## Verified so far (this machine)
-- `npm test`: 152 tests pass (151 + the golden-file check) (vault crypto, catalog merge/replay status, redaction, OpenAPI ingest, auth probe, cookie matching, normalize/clustering/schema inference, header recipes, Playwright crawl of a local site, labelling with a fake model, discovery job, executor error classes, agent loop with a scripted model, HTTP API).
-- `cd python && uv run pytest -q`: 222 Python tests pass (golden parity for requests, cookies, validation, verification, redaction and vault; executor error classes; evidence stored as shapes; `run`, `agent`, `suite`, `cleanup` with a fake model and mock HTTP).
-- Real Brevo, no account needed: spec discovery returns 14 specs / 315 actions with unique ids. The auth probe returns apiKey + oauth2 + webSession(login.brevo.com).
-- UI: headless-Playwright screenshots of Connect / Catalog / Chat against `npm run dev`. Fixed a React crash on the way: current Chromium returns a Promise from `scrollIntoView`, and my effect returned it as the cleanup.
+- 2026-12-20 (branch `live-evidence` at `3fa63b4`): `npx vitest run` 345 passed; `cd python && uv run pytest -q` 240 passed; `npm run typecheck` clean.
+- Cold run 2026-12-20 ~04:30 (a fresh clone with no `.env`, no `data/`, no Anthropic credentials, Node 22.22.1): `npm install`, `npm run setup` (creates `.env` with `APP_SECRET`, `data/`, installs Chromium), tests, typecheck and `check:secrets` all pass; `npm run dev` serves the three steps; Detect on `https://www.brevo.com` took 11.7 s (15 specs, API key + sign-in); Explore catalog shows 371 actions (339 public · 26 private · 6 both, 30 verified); Ask the agent shows how to configure the model; `npm start` serves the built UI on 5174.
+- Docker was not run in the final state (this machine's user has no access to the Docker daemon).
+- Real Brevo, no account needed: spec discovery and the auth probe (API key, OAuth2, login page at `login.brevo.com`).
 
-## Not yet done (needs your accounts)
-- [ ] Anthropic credentials on this machine (`ant auth login` or `ANTHROPIC_API_KEY`): there were none when this was built.
-- [ ] Free Brevo account: save the API key, sign in to the web session.
-- [ ] Full discovery + guided recording on Brevo → private / both actions with captures.
-- [ ] Fresh-agent private action + check in the Brevo UI. Record the runId here: `______`
-- [ ] Brief's prompt (Eduardo → Newsletter) in a fresh chat. runId: `______`
-- [ ] `npm run replay:suite -- --product brevo --writes` → `catalog/brevo/REPLAY_REPORT.md`
-- [ ] Python, from the repo root (evidence lands in `catalog/brevo/replays-python/` + `PYTHON_REPLAY.md`):
-  - `npm run py -- suite --limit 200` (reads);
-  - the Eduardo prompt via `npm run py -- agent "…"`;
-  - one private write via `npm run py -- run … --binding private --verify-with …`;
-  - `npm run py -- cleanup`.
-- [ ] `npm run check:secrets` clean before pushing.
-- [ ] Docker: `docker compose up --build` (needs `sudo apt install docker-compose-v2` and access to the Docker socket; this session had neither, so the image was never built here).
-- [ ] Bedrock: not tested live (no AWS account used). Only checked that `AnthropicBedrockMantle` has `beta.messages.create` and `messages.parse`, the only two calls the app makes (both agent loops are ours) (`tests/llm-types.test.ts`), and that requests drop `fallbacks` there (`tests/llm.test.ts`).
+## Status of the live checklist
+- [x] Anthropic credentials and a free Brevo account: API key saved, signed in through the app (device check passed).
+- [x] Private and both actions with captures: 32 recorded and committed (`catalog/brevo/captures/`).
+- [x] Fresh-agent private action, checked in the Brevo UI: chat `ae0cb8e1`, replay `40ada0c7…` (see "Brief 03 proof" below).
+- [x] Replays: `catalog/brevo/REPLAY_REPORT.md` (25/28 private and both reads) and `REPLAY_REPORT-writes.md` (duplicate repeated; 5 writes not run: no Anthropic credit).
+- [ ] The brief's example prompt (Eduardo → Newsletter) in a fresh chat: not run (no replay mentions it).
+- [ ] Python live runs (`npm run py -- suite|agent|run|cleanup`): not run; `catalog/brevo/replays-python/` does not exist. Python is proven by its tests and the golden file only.
+
+## Final review (2026-12-20)
+- A fresh reviewer read `75dd842..810d107`: 0 critical, 3 important, 12 minor.
+- Fixed with a failing test first: the saved session kept its browser identity after crawl, recording and explorer writes (`2778843`); the "I'm signed in" button stays during Brevo's device check; an unreadable app shell is an error that keeps `js-discovery.json`; the expired-session text names the real buttons; an IP-block message never shows a word as the address (`a3a0abc`).
+- Left as known gaps: a session saved without identity on a failed page read; an expired approval reaches the model as "declined"; TS/Python JS-read edge cases differ; Cancel can take up to 20 s; a fixed `sec-fetch-site`; leftovers of the removed users feature; the developer's browser user-agent in committed replays.
 
 ## Problems hit and fixes
 - Windows tooling left mixed CRLF/LF line endings. Normalised to LF, with `.gitattributes`.
