@@ -35,10 +35,16 @@ export function blockedIpOf(e: unknown): string | undefined {
   return e instanceof ApiError && typeof e.body.ip === "string" ? e.body.ip : undefined;
 }
 
+/** What a person reads when the app's own server is down or restarting (the dev proxy answers 5xx with no JSON). */
+export const serverDown = (status?: number) =>
+  `The app's server didn't answer${status ? ` (HTTP ${status})` : ""}. Check the terminal running npm run dev, then try again.`;
+
 async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
-  const r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  let r: Response;
+  try { r = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined }); }
+  catch { throw new ApiError(serverDown(), 0, {}); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError(j.error ?? `HTTP ${r.status}`, r.status, j);
+  if (!r.ok) throw new ApiError(j.error ?? (r.status >= 500 && r.status <= 504 ? serverDown(r.status) : `HTTP ${r.status}`), r.status, j);
   return j as T;
 }
 

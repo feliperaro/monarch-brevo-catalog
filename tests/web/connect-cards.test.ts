@@ -18,7 +18,7 @@ test("no JSON, or no address in it, means no blocked IP", async () => {
   const { api, blockedIpOf } = await import("../../web/src/api");
   vi.stubGlobal("fetch", async () => new Response("Bad Gateway", { status: 502 }));
   const down = await api.saveApiKey("brevo", "k").catch((x) => x);
-  expect(down.message).toBe("HTTP 502");
+  expect(down.message).toBe("The app's server didn't answer (HTTP 502). Check the terminal running npm run dev, then try again.");
   expect(blockedIpOf(down)).toBeUndefined();
   vi.stubGlobal("fetch", async () => Response.json({ error: "API key rejected" }, { status: 400 }));
   expect(blockedIpOf(await api.saveApiKey("brevo", "k").catch((x) => x))).toBeUndefined();
@@ -103,4 +103,18 @@ test("a signed-in card shows only its state and Forget", async () => {
   expect(html).not.toContain("app.brevo.com");
   const expired = await render("SessionCard", { m: web, product: "brevo", status: st({ session: { connected: true, alive: false, appOrigin: "https://app.brevo.com" } }) });
   expect(expired).toContain("Session expired");
+});
+
+test("a server that is down or restarting says so, in every request", async () => {
+  const { api } = await import("../../web/src/api");
+  for (const status of [500, 502, 503, 504]) {
+    vi.stubGlobal("fetch", async () => new Response("", { status }));
+    expect((await api.dashboard().catch((x) => x)).message).toBe(`The app's server didn't answer (HTTP ${status}). Check the terminal running npm run dev, then try again.`);
+  }
+  vi.stubGlobal("fetch", async () => { throw new TypeError("Failed to fetch"); });
+  expect((await api.dashboard().catch((x) => x)).message).toBe("The app's server didn't answer. Check the terminal running npm run dev, then try again.");
+  vi.stubGlobal("fetch", async () => Response.json({ error: "discovery failed: spec not found" }, { status: 502 }));
+  expect((await api.dashboard().catch((x) => x)).message).toBe("discovery failed: spec not found");
+  vi.stubGlobal("fetch", async () => new Response("", { status: 404 }));
+  expect((await api.dashboard().catch((x) => x)).message).toBe("HTTP 404");
 });
