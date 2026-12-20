@@ -131,3 +131,12 @@ def test_auth_message_unrecognised_ip_is_one_plain_instruction():
     assert m == ("Blocked: unrecognised IP address. This machine's IP isn't on the account's authorised list yet. "
                  "Approve it at https://app.brevo.com/security/authorised_ips (or turn IP blocking off there), then try again.")
     assert auth_message(401, "Key not found") == "The API key was rejected (401): Key not found. Paste a new key on the Connect page."
+
+
+def test_expired_session_message_names_steps_the_ui_has():
+    """Final review M3: the agent repeats this text to the user."""
+    from brevo_catalog import execute
+    import inspect
+    src = inspect.getsource(execute)
+    assert "On the Connect page, click Forget, then Sign in again, then retry." in src
+    assert "web session" not in src and "Catalog page" not in src

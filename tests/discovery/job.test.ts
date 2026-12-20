@@ -166,3 +166,54 @@ test("cancel during the JavaScript read ends 'cancelled' and writes no js-discov
   expect(job.events.at(-1)).toEqual({ type: "error", message: "cancelled" });
   expect(existsSync(join(store.dir, "js-discovery.json"))).toBe(false);
 });
+
+// Final review I1: every writer of the saved state keeps the browser identity finishLogin saved.
+const identity = { userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/140", platform: "Linux" };
+const savedIdentity = () => JSON.parse(vault.get("brevo:storageState")!).identity;
+
+test("a crawl that refreshes the saved state keeps the signed-in browser identity", async () => {
+  await vault.set("brevo:storageState", JSON.stringify({ ...storageState, identity }));
+  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "crawl" },
+    { ...deps, crawlFn: async (o: any) => { exchanges.forEach(o.onExchange); return { ...storageState }; } });
+  await finished(job);
+  expect(savedIdentity()).toEqual(identity);
+});
+
+test("stopping a recording keeps the signed-in browser identity", async () => {
+  await vault.set("brevo:storageState", JSON.stringify({ ...storageState, identity }));
+  const { job, stop } = await startRecording("brevo", { ...deps, recordFn: async () => ({ stop: async () => ({ ...storageState }) }) } as any);
+  await stop();
+  await finished(job);
+  expect(savedIdentity()).toEqual(identity);
+});
+
+test("an exploration that saves the browser's state keeps the signed-in browser identity", async () => {
+  const { startExploration } = await import("../../server/discovery/job");
+  await vault.set("brevo:storageState", JSON.stringify({ ...storageState, identity }));
+  const job = startExploration({ product: "brevo" }, { ...deps, explore: async () => ({ exchanges, storageState: { ...storageState }, leftovers: [], steps: 1, usage: { input: 1, output: 1 }, stopped: "finished" as const }) });
+  await finished(job);
+  expect(savedIdentity()).toEqual(identity);
+});
+
+// Final review I3: a JavaScript read that cannot load the app shell is an error, not a clean zero.
+test("full discovery whose app shell cannot be fetched ends in an error and keeps the existing js-discovery.json", async () => {
+  const { writeFileSync, mkdirSync } = await import("node:fs");
+  mkdirSync(store.dir, { recursive: true });
+  writeFileSync(join(store.dir, "js-discovery.json"), '{"kept":true}\n');
+  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" },
+    { ...deps, fetchText: async () => { throw new Error("HTTP 403"); } });
+  await finished(job);
+  const last = job.events.at(-1) as any;
+  expect(last.type).toBe("error");
+  expect(last.message).toContain("https://app.brevo.com/");
+  expect(last.message).toContain("HTTP 403");
+  expect(readFileSync(join(store.dir, "js-discovery.json"), "utf8")).toBe('{"kept":true}\n');
+});
+
+test("full discovery warns with the number of JS files it could not fetch", async () => {
+  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "full" },
+    { ...deps, fetchText: async (u: string) => { if (u.endsWith("b.js")) throw new Error("timeout"); return fetchJs(u); } });
+  await finished(job);
+  expect(job.events.at(-1)!.type).toBe("done");
+  expect(job.events.some((e: any) => e.type === "log" && e.level === "warn" && /1 of 2 JS files could not be fetched/.test(e.message))).toBe(true);
+});

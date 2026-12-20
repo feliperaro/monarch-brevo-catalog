@@ -173,7 +173,7 @@ export async function executeAction(
   const apiKey = b.auth.type === "apiKey" ? deps.vault.get(b.auth.ref) : undefined;
   const ssRaw = b.auth.type === "session" ? deps.vault.get(b.auth.ref) : undefined;
   if (b.auth.type === "apiKey" && !apiKey) return { ...base, ok: false, status: 0, request: emptyReq, body: null, error: { code: "NOT_CONNECTED", message: "No API key saved. Add it on the Connect page." } };
-  if (b.auth.type === "session" && !ssRaw) return { ...base, ok: false, status: 0, request: emptyReq, body: null, error: { code: "NOT_CONNECTED", message: "No signed-in session saved. Connect the web session on the Connect page." } };
+  if (b.auth.type === "session" && !ssRaw) return { ...base, ok: false, status: 0, request: emptyReq, body: null, error: { code: "NOT_CONNECTED", message: "No signed-in session saved. Sign in on the Connect page." } };
 
   const { url, init, body: sentBody } = buildRequest(b, params2, { apiKey, storageState: ssRaw ? JSON.parse(ssRaw) : undefined, vault: deps.vault });
   const headerObj: Record<string, string> = {};
@@ -204,7 +204,7 @@ export async function executeAction(
       try { const u = new URL(loc, url); toLogin = (deps.loginHosts ?? []).includes(u.hostname) || LOGIN_PATH.test(u.hostname + u.pathname); } catch { /* ignore */ }
     }
     if (res.status === 401 || res.status === 403 || toLogin || (res.ok && /text\/html/i.test(ct))) {
-      return { ...out, ok: false, body: null, rawBody: null, error: { code: "SESSION_EXPIRED", message: "The signed-in session is no longer valid (the app answered with a login page or 401/403). Reconnect the web session on the Connect page, then retry. If it still fails after reconnecting, run discovery again on the Catalog page so this request's tokens are captured again." } };
+      return { ...out, ok: false, body: null, rawBody: null, error: { code: "SESSION_EXPIRED", message: "The signed-in session is no longer valid (the app answered with a login page or 401/403). On the Connect page, click Forget, then Sign in again, then retry." } };
     }
   } else if (res.status === 401 || res.status === 403) {
     const serverMsg = typeof parsed === "object" && parsed ? (parsed as any).message ?? JSON.stringify(parsed) : String(text).slice(0, 300);

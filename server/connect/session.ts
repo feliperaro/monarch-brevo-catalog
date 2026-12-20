@@ -57,6 +57,12 @@ export function loadStorageState(product: string, vault: Vault): StorageState | 
   return raw ? JSON.parse(raw) : undefined;
 }
 
+/** Writes a browser's state over the saved one, keeping the identity finishLogin read: a raw Playwright state has none. */
+export async function saveStorageState(product: string, vault: Vault, state: StorageState, previous?: StorageState): Promise<void> {
+  const identity = state.identity ?? previous?.identity;
+  await vault.set(refs.storageState(product), JSON.stringify({ ...state, ...(identity ? { identity } : {}) }));
+}
+
 type Pending = { product: string; browser: Browser; context: BrowserContext; page: Page; loginHost: string; loginUrl: string };
 const pending = new Map<string, Pending>();
 
@@ -111,7 +117,7 @@ export async function finishLogin(loginId: string, vault: Vault): Promise<{ appO
   const appPage = p.context.pages().find((x) => x.url() === appUrl);
   const identity = await appPage?.evaluate(() => ({ userAgent: navigator.userAgent, platform: (navigator as any).userAgentData?.platform as string | undefined })).catch(() => undefined);
   const state: StorageState = { ...(await p.context.storageState()), ...(identity?.userAgent ? { identity } : {}) };
-  await vault.set(refs.storageState(p.product), JSON.stringify(state));
+  await saveStorageState(p.product, vault, state);
   await vault.set(refs.appOrigin(p.product), appOrigin);
   pending.delete(loginId);
   await p.browser.close().catch(() => undefined);

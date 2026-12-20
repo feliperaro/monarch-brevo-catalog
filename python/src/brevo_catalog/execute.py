@@ -62,7 +62,7 @@ def execute_action(action: dict, params: dict, *, vault: Vault, prefer: str | No
     if auth["type"] == "apiKey" and not api_key:
         return _fail(b, empty_req, "NOT_CONNECTED", "No API key saved. Add it on the Connect page.")
     if auth["type"] == "session" and not ss_raw:
-        return _fail(b, empty_req, "NOT_CONNECTED", "No signed-in session saved. Connect the web session on the Connect page.")
+        return _fail(b, empty_req, "NOT_CONNECTED", "No signed-in session saved. Sign in on the Connect page.")
 
     built = build_request(b, params2, api_key=api_key, storage_state=json.loads(ss_raw) if ss_raw else None, vault=vault)
     request = {"method": b["method"], "url": redact_url(built.url, known), "headers": redact_headers(built.headers, known)}
@@ -110,7 +110,7 @@ def execute_action(action: dict, params: dict, *, vault: Vault, prefer: str | No
                 pass
         if status in (401, 403) or to_login or (is_ok and re.search("text/html", ct, re.I)):
             out.body = out.raw_body = None
-            out.error = {"code": "SESSION_EXPIRED", "message": "The signed-in session is no longer valid (the app answered with a login page or 401/403). Reconnect the web session on the Connect page, then retry. If it still fails after reconnecting, run discovery again on the Catalog page so this request's tokens are captured again."}
+            out.error = {"code": "SESSION_EXPIRED", "message": "The signed-in session is no longer valid (the app answered with a login page or 401/403). On the Connect page, click Forget, then Sign in again, then retry."}
             return out
     elif status in (401, 403):
         if isinstance(parsed, (dict, list)):

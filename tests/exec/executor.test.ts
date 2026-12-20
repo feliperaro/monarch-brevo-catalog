@@ -168,3 +168,11 @@ test("a private call sends the browser identity saved at sign-in, so Brevo does 
   // a session saved before identities were recorded keeps today's headers
   expect(new Headers(buildRequest(segPrivate, { name: "VIP" }, { storageState, vault }).init.headers).get("user-agent")).toBeNull();
 });
+
+// Final review M3 (re-graded Important): the agent repeats this text, so it must name steps the UI has.
+test("an expired private session tells the user to sign in again on the Connect page, nothing the UI no longer has", async () => {
+  fetchMock.mockResolvedValue(Response.json({ error: "auth_required" }, { status: 403 }));
+  const r = await executeAction(segAction, { name: "x" }, { ...deps, prefer: "private" });
+  expect(r.error?.code).toBe("SESSION_EXPIRED");
+  expect(r.error!.message).toBe("The signed-in session is no longer valid (the app answered with a login page or 401/403). On the Connect page, click Forget, then Sign in again, then retry.");
+});

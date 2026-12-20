@@ -6,7 +6,7 @@ import { CatalogIndex } from "../catalog/search";
 import { containsSecret, expandSecrets, redactExchange, scrubStrings } from "../catalog/redact";
 import type { Vault } from "../vault";
 import type { LlmClient } from "../llm";
-import { loadStorageState, refs, type StorageState } from "../connect/session";
+import { loadStorageState, refs, saveStorageState, type StorageState } from "../connect/session";
 import { findOpenApiSpecs, openApiToActions, type OpenAPIDoc } from "./openapi";
 import { crawl, startGuidedRecording } from "./crawler";
 import { committedUrl, keepTestValues, shapeOf } from "../catalog/shape";
@@ -52,14 +52,15 @@ type Deps = {
   recordFn?: typeof startGuidedRecording;
   findSpecs?: (url: string) => Promise<{ urls: string[]; specs: OpenAPIDoc[] } | null>;
   maxPages?: number;
-  /** Public files only (the JavaScript read): no cookie, no key. Default: fetch with a 20 s timeout, "" when not 200. */
+  /** Public files only (the JavaScript read): no cookie, no key. Default: fetch with a 20 s timeout; throws when not 200. */
   fetchText?: (url: string) => Promise<string>;
 };
 
 const JS_MAX_FILES = 300;
 const defaultFetchText = async (u: string) => {
   const r = await fetch(u, { headers: { "user-agent": "Mozilla/5.0 (catalog discovery)" }, signal: AbortSignal.timeout(20_000) });
-  return r.ok ? r.text() : "";
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.text();
 };
 
 class Cancelled extends Error { constructor() { super("cancelled"); } }
@@ -238,10 +239,11 @@ export function startDiscovery(opts: { product: string; productUrl: string; mode
         onFile: (url, n) => job.emit({ type: "progress", phase: "javascript", done: n, total: JS_MAX_FILES, message: url.split("?")[0] }),
       });
       check(job);
+      if (read.failed.length) job.emit({ type: "log", level: "warn", message: `${read.failed.length} of ${read.files} JS files could not be fetched; hosts only they name are missing: ${read.failed.slice(0, 5).join(", ")}${read.failed.length > 5 ? "…" : ""}` });
       const rows = crosscheck((await deps.store.load()).actions, read.hosts);
       job.emit({ type: "progress", phase: "javascript", done: read.files, total: read.files, message: `${read.files} public JS files → ${Object.keys(read.hosts).length} internal API hosts; ${rows.filter((r) => r.hostInPublicJs).length}/${rows.length} private actions call one` });
       for (const r of rows) job.emit({ type: "log", level: "info", message: `${r.hostInPublicJs ? "✓" : "·"} ${r.call}${r.hostInPublicJs ? "" : " (host not named in the public JS)"}` });
-      await writeAtomic(join(deps.store.dir, "js-discovery.json"), JSON.stringify({ ...read, privateActions: rows }, null, 2) + "\n");
+      await writeAtomic(join(deps.store.dir, "js-discovery.json"), JSON.stringify({ start: read.start, files: read.files, hosts: read.hosts, privateActions: rows }, null, 2) + "\n");
     }
     if (opts.mode === "crawl") {
       if (!ss || !appOrigin) job.emit({ type: "log", level: "warn", message: "Web session not connected: skipping private discovery. Connect it on the Connect page." });
@@ -255,7 +257,7 @@ export function startDiscovery(opts: { product: string; productUrl: string; mode
         check(job);
         // Keep what the app set during the crawl (rotated CSRF cookie, refreshed session): recipes match it and replays send it.
         const fresh = crawled ?? ss;
-        if (crawled) await deps.vault.set(refs.storageState(opts.product), JSON.stringify(crawled));
+        if (crawled) await saveStorageState(opts.product, deps.vault, crawled, ss);
         await processExchanges(job, exchanges, fresh, appOrigin, deps, "crawl");
         await finish(job, deps.store, exchanges.length);
         return;
@@ -285,7 +287,7 @@ export async function startRecording(product: string, deps: Deps): Promise<{ job
     stop: async () => {
       try {
         const fresh = await rec.stop();
-        await deps.vault.set(refs.storageState(product), JSON.stringify(fresh));
+        await saveStorageState(product, deps.vault, fresh, ss);
         await processExchanges(job, exchanges, fresh, appOrigin, deps, "recording");
         await finish(job, deps.store, exchanges.length);
       } catch (e) { fail(job, e); }
@@ -319,7 +321,7 @@ export function startExploration(opts: { product: string; budget?: Partial<Explo
     // A signed-out or empty browser state (expired, or the browser crashed before it could be read) would replace a
     // session that may still be good: keep the stored one then.
     const usable = r.stopped !== "session_expired" && r.storageState.cookies.length > 0;
-    if (usable) await deps.vault.set(refs.storageState(opts.product), JSON.stringify(r.storageState));
+    if (usable) await saveStorageState(opts.product, deps.vault, r.storageState, ss);
     else if (r.stopped !== "session_expired") job.emit({ type: "log", level: "warn", message: "The browser's session could not be read at the end; the stored session was kept." });
     if (r.leftovers.length) job.emit({ type: "log", level: "warn", message: `Test objects the explorer created and did not delete: ${r.leftovers.join("; ")}. Delete them in the app.` });
     check(job);

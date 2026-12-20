@@ -85,3 +85,18 @@ def test_cli_discover_js_writes_hosts_and_the_private_crosscheck_next_to_the_cat
     assert out["privateActions"] == [{"id": "contactLists.duplicate", "call": "POST https://contacts-api-v2.brevo.com/lists/duplicate", "hostInPublicJs": True}]
     assert all("cookie" not in r.headers for r in asked), "public files only: no session is ever sent"
     assert "1/1 private actions" in capsys.readouterr().out
+
+
+def test_cli_discover_js_fails_and_keeps_the_file_when_the_start_page_cannot_be_fetched(tmp_path, capsys):
+    """Final review I3 (Python twin): zero hosts from an unreadable shell is not a result."""
+    import json
+    import httpx
+    from brevo_catalog.cli import CliDeps, main
+    d = tmp_path / "catalog" / "brevo"
+    d.mkdir(parents=True)
+    (d / "catalog.json").write_text(json.dumps({"product": "brevo", "actions": []}))
+    (d / "js-discovery.json").write_text('{"kept": true}\n')
+    deps = CliDeps(root=lambda: tmp_path, http=lambda: httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(403, text="blocked"))))
+    assert main(["discover-js"], deps) == 1
+    assert (d / "js-discovery.json").read_text() == '{"kept": true}\n'
+    assert "https://app.brevo.com/" in capsys.readouterr().err

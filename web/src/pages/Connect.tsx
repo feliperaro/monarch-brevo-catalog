@@ -3,6 +3,7 @@ import { api, type AuthMethod, type Connection, type Status } from "../api";
 import { connectionSummary, displayName, methodSource } from "../connections";
 import { Viewer } from "../Viewer";
 import { sessionState } from "../sessionState";
+import { keepsLoginWindow } from "../signIn";
 import { shownMethods } from "../connectMethods";
 
 type Props = { productUrl: string; setProductUrl: (u: string) => void; product: string; setProduct: (p: string) => void; status: Status | null; refresh: () => Promise<void> };
@@ -181,7 +182,7 @@ function SessionCard({ m, product, status, refresh }: { m: Extract<AuthMethod, {
       ) : (
         <div className="row">
           <span>Sign in in the {status?.viewerUrl ? "browser below" : "window that opened"}, wait for the dashboard, then:</span>
-          <button className="primary" onClick={async () => { try { const r = await api.loginFinish(loginId); setMsg(`Saved session for ${r.appOrigin} (${r.cookieCount} cookies, encrypted).`); setLoginId(null); refresh(); } catch (e) { setErr((e as Error).message); setLoginId(null); } }}>I'm signed in</button>
+          <button className="primary" onClick={async () => { setErr(""); try { const r = await api.loginFinish(loginId); setMsg(`Saved session for ${r.appOrigin} (${r.cookieCount} cookies, encrypted).`); setLoginId(null); refresh(); } catch (e) { const m = (e as Error).message; setErr(m); if (!keepsLoginWindow(m)) setLoginId(null); } }}>I'm signed in</button>
         </div>
       )}
       {loginId && <Viewer url={status?.viewerUrl} label="Login browser (sign in here)" />}

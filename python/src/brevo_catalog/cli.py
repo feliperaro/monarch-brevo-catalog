@@ -339,14 +339,25 @@ def _discover_js(args: argparse.Namespace, deps: CliDeps) -> int:
     root = deps.root()
     cat_file = root / "catalog" / args.product / "catalog.json"
     catalog = json.loads(cat_file.read_text(encoding="utf-8"))
+    failed: dict[str, str] = {}
     with deps.http() as http:
         def fetch(u: str) -> str:
             try:
                 r = http.get(u, headers={"user-agent": "Mozilla/5.0 (catalog discovery)"}, follow_redirects=True)
-                return r.text if r.status_code == 200 else ""
-            except httpx.HTTPError:
+            except (httpx.HTTPError, httpx.InvalidURL) as e:
+                failed[u] = type(e).__name__
                 return ""
+            if r.status_code != 200:
+                failed[u] = f"HTTP {r.status_code}"
+                return ""
+            return r.text
         found = discover(args.start, fetch, max_files=args.max_files)
+    if args.start in failed:
+        print(f"Could not read the app's start page {args.start} ({failed[args.start]}). The JavaScript read needs it; "
+              "check the network and run it again. The last js-discovery.json was kept.", file=sys.stderr)
+        return 1
+    if failed:
+        print(f"warning: {len(failed)} of {found['files']} JS files could not be fetched; hosts only they name are missing.", file=sys.stderr)
     rows = crosscheck(catalog, found["hosts"])
     out = {**found, "privateActions": rows}
     (cat_file.parent / "js-discovery.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
