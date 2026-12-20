@@ -7,6 +7,10 @@ import { writeAtomic } from "./fsutil";
 export type ActivityEntry = {
   at: string; chatId: string; actionId: string; actionName: string;
   binding?: "public" | "private"; ok: boolean; runId?: string; verified: boolean; blocked?: boolean;
+  /** The person declined it at the approval card: it never ran. */
+  declined?: boolean;
+  /** A read that failed on purpose: its 404 is what verified a delete. */
+  evidence?: boolean;
 };
 
 export class ActivityLog {
@@ -50,6 +54,16 @@ export class ActivityLog {
       const hit = this.entries.filter((e) => e.runId === runId && !e.verified);
       if (!hit.length) return;
       for (const e of hit) e.verified = true;
+      await writeAtomic(this.file, this.entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
+    });
+  }
+
+  /** A failed read whose answer (a 404) verified a delete: show it as evidence, not as a failure. */
+  markEvidence(runId: string): Promise<void> {
+    return this.serial(async () => {
+      const hit = this.entries.filter((e) => e.runId === runId && !e.ok && !e.evidence);
+      if (!hit.length) return;
+      for (const e of hit) e.evidence = true;
       await writeAtomic(this.file, this.entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
     });
   }

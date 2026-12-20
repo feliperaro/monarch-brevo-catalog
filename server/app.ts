@@ -204,7 +204,7 @@ export function createApp(deps: AppDeps) {
       || (deps.jobLogFile && readJobLog(deps.jobLogFile(ws.product))?.events.at(-1)?.type === "done")));
     return c.json({
       status: ws ? await statusOf(ws.product) : null, catalog, discovered,
-      activity: { total: mine.length, verified: mine.filter((e) => e.verified).length, failed: mine.filter((e) => !e.ok && !e.blocked).length, blocked: mine.filter((e) => e.blocked).length, recent: mine.slice(0, 10) },
+      activity: { total: mine.length, verified: mine.filter((e) => e.verified).length, failed: mine.filter((e) => !e.ok && !e.blocked && !e.declined && !e.evidence).length, blocked: mine.filter((e) => e.blocked).length, declined: mine.filter((e) => e.declined).length, recent: mine.slice(0, 10) },
     });
   });
 
@@ -327,9 +327,9 @@ export function createApp(deps: AppDeps) {
               write(() => log.append({
                 at: new Date().toISOString(), chatId: chat.id, actionId: known ? call.actionId : "(unknown)",
                 actionName: known ? known.name : "(unknown action)",
-                ...(call.binding ? { binding: call.binding } : {}), ok: !e.isError, ...(e.runId ? { runId: e.runId } : {}), verified: false, ...(e.blocked ? { blocked: true } : {}),
+                ...(call.binding ? { binding: call.binding } : {}), ok: !e.isError, ...(e.runId ? { runId: e.runId } : {}), verified: false, ...(e.blocked ? { blocked: true } : {}), ...(e.declined ? { declined: true } : {}),
               }));
-            } else if (e.type === "verified") write(() => log.markVerified(e.writeRunId));
+            } else if (e.type === "verified") { write(() => log.markVerified(e.writeRunId)); write(() => log.markEvidence(e.readRunId)); }
           };
           // Before the stream ends, give the turn's activity writes a moment to land (the side panel reloads right after),
           // but never hold the chat on a hung disk.

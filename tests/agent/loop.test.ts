@@ -175,3 +175,11 @@ test("a model call refused for no credit ends the turn with the plain explanatio
   const err = events.find((e) => e.type === "error") as { message: string };
   expect(err.message).toMatch(/^The model's account is out of credit\./);
 });
+
+test("a declined approval is reported as declined, not as a failure", async () => {
+  const { client } = scriptedClient([toolUse("execute_action", { action_id: "contacts.deleteContact", params: { identifier: "x@example.com" } }), endTurn("ok")]);
+  await runAgentTurn(newChat("brevo"), "delete", { ...deps, client, approve: async () => false });
+  const tr = events.find((e) => e.type === "tool_result") as any;
+  expect(tr.isError).toBe(true);
+  expect(tr.declined).toBe(true);
+});

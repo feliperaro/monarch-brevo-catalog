@@ -185,3 +185,15 @@ test("a later cancelled job does not uncheck a discovery that ended done, also a
   app = createApp({ ...d, discovery: fakeDiscovery([]) });
   expect(((await (await call("GET", "/api/dashboard", "")).json()) as any).discovered).toBe(true);
 });
+
+test("the dashboard counts declined actions and 404 read-backs apart from failures", async () => {
+  const row = { at: "t", chatId: "c", actionId: "contacts.deleteContact", actionName: "Delete a contact", verified: false };
+  await activity.append({ ...row, ok: false, declined: true });
+  await activity.append({ ...row, actionId: "contacts.getContactInfo", actionName: "Get a contact's details", ok: false, runId: "read404" });
+  await activity.markEvidence("read404");
+  await activity.append({ ...row, ok: false });
+  const d = ((await (await call("GET", "/api/dashboard", "")).json()) as any).activity;
+  expect(d.failed).toBe(1);
+  expect(d.declined).toBe(1);
+  expect(d.recent.find((e: any) => e.runId === "read404").evidence).toBe(true);
+});

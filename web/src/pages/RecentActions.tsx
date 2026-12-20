@@ -15,14 +15,14 @@ export function RecentActions({ product, refreshKey }: { product: string; refres
   return (
     <aside className="recent">
       <h3>Recent actions</h3>
-      {data && <p className="muted small">{data.verified} verified · {data.failed} failed{data.blocked ? ` · ${data.blocked} blocked` : ""}</p>}
+      {data && <p className="muted small">{data.verified} verified · {data.failed} failed{data.declined ? ` · ${data.declined} declined` : ""}{data.blocked ? ` · ${data.blocked} blocked` : ""}</p>}
       {err && <p className="error">{err}</p>}
       {rows.length === 0 ? <p className="muted small">Nothing yet. Each action the agent runs shows up here with how it was verified.</p> : (
         <ul className="recent-list">{rows.map(({ e, r }, i) => (
           <li key={i}>
             <div className="row"><b className="grow">{r.action}</b>{e.binding && <span className={`tag ${e.binding}`}>{e.binding}</span>}</div>
             <div className="row small">
-              <span className={`grow ${e.blocked ? "muted" : e.ok ? "ok-text" : "error"}`}>{r.outcome}</span>
+              <span className={`grow ${e.blocked || e.declined ? "muted" : e.ok || e.evidence ? "ok-text" : "error"}`}>{r.outcome}</span>
               {r.runId && <button className="small" onClick={() => open(r.runId!)} title="The request that ran and the read-back that verified it">evidence</button>}
             </div>
           </li>))}</ul>

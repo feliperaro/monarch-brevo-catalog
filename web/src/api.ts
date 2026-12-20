@@ -13,7 +13,7 @@ export type Dashboard = {
   status: Status | null; catalog: { public: number; private: number; both: number } | null;
   /** A discovery run on this machine ended done (the catalog in the repo does not count). */
   discovered?: boolean;
-  activity: { total: number; verified: number; failed: number; blocked?: number; recent: ActivityEntry[] };
+  activity: { total: number; verified: number; failed: number; blocked?: number; declined?: number; recent: ActivityEntry[] };
 };
 
 export type Workspace = { product: string; productUrl: string; methods?: AuthMethod[] } | { product: null };
@@ -85,17 +85,22 @@ export function jobEvents(jobId: string, onEvent: (e: DiscoveryEvent) => void): 
 
 /** POST that answers with text/event-stream (chat turns). */
 export async function sendChat(chatId: string, text: string, onEvent: (e: AgentEvent) => void): Promise<void> {
-  const r = await fetch(`/api/chats/${chatId}/messages`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
+  let r: Response;
+  try { r = await fetch(`/api/chats/${chatId}/messages`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) }); }
+  catch { onEvent({ type: "error", message: serverDown() }); return; }
   if (!r.ok || !r.body) {
     const j = await r.json().catch(() => ({}));
-    onEvent({ type: "error", message: j.error ?? `HTTP ${r.status}` });
+    onEvent({ type: "error", message: j.error ?? (r.status >= 500 && r.status <= 504 ? serverDown(r.status) : `HTTP ${r.status}`) });
     return;
   }
   const reader = r.body.getReader();
   const dec = new TextDecoder();
   let buf = "";
   for (;;) {
-    const { value, done } = await reader.read();
+    let chunk: ReadableStreamReadResult<Uint8Array>;
+    try { chunk = await reader.read(); }
+    catch { onEvent({ type: "error", message: serverDown() }); return; }
+    const { value, done } = chunk;
     if (done) break;
     buf += dec.decode(value, { stream: true });
     let i: number;

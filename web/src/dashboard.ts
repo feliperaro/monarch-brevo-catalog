@@ -6,7 +6,7 @@ export function activityRow(e: ActivityEntry) {
     time: e.at.slice(0, 19).replace("T", " "),
     action: e.actionName,
     binding: e.binding ?? "-",
-    outcome: e.blocked ? "⛔ blocked" : e.ok && e.verified ? "✓ verified" : e.ok ? "ok" : "✗ failed",
+    outcome: e.blocked ? "⛔ blocked" : e.declined ? "declined: not run" : e.evidence ? "404: confirms the delete" : e.ok && e.verified ? "✓ verified" : e.ok ? "ok" : "✗ failed",
     runId: e.runId,
   };
 }

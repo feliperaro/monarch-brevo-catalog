@@ -28,7 +28,7 @@ export type ChatState = {
 export type AgentEvent =
   | { type: "text"; text: string }
   | { type: "tool_call"; id: string; name: string; input: unknown }
-  | { type: "tool_result"; id: string; result: unknown; isError: boolean; runId?: string; blocked?: boolean }
+  | { type: "tool_result"; id: string; result: unknown; isError: boolean; runId?: string; blocked?: boolean; declined?: boolean }
   | { type: "approval_required"; id: string; actionId: string; name: string; params: unknown }
   | { type: "approval_expired"; id: string }
   | { type: "verified"; writeRunId: string; readRunId: string; writeActionId: string; readActionId: string }
@@ -108,7 +108,11 @@ async function runTool(chat: ChatState, block: Anthropic.Beta.Messages.BetaToolU
   }
   if (NEEDS_APPROVAL.has(action.verb) || action.verb === "other" || willRun.method === "DELETE") {
     deps.emit({ type: "approval_required", id: block.id, actionId: action.id, name: action.name, params });
-    if (!(await deps.approve({ id: block.id, action, params }))) return err("The user declined this action. Do not retry it; ask what they want instead.");
+    if (!(await deps.approve({ id: block.id, action, params }))) {
+      const declined = "The user declined this action. Do not retry it; ask what they want instead.";
+      deps.emit({ type: "tool_result", id: block.id, result: { error: declined }, isError: true, declined: true });
+      return { type: "tool_result", tool_use_id: block.id, content: clip({ error: declined }), is_error: true };
+    }
   }
 
   const r = await deps.exec(action, params, input.binding);

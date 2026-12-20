@@ -18,3 +18,8 @@ test("catalogTotal", () => {
   expect(catalogTotal(null)).toBe(0);
   expect(catalogTotal({ public: 1, private: 2, both: 3 })).toBe(6);
 });
+
+test("a declined action and a 404 that proves a delete are not failures", () => {
+  expect(activityRow({ ...base, ok: false, verified: false, declined: true }).outcome).toBe("declined: not run");
+  expect(activityRow({ ...base, ok: false, verified: false, evidence: true }).outcome).toBe("404: confirms the delete");
+});
