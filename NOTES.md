@@ -111,6 +111,7 @@ These are raw facts for writing the email yourself; the brief asks for that expl
   - Run 1: the login reached `app.brevo.com/2fa/login/new-device/<id>` (Brevo's new-device check: every app login window is a fresh browser). Before that check is passed, every read is 403, in the page too. The app's "I'm signed in" accepted that page, so it could save a half-finished session.
   - Run 2, device check passed: in-page fetch 200; Playwright `context.request` 200 (no `Set-Cookie: auth` rotation); Node with the cookies **and the browser's user-agent and sec-fetch headers** 200, and the page still 200 after it; **bare Node with the same cookies 403, and from then on the page itself 403**. Brevo revokes the whole session when its cookie arrives with a non-browser identity.
   - So the executor (Node user-agent) and the liveness probe killed every saved session on first use. Fix: wait for the device check before saving, and send the browser's user-agent on private calls.
+  - After the fix (`24dd449`), signed in through the app with the device check passed: `contactLists.list` and `account.getCredits` through the app's executor answered 200 at 23:07, and again 200 at 23:09 (2 min later), with the liveness probe on.
 
 ## Live run (2026-12-19)
 
