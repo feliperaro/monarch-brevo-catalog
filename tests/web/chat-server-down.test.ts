@@ -36,3 +36,18 @@ test("a chat error the server explains keeps the server's text", async () => {
   vi.stubGlobal("fetch", async () => Response.json({ error: "chat not found" }, { status: 404 }));
   expect(await send()).toEqual([{ type: "error", message: "chat not found" }]);
 });
+
+const streamOf = (text: string) => new Response(new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new TextEncoder().encode(text)); c.close(); } }), { status: 200 });
+
+test("a chat stream that ends without done or error says the server stopped answering", async () => {
+  vi.stubGlobal("fetch", async () => streamOf('data: {"type":"text","text":"working"}\n\n'));
+  const events = await send();
+  expect(events.at(-1)).toEqual({ type: "error", message: DOWN });
+});
+
+test("a chat stream that ends with done adds no error, and a garbled line does not throw", async () => {
+  vi.stubGlobal("fetch", async () => streamOf('data: {"type":"done"}\n\n'));
+  expect(await send()).toEqual([{ type: "done" }]);
+  vi.stubGlobal("fetch", async () => streamOf('data: {not json\n\n'));
+  expect(await send()).toEqual([{ type: "error", message: DOWN }]);
+});

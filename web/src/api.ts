@@ -96,19 +96,26 @@ export async function sendChat(chatId: string, text: string, onEvent: (e: AgentE
   const reader = r.body.getReader();
   const dec = new TextDecoder();
   let buf = "";
+  // Every turn ends with done or error; a stream that stops before one was cut (a restart, a crash).
+  let ended = false;
+  const cut = () => { if (!ended) { ended = true; onEvent({ type: "error", message: serverDown() }); } };
   for (;;) {
     let chunk: ReadableStreamReadResult<Uint8Array>;
     try { chunk = await reader.read(); }
-    catch { onEvent({ type: "error", message: serverDown() }); return; }
+    catch { cut(); return; }
     const { value, done } = chunk;
-    if (done) break;
+    if (done) { cut(); return; }
     buf += dec.decode(value, { stream: true });
     let i: number;
     while ((i = buf.indexOf("\n\n")) >= 0) {
       const chunk = buf.slice(0, i);
       buf = buf.slice(i + 2);
       const data = chunk.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trimStart()).join("\n");
-      if (data) onEvent(JSON.parse(data));
+      if (!data) continue;
+      let e: AgentEvent;
+      try { e = JSON.parse(data); } catch { cut(); return; }
+      if (e.type === "done" || e.type === "error") ended = true;
+      onEvent(e);
     }
   }
 }
