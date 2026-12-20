@@ -32,7 +32,8 @@ Open <http://127.0.0.1:5173> and follow the three steps:
      email. Wait for the dashboard, then click **I'm signed in**.
 2. **Explore catalog:** click **Run discovery** and follow its progress. Browse
    the actions labelled public, private or both, with their inputs, captures
-   and replay status.
+   and replay status. The shipped catalog can be browsed straight away; the
+   step turns ✓ once a discovery run finishes on your machine.
 3. **Ask the agent:** click **New chat (fresh agent)** and ask in plain
    language, for example *"Duplicate one of my contact lists as mc-test-copy, then
    show me it exists."* Brevo's public API cannot duplicate a list, so the agent
@@ -134,7 +135,7 @@ The agent runs on the Claude API through `@anthropic-ai/sdk`.
 ## Development checks
 
 ```bash
-npm test                          # 367 tests
+npm test                          # 376 tests
 npm run typecheck
 npm run check:secrets             # scans catalog/ for keys and the vault's real values
 cd python && uv run pytest -q     # 241 tests (needs uv and Python 3.12+)
