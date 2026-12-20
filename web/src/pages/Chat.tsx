@@ -1,13 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, sendChat, type AgentEvent, type Status } from "../api";
-
-type Item =
-  | { kind: "user"; text: string }
-  | { kind: "assistant"; text: string }
-  | { kind: "tool"; id: string; name: string; input: unknown; result?: unknown; isError?: boolean; runId?: string }
-  | { kind: "approval"; id: string; actionId: string; name: string; params: unknown; answered?: boolean }
-  | { kind: "verified"; writeActionId: string; readActionId: string; writeRunId: string }
-  | { kind: "error"; text: string };
+import { approvalNote, chatReducer, type Item } from "../chatItems";
 
 const SAMPLES = [
   "Create a contact for Eduardo (eduardo@example.com) and add him to the Newsletter list.",
@@ -27,17 +20,7 @@ export function Chat({ product, status, onTurnEnd }: { product: string; status: 
   useEffect(() => { fresh(); }, [product]);
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [items]);
 
-  const onEvent = (e: AgentEvent) => setItems((xs) => {
-    switch (e.type) {
-      case "text": return [...xs, { kind: "assistant", text: e.text }];
-      case "tool_call": return [...xs, { kind: "tool", id: e.id, name: e.name, input: e.input }];
-      case "tool_result": return xs.map((x) => (x.kind === "tool" && x.id === e.id ? { ...x, result: e.result, isError: e.isError, runId: e.runId } : x));
-      case "approval_required": return [...xs, { kind: "approval", id: e.id, actionId: e.actionId, name: e.name, params: e.params }];
-      case "verified": return [...xs, { kind: "verified", writeActionId: e.writeActionId, readActionId: e.readActionId, writeRunId: e.writeRunId }];
-      case "error": return [...xs, { kind: "error", text: e.message }];
-      default: return xs;
-    }
-  });
+  const onEvent = (e: AgentEvent) => setItems((xs) => chatReducer(xs, e));
 
   const send = async (t = text) => {
     if (busy || !chatId || !t.trim()) return; // Enter while a turn runs must not start a second one
@@ -47,8 +30,10 @@ export function Chat({ product, status, onTurnEnd }: { product: string; status: 
   };
   const answer = async (id: string, ok: boolean) => {
     if (!chatId) return;
-    setItems((xs) => xs.map((x) => (x.kind === "approval" && x.id === id ? { ...x, answered: true } : x)));
-    await api.approve(chatId, id, ok);
+    const mark = (state: "approved" | "declined" | "expired") => setItems((xs) => xs.map((x) => (x.kind === "approval" && x.id === id ? { ...x, state } : x)));
+    mark(ok ? "approved" : "declined");
+    // A late click finds no pending approval on the server: the card expired, so say so instead of failing silently.
+    try { await api.approve(chatId, id, ok); } catch { mark("expired"); }
   };
 
   return (
@@ -68,7 +53,8 @@ export function Chat({ product, status, onTurnEnd }: { product: string; status: 
           if (it.kind === "verified") return <div key={i} className="chip">✓ verified: <b>{it.writeActionId}</b> confirmed by a read of <b>{it.readActionId}</b></div>;
           if (it.kind === "approval") return (
             <div key={i} className="approval">Approve <b>{it.name}</b> ({it.actionId})?<pre>{JSON.stringify(it.params, null, 2)}</pre>
-              {!it.answered && <div className="row"><button className="danger" onClick={() => answer(it.id, true)}>Approve</button><button onClick={() => answer(it.id, false)}>Decline</button></div>}</div>);
+              {!it.state ? <div className="row"><button className="danger" onClick={() => answer(it.id, true)}>Approve</button><button onClick={() => answer(it.id, false)}>Decline</button></div>
+                : <p className={`small ${it.state === "approved" ? "" : "muted"}`}>{approvalNote(it)}</p>}</div>);
           const res = it.result as any;
           const label = it.name === "execute_action" ? `${(it.input as any)?.action_id}${(it.input as any)?.binding ? ` [${(it.input as any).binding}]` : ""}` : it.name === "search_catalog" ? `"${(it.input as any)?.query}"` : (it.input as any)?.action_id;
           return (

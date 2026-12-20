@@ -9,6 +9,7 @@ import type { CatalogStore } from "./catalog/store";
 import { CatalogIndex } from "./catalog/search";
 import { provider, type LlmClient } from "./llm";
 import { probeAuth } from "./connect/authProbe";
+import { waitForApproval } from "./agent/approvals";
 import { startLogin, finishLogin, cancelLogin, sessionStatus, loadStorageState, refs } from "./connect/session";
 import { apiKeyProbe, sessionProbe } from "./connect/liveness";
 import { openApiToActions } from "./discovery/openapi";
@@ -326,10 +327,7 @@ export function createApp(deps: AppDeps) {
             client: deps.client!, index, store, emit,
             exec: (a, p, prefer) => executeAction(a, p, { vault: deps.vault, product: chat.product, prefer, fetch: deps.fetch }),
             secrets: () => deps.vault.values(),
-            approve: ({ id }) => new Promise<boolean>((resolve) => {
-              entry.approvals.set(id, resolve);
-              setTimeout(() => { if (entry.approvals.delete(id)) resolve(false); }, 5 * 60_000);
-            }),
+            approve: ({ id }) => waitForApproval(entry.approvals, id, (expiredId) => emit({ type: "approval_expired", id: expiredId })),
           });
           await settleActivity();
         } finally {

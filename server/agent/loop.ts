@@ -29,6 +29,7 @@ export type AgentEvent =
   | { type: "tool_call"; id: string; name: string; input: unknown }
   | { type: "tool_result"; id: string; result: unknown; isError: boolean; runId?: string; blocked?: boolean }
   | { type: "approval_required"; id: string; actionId: string; name: string; params: unknown }
+  | { type: "approval_expired"; id: string }
   | { type: "verified"; writeRunId: string; readRunId: string; writeActionId: string; readActionId: string }
   | { type: "done" }
   | { type: "error"; message: string };
