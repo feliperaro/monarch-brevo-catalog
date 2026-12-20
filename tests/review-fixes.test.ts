@@ -44,18 +44,18 @@ async function discoveryDeps(exchanges: RawExchange[], labels: Label[]) {
 
 describe("1 · captured body fields never reach catalog.json", () => {
   test("csrf token and real emails in the body become recipes; replay re-injects both", async () => {
-    const body = JSON.stringify({ name: "Seg", owner: "felipe.real@gmail.com", meta: { csrfToken: "SECRETCSRF123456" } });
+    const body = JSON.stringify({ name: "Seg", owner: "jane.doe@realmail.test", meta: { csrfToken: "SECRETCSRF123456" } });
     const { dir, vault, store, deps } = await discoveryDeps([ex({ method: "POST", url: origin + "/api/segments", requestBody: body })], [lbl()]);
     const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "crawl" }, deps);
     await finished(job);
     const raw = readFileSync(join(dir, "catalog", "catalog.json"), "utf8");
     expect(raw).not.toContain("SECRETCSRF123456");
-    expect(raw).not.toContain("felipe.real@gmail.com");
+    expect(raw).not.toContain("jane.doe@realmail.test");
     const b = (await store.load()).actions.find((a) => a.id === "segments.create")!.bindings[0];
     expect(b.bodySecrets).toContainEqual({ pointer: "/meta/csrfToken", source: { kind: "vault", ref: expect.stringMatching(/^brevo:sessionBody:/) } });
     const { init } = buildRequest(b, { name: "New" }, { storageState, vault });
     expect(JSON.parse(init.body as string).meta.csrfToken).toBe("SECRETCSRF123456");
-    expect(JSON.parse(init.body as string).owner).toBe("felipe.real@gmail.com");
+    expect(JSON.parse(init.body as string).owner).toBe("jane.doe@realmail.test");
   });
 });
 

@@ -212,21 +212,21 @@ describe("K · captured constants that match session values are re-injected at r
   test("body, query, path and header constants become recipes", async () => {
     const ss = { ...storageState, origins: [{ origin, localStorage: [{ name: "ws", value: "LS-VALUE-123" }] }] };
     const { dir, vault, store, deps } = await discoveryDeps([
-      ex({ method: "POST", url: origin + "/api/segments?ctx=s3ss10n", requestBody: JSON.stringify({ name: "Seg", ref: "abc123xsrfvalue", owner: "felipe.real@gmail.com" }),
+      ex({ method: "POST", url: origin + "/api/segments?ctx=s3ss10n", requestBody: JSON.stringify({ name: "Seg", ref: "abc123xsrfvalue", owner: "jane.doe@realmail.test" }),
         requestHeaders: { accept: "application/json", "content-type": "application/json", "x-ws": "LS-VALUE-123" } }),
-      ex({ method: "GET", url: origin + "/api/owners/felipe.real@gmail.com" }),
+      ex({ method: "GET", url: origin + "/api/owners/jane.doe@realmail.test" }),
     ], [lbl(), lbl({ id: "owners.get", verb: "read", resource: "owners", params: [] })], ss);
     await run(deps);
     const raw = readFileSync(join(dir, "catalog", "catalog.json"), "utf8");
-    for (const s of ["abc123xsrfvalue", "s3ss10n", "felipe.real@gmail.com", "LS-VALUE-123", "[REDACTED]", "user-1@example.com"]) expect(raw).not.toContain(s);
+    for (const s of ["abc123xsrfvalue", "s3ss10n", "jane.doe@realmail.test", "LS-VALUE-123", "[REDACTED]", "user-1@example.com"]) expect(raw).not.toContain(s);
     const acts = (await store.load()).actions;
     const seg = acts.find((a) => a.id === "segments.create")!.bindings[0];
     const { url, init } = buildRequest(seg, { name: "New" }, { storageState: ss, vault });
-    expect(JSON.parse(init.body as string)).toMatchObject({ name: "New", ref: "abc123xsrfvalue", owner: "felipe.real@gmail.com" });
+    expect(JSON.parse(init.body as string)).toMatchObject({ name: "New", ref: "abc123xsrfvalue", owner: "jane.doe@realmail.test" });
     expect(url).toContain("ctx=s3ss10n");
     expect(new Headers(init.headers).get("x-ws")).toBe("LS-VALUE-123");
     const owner = acts.find((a) => a.id === "owners.get")!.bindings[0];
-    expect(buildRequest(owner, {}, { storageState: ss, vault }).url).toBe(origin + "/api/owners/" + encodeURIComponent("felipe.real@gmail.com"));
+    expect(buildRequest(owner, {}, { storageState: ss, vault }).url).toBe(origin + "/api/owners/" + encodeURIComponent("jane.doe@realmail.test"));
   });
 });
 
