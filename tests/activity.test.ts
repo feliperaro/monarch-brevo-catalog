@@ -197,3 +197,14 @@ test("the dashboard counts declined actions and 404 read-backs apart from failur
   expect(d.declined).toBe(1);
   expect(d.recent.find((e: any) => e.runId === "read404").evidence).toBe(true);
 });
+
+test("a 404 read-back counts as evidence in the real order: verified arrives before the read's row", async () => {
+  const row = { at: "2026-12-20T00:00:00Z", chatId: "c", actionId: "contacts.getContactInfo", actionName: "Get a contact's details", verified: false };
+  await activity.markEvidence("read404");
+  await activity.append({ ...row, ok: false, runId: "read404" });
+  await activity.append({ ...row, ok: false, runId: "other" });
+  const byRun = Object.fromEntries(activity.list().map((e) => [e.runId, e]));
+  expect(byRun.read404.evidence).toBe(true);
+  expect(byRun.other.evidence).toBeUndefined();
+  expect((await ActivityLog.open(join(dir, "activity.jsonl"))).list().find((e) => e.runId === "read404")!.evidence).toBe(true);
+});

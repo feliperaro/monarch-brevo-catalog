@@ -16,6 +16,8 @@ export type ActivityEntry = {
 export class ActivityLog {
   private entries: ActivityEntry[] = [];
   private queue: Promise<unknown> = Promise.resolve();
+  /** Reads marked as evidence before their own row was appended: the agent emits "verified" before the read's tool_result. */
+  private pendingEvidence = new Set<string>();
   private constructor(private file: string) {}
 
   static async open(file: string): Promise<ActivityLog> {
@@ -43,6 +45,7 @@ export class ActivityLog {
 
   append(e: ActivityEntry): Promise<void> {
     return this.serial(async () => {
+      if (!e.ok && e.runId && this.pendingEvidence.delete(e.runId)) e = { ...e, evidence: true };
       await mkdir(dirname(this.file), { recursive: true });
       await appendFile(this.file, JSON.stringify(e) + "\n");
       this.entries.push(e);
@@ -62,7 +65,7 @@ export class ActivityLog {
   markEvidence(runId: string): Promise<void> {
     return this.serial(async () => {
       const hit = this.entries.filter((e) => e.runId === runId && !e.ok && !e.evidence);
-      if (!hit.length) return;
+      if (!hit.length) { this.pendingEvidence.add(runId); return; }
       for (const e of hit) e.evidence = true;
       await writeAtomic(this.file, this.entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
     });
