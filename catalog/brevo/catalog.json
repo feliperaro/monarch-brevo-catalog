@@ -1,6 +1,6 @@
 {
   "product": "brevo",
-  "generatedAt": "2026-12-20T02:19:06.166Z",
+  "generatedAt": "2026-12-20T02:56:53.614Z",
   "actions": [
     {
       "id": "account.getAccount",
@@ -5392,11 +5392,28 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "e8fc025d-c841-4f4d-9628-b65ca3ac1a97",
+            "at": "2026-12-20T02:53:30.794Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          },
+          {
+            "runId": "a59e430a-4097-4736-9159-5dd96934042d",
+            "at": "2026-12-20T02:56:53.564Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -6667,7 +6684,16 @@
         "byBinding": {
           "public": "untested"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "4b3f7238-0986-45a4-9644-f00ca4b9c4fe",
+            "at": "2026-12-20T02:56:51.154Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": false,
+            "binding": "public"
+          }
+        ]
       }
     },
     {

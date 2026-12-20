@@ -1,0 +1,24 @@
+{
+  "runId": "4b3f7238-0986-45a4-9644-f00ca4b9c4fe",
+  "chatId": "b3b70d70-a4af-435b-a555-207895aabf91",
+  "at": "2026-12-20T02:56:51.154Z",
+  "actionId": "contacts.deleteList",
+  "binding": "public",
+  "freshAgent": true,
+  "params": {
+    "listId": 7
+  },
+  "request": {
+    "method": "DELETE",
+    "url": "https://api.brevo.com/v3/contacts/lists/7",
+    "headers": {
+      "accept": "application/json",
+      "api-key": "[REDACTED]"
+    }
+  },
+  "response": {
+    "status": 204,
+    "body": null
+  },
+  "ok": true
+}

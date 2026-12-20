@@ -1,0 +1,44 @@
+{
+  "runId": "a59e430a-4097-4736-9159-5dd96934042d",
+  "chatId": "b3b70d70-a4af-435b-a555-207895aabf91",
+  "at": "2026-12-20T02:56:53.564Z",
+  "actionId": "contactLists.list",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {
+    "limit": "100",
+    "offset": "1"
+  },
+  "request": {
+    "method": "GET",
+    "url": "https://contacts-api-v2.brevo.com/lists/get-lists?limit=100&offset=1",
+    "headers": {
+      "accept": "*/*",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "<integer>",
+          "name": "<string>",
+          "count": "<integer>",
+          "list_parent": "<integer>",
+          "entered": "<string>",
+          "isDynamicList": "<integer>"
+        }
+      ],
+      "total_count": "<integer>"
+    }
+  },
+  "ok": true
+}
