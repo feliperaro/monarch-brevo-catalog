@@ -10,6 +10,8 @@ You need Node.js 22.12 or newer, Anthropic API access, and a Brevo account (the
 free plan works).
 
 ```bash
+git clone https://github.com/feliperaro/monarch-brevo-catalog
+cd monarch-brevo-catalog
 npm install
 npm run setup     # creates .env (with APP_SECRET) and data/, installs Chromium
 ```
@@ -35,11 +37,16 @@ Open <http://127.0.0.1:5173> and follow the three steps:
    captures. The **Tested** column says whether an agent run verified each one
    (✓ Verified, Not yet, Failed). The shipped catalog can be browsed straight away; the
    step turns ✓ once a discovery run finishes on your machine.
-3. **Ask the agent:** click **New chat** and ask in plain
-   language, for example *"Duplicate one of my contact lists as mc-test-copy, then
-   show me it exists."* Brevo's public API cannot duplicate a list, so the agent
-   runs the private action. Deletes, sends and unclear actions wait for your
-   approval, for up to 15 minutes.
+3. **Ask the agent:** click **New chat** and ask in plain language.
+   - The brief's example, *"Create a contact for Eduardo (eduardo@example.com)
+     and add him to the Newsletter list."*, is the first sample button. It needs
+     a list called **Newsletter** in your Brevo account; a new account may not
+     have one, so create it first.
+   - For a private action, try *"Duplicate one of my contact lists as
+     mc-test-copy, then show me it exists."* Brevo's public API cannot duplicate
+     a list, so the agent runs the private action.
+   - Deletes, sends and unclear actions wait for your approval, for up to 15
+     minutes.
 
 ## The problem
 
@@ -76,6 +83,10 @@ private action matched to a public one). The public ones come from Brevo's
 OpenAPI specs and its Postman collection. The private ones ship with their
 captures and replay evidence in `catalog/brevo/`.
 
+A fresh agent has verified 31 of them: 22 private, 5 both and 4 public
+(`contacts.createContact`, `contacts.getContactsFromList`, `contacts.getFolders`,
+`contacts.getList`).
+
 ## Evidence
 
 - **A fresh agent ran a private action (brief 03).**
@@ -88,23 +99,17 @@ captures and replay evidence in `catalog/brevo/`.
     checked in Brevo's own Lists page.
   - Replay:
     [`40ada0c7…`](catalog/brevo/replays/40ada0c7-8b0e-445a-a21b-87f9aea45ce6.json).
-  - Repeated after the resource fix, so the catalog records the proof: a fresh
-    agent duplicated a list through `contactLists.duplicate` (run
+  - [`REPLAY_REPORT-proof.md`](catalog/brevo/REPLAY_REPORT-proof.md): repeated
+    after the resource fix (run
     [`94e61086…`](catalog/brevo/replays/94e61086-3b6b-4974-85b2-48f32c570559.json),
-    201), and its later private read of the lists returned the new one. The
-    action is now marked verified.
+    201). A later private read of the lists returned the new one, so the
+    catalog marks the action verified.
 - **Replays (brief 04).**
   - [`REPLAY_REPORT.md`](catalog/brevo/REPLAY_REPORT.md): a fresh agent
     repeated 25 of the 28 private and both read actions, one new chat each.
   - [`REPLAY_REPORT-writes.md`](catalog/brevo/REPLAY_REPORT-writes.md): the
-    private duplicate was repeated. Its row says ok, but the report's total
-    counts it as not succeeded, because no read of the same resource verified
-    it.
-  - [`REPLAY_REPORT-proof.md`](catalog/brevo/REPLAY_REPORT-proof.md): after the
-    resource fix, a fresh agent duplicated a list through the private-only
-    `contactLists.duplicate` (run
-    [`94e61086…`](catalog/brevo/replays/94e61086-3b6b-4974-85b2-48f32c570559.json)),
-    and a later private read of the lists returned it: 1/1 verified (brief 03).
+    duplicate in this run was accepted (201) but not verified; the proof run
+    above verified it.
 - **Captures and replays.**
   - Every private action links its captures (`catalog/brevo/captures/`) and
     replays (`catalog/brevo/replays/`).
@@ -203,8 +208,11 @@ Inside the container, the model needs `ANTHROPIC_API_KEY` in `.env`. An
 - **The "verified" mark:** a write counts as verified only when a later read
   of the same resource returns it. The two earlier live duplicate runs (before
   the resource fix) stay unverified; the proof run after the fix is verified
-  (see `REPLAY_REPORT-proof.md`). A delete counts only from a read that looks up
-  its id, so the cleanup delete of the test list stays unverified.
+  (see `REPLAY_REPORT-proof.md`). A delete counts when a later read of its id
+  answers 404. The cleanup delete of the test list had no such read, so it
+  stays unverified.
+- **Public coverage:** a fresh agent replayed only 4 of the 339 public actions.
+  The rest rely on Brevo's official docs and have not been run.
 - **Not replayed by a fresh agent:**
   - `contacts.countMatching`, `contacts.query` and `segments.count`: private
     reads sent as POST.
