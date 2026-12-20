@@ -8,6 +8,9 @@ import {
 } from "./schema";
 
 const safeId = (id: string) => id.replace(/[^a-zA-Z0-9._-]/g, "_");
+/** JSON with every object's keys sorted, so two values that differ only in key order compare equal. */
+const canonical = (v: unknown) => JSON.stringify(v, (_k, x) =>
+  x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x);
 const STALE_LOCK_MS = 30_000;
 /** Cross-process lock (the server and `npm run replay:suite` both write catalog.json): an exclusive lock file. */
 async function withFileLock<T>(lock: string, fn: () => Promise<T>): Promise<T> {
@@ -47,6 +50,13 @@ export class CatalogStore {
   private async save(c: Catalog): Promise<void> {
     await mkdir(this.dir, { recursive: true });
     c.actions.sort((a, b) => a.id.localeCompare(b.id));
+    // Same content in another key order, or only a new timestamp: keep the file as it is (a Detect on a clean
+    // clone must not leave the committed catalog modified).
+    if (existsSync(this.file)) {
+      const { generatedAt: _old, ...onDisk } = JSON.parse(await retrying(() => readFile(this.file, "utf8")));
+      const { generatedAt: _new, ...next } = c;
+      if (canonical(onDisk) === canonical(next)) return;
+    }
     c.generatedAt = new Date().toISOString();
     await writeAtomic(this.file, JSON.stringify(c, null, 2) + "\n");
   }

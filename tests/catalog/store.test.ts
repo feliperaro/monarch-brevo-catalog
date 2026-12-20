@@ -1,5 +1,5 @@
 import { test, expect, beforeEach } from "vitest";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CatalogStore } from "../../server/catalog/store";
@@ -65,4 +65,25 @@ test("removeActions deletes the given ids and keeps the rest", async () => {
   await s.upsertActions([action({ id: "a" }), action({ id: "b" }), action({ id: "c" })]);
   await s.removeActions(["a", "c", "missing"]);
   expect((await s.load()).actions.map((x) => x.id)).toEqual(["b"]);
+});
+
+test("re-detecting a documented action that is also private leaves catalog.json byte-for-byte unchanged", async () => {
+  // Detect re-upserts only the public binding; the stored action also has a private one and a finder.
+  const both = action({ id: "contactLists.duplicate", visibility: "both", discoveredBy: "recording", bindings: [pubBinding(), privBinding()] });
+  await store.upsertActions([both]);
+  const file = join(store.dir, "catalog.json");
+  const before = readFileSync(file, "utf8");
+  await new Promise((r) => setTimeout(r, 5)); // a rewrite would carry a later generatedAt
+  await store.upsertActions([action({ id: "contactLists.duplicate", bindings: [pubBinding()] })]);
+  expect(readFileSync(file, "utf8")).toBe(before);
+});
+
+test("a real change is still written, with a new generatedAt", async () => {
+  await store.upsertActions([action({ id: "a" })]);
+  const first = (await store.load()).generatedAt;
+  await new Promise((r) => setTimeout(r, 5));
+  await store.upsertActions([action({ id: "b" })]);
+  const c = await store.load();
+  expect(c.actions.map((x) => x.id)).toEqual(["a", "b"]);
+  expect(c.generatedAt > first).toBe(true);
 });
