@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, sendChat, type AgentEvent, type Status } from "../api";
 import { approvalNote, chatReducer, type Item } from "../chatItems";
+import { ChatText } from "../chatText";
 
 const SAMPLES = [
   "Create a contact for Eduardo (eduardo@example.com) and add him to the Newsletter list.",
@@ -48,7 +49,7 @@ export function Chat({ product, status, onTurnEnd }: { product: string; status: 
         {items.length === 0 && <div className="samples">{SAMPLES.map((s) => <button key={s} className="sample" onClick={() => send(s)} disabled={busy || noModel}>{s}</button>)}</div>}
         {items.map((it, i) => {
           if (it.kind === "user") return <div key={i} className="msg user">{it.text}</div>;
-          if (it.kind === "assistant") return <div key={i} className="msg assistant">{it.text}</div>;
+          if (it.kind === "assistant") return <div key={i} className="msg assistant md"><ChatText text={it.text} /></div>;
           if (it.kind === "error") return <div key={i} className="msg error">{it.text}</div>;
           if (it.kind === "verified") return <div key={i} className="chip">✓ verified: <b>{it.writeActionId}</b> confirmed by a read of <b>{it.readActionId}</b></div>;
           if (it.kind === "approval") return (
