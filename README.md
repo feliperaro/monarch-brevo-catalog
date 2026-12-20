@@ -5,9 +5,9 @@ Give it a product URL (built and tested on **Brevo**). It:
 1. **Connect:** finds how you can authenticate (the API key from the public OpenAPI spec, plus the web login page and its options) and walks you through connecting **your own** account. Each product you detect is one connection; Brevo is the one this was built on.
 2. **Explore catalog:** discovers business actions:
    - **public:** every operation in the product's published OpenAPI spec (Brevo: 14 specs, 315 operations), plus what its published Postman collection documents and the specs leave out (Brevo: 21 more, mostly the Reseller API), for 336 public actions
-   - **private:** requests the signed-in web app makes that the public API doesn't document. We captured them beforehand (a read-only crawl, a guided recording and a Claude explorer, all in our own account), templated and grouped them, and Claude labelled them as business actions; each one keeps its redacted capture. A reviewer does not explore: **Run discovery** needs no sign-in. It reads the public spec, then the web app's **public JavaScript** (93 files) for the internal API hosts it calls (65), and cross-checks every captured private action against them (`catalog/brevo/js-discovery.json`, 30 of 32 hosts named).
-   - **both:** a captured request that Claude matched to the documented operation with the same effect
-3. **Chat:** a fresh Claude agent per chat finds and runs actions through three catalog tools. Private actions run as **plain HTTP** with your session's cookies and the header recipe learned from the capture. Nothing clicks through the UI at execution time. Each call is saved as replay evidence, and writes are verified by a later read.
+   - **private:** requests the signed-in web app makes that the public API doesn't document. We captured them beforehand (a read-only crawl, a guided recording and a model-driven explorer, all in our own account), templated and grouped them, and the model labelled them as business actions; each one keeps its redacted capture. A reviewer does not explore: **Run discovery** needs no sign-in. It reads the public spec, then the web app's **public JavaScript** (93 files) for the internal API hosts it calls (65), and cross-checks every captured private action against them (`catalog/brevo/js-discovery.json`, 30 of 32 hosts named).
+   - **both:** a captured request that the model matched to the documented operation with the same effect
+3. **Chat:** a fresh agent per chat (our loop; the model picks each step) finds and runs actions through three catalog tools. Private actions run as **plain HTTP** with your session's cookies and the header recipe learned from the capture. Nothing clicks through the UI at execution time. Each call is saved as replay evidence, and writes are verified by a later read.
 
 ## Quick start
 
@@ -18,7 +18,7 @@ npm install
 npm run setup          # creates .env with a random APP_SECRET and installs Playwright Chromium
 ```
 
-**Claude (the model):** whoever runs the server sets it once: run `ant auth login` (browser sign-in to the Claude Console, no key to copy), or put `ANTHROPIC_API_KEY=...` in `.env`. Model usage is billed to that account. The model defaults to `claude-opus-5-5`; set `MODEL=` in `.env` to change it. The key stays on the server and is never sent to the browser; the person using the app only connects their own Brevo account.
+**The model:** whoever runs the server sets it once: run `ant auth login` (browser sign-in to the Claude Console, no key to copy), or put `ANTHROPIC_API_KEY=...` in `.env`. Model usage is billed to that account. The model defaults to `claude-opus-5-5`; set `MODEL=` in `.env` to change it. The key stays on the server and is never sent to the browser; the person using the app only connects their own Brevo account.
 
 ```bash
 npm run dev            # API on 127.0.0.1:5174, UI on http://127.0.0.1:5173
@@ -41,7 +41,7 @@ Optional: `PRODUCT_URL` and `PRODUCT_API_KEY` in `.env` connect the product on s
    - **API key (public actions):** in Brevo, go to *Settings → SMTP & API → API Keys → Generate a new API key*, then paste it in the card. It is checked with a parameter-free read call, then stored **encrypted** in `data/vault.enc` (AES-256-GCM, key = `APP_SECRET`). The UI never gets it back. The app tests the saved key on each visit: if Brevo blocks this machine's IP (*"Blocked: unrecognised IP address"*), the card shows the IP, a link to *Security → Authorised IPs* and **I approved it, check again**. Home IPv6 addresses change often; turning IP blocking off there avoids approving each one.
    - **Sign in (to run private actions):** click **Sign in**, sign in yourself in the window that opens (2FA and captchas are fine), wait for the dashboard, then click **I'm signed in**. Cookies and localStorage are stored encrypted in the same vault.
 2. **Explore catalog:** click **Run discovery** and follow the phases (public → javascript → save) and the live log: one line per captured private action, ✓ when its host is named in Brevo's public JavaScript. It needs no sign-in and no model; **Refresh public API** re-reads only the spec. Filter by visibility (public / private / both) and replay status. Click an action to see its bindings, input schema, **captures** (redacted request/response) and **replay runs**.
-3. **Ask the agent:** click **New chat (fresh agent)** and ask in plain language. For example: *"Create a contact for Eduardo (eduardo@example.com) and add him to the Newsletter list."* Tool cards show every request and response. A green "verified" chip appears when a write is confirmed by a later read of the same resource: a create by the new id (or a distinctive value it sent) in the read, an update by its new values, a delete by a lookup of the item that answers 404 or no longer contains it. Deletes and sends wait for your approval, and so does any HTTP DELETE request or action whose verb is "other" (a private action's verb comes from Claude's label, so the request method is checked too). Public operations that delete through POST (`deleteHardbounces`, `.../remove`) are catalogued as deletes.
+3. **Ask the agent:** click **New chat (fresh agent)** and ask in plain language. For example: *"Create a contact for Eduardo (eduardo@example.com) and add him to the Newsletter list."* Tool cards show every request and response. A green "verified" chip appears when a write is confirmed by a later read of the same resource: a create by the new id (or a distinctive value it sent) in the read, an update by its new values, a delete by a lookup of the item that answers 404 or no longer contains it. Deletes and sends wait for your approval, and so does any HTTP DELETE request or action whose verb is "other" (a private action's verb comes from the model's label, so the request method is checked too). Public operations that delete through POST (`deleteHardbounces`, `.../remove`) are catalogued as deletes.
 
 ## Where the data lives
 
@@ -54,7 +54,7 @@ Optional: `PRODUCT_URL` and `PRODUCT_API_KEY` in `.env` connect the product on s
 
 ## Run with Docker
 
-The image holds the app, Chromium and a virtual display. The app's browser (login, recording, Claude exploring) shows inside the web page through noVNC, so you can sign in there.
+The image holds the app, Chromium and a virtual display. The app's browser (login, recording, the model exploring) shows inside the web page through noVNC, so you can sign in there.
 
 ```bash
 npm run setup                      # once, for .env and APP_SECRET (or copy .env.example and fill it in)
@@ -63,11 +63,11 @@ export UID GID=$(id -g)            # bash does not export UID; compose reads bot
 docker compose up --build
 ```
 
-Open http://127.0.0.1:5174. Both ports are published on `127.0.0.1` only. Keep it that way: the API has no sign-in, so publishing 5174 or 6080 on `0.0.0.0` (for example `docker run -p 5174:5174`) lets anyone on the network run actions with your Brevo credentials and open the noVNC browser. Use the compose file. The container runs as your user, so `data/` (the encrypted vault) and `catalog/` stay yours and still work with `npm run dev`. Inside the container, Claude needs `ANTHROPIC_API_KEY` in `.env`: an `ant auth login` profile on the host is not visible to it.
+Open http://127.0.0.1:5174. Both ports are published on `127.0.0.1` only. Keep it that way: the API has no sign-in, so publishing 5174 or 6080 on `0.0.0.0` (for example `docker run -p 5174:5174`) lets anyone on the network run actions with your Brevo credentials and open the noVNC browser. Use the compose file. The container runs as your user, so `data/` (the encrypted vault) and `catalog/` stay yours and still work with `npm run dev`. Inside the container, the model needs `ANTHROPIC_API_KEY` in `.env`: an `ant auth login` profile on the host is not visible to it.
 
 ## Run on AWS
 
-Claude can run in Amazon Bedrock (AWS credentials, billing and region) instead of the Claude API:
+The model can run in Amazon Bedrock (AWS credentials, billing and region) instead of the Anthropic API:
 
 1. In the Bedrock console, request access to Claude Opus 5.5 in your region (`anthropic.claude-opus-5-5`).
 2. In `.env`: `CLAUDE_PROVIDER=bedrock` and `AWS_REGION=us-east-1` (or your region). Leave `ANTHROPIC_API_KEY` empty.
@@ -84,7 +84,7 @@ A hosted, multi-user version is out of scope on purpose. Each user's vault holds
 - **Brief 03, done on 2026-12-19:** a fresh agent in a new chat duplicated the Newsletter list as `mc-test-private-proof` through the private action `contactLists.duplicate` (`POST contacts-api-v2.brevo.com/lists/duplicate`, 201), with no UI involved. Verified by its later read and in Brevo's Lists page. Evidence and details: NOTES.md, "Brief 03 proof", and `catalog/brevo/replays/40ada0c7-8b0e-445a-a21b-87f9aea45ce6.json`.
 - **Fresh agent + private action:** after discovery, open a new chat and ask for a private-only action (filter the catalog by `private`). The agent calls `execute_action` with `binding: "private"`, which is an HTTP request built from the capture, then verifies with a read. Check the result in the Brevo UI too.
 - **Postman collection:** `npm run import:postman -- --product brevo --file "<collection .json>"` adds the operations a product's Postman collection documents but its OpenAPI specs don't. The specs stay the source of truth: an operation they already have (same method and path) is skipped, and re-running replaces earlier imports. Requests are sent to the specs' API base and key header (a collection's own `baseUrl` is often a Postman mock). Entries that contradict themselves (a DELETE with no id, a GET named "Create…") and requests to another API with its own credential are skipped. `catalog/<product>/POSTMAN_IMPORT.md` lists what was added and what was skipped, and why.
-- **Replay suite:** `npm run replay:suite -- --product brevo --visibility private --writes` runs every selected action in its own fresh chat and writes `catalog/brevo/REPLAY_REPORT.md`, with links to each replay run and its captures. Without `--writes` it runs reads only, enforced: any call that is not a GET of a read action is refused before it reaches Brevo (a private action's verb comes from Claude's label, so a "read" that POSTs is refused too). Deletes, sends and "other" actions are always declined.
+- **Replay suite:** `npm run replay:suite -- --product brevo --visibility private --writes` runs every selected action in its own fresh chat and writes `catalog/brevo/REPLAY_REPORT.md`, with links to each replay run and its captures. Without `--writes` it runs reads only, enforced: any call that is not a GET of a read action is refused before it reaches Brevo (a private action's verb comes from the model's label, so a "read" that POSTs is refused too). Deletes, sends and "other" actions are always declined.
 - **Local API only:** the server listens on 127.0.0.1. It refuses other Host names (DNS rebinding), cross-site Origins and non-JSON POST bodies.
 - **No secrets in the repo:** `npm run check:secrets` scans `catalog/` for generic key and token patterns **and** for the actual values in your local vault. Run it before committing.
 
@@ -129,7 +129,7 @@ server/
   connect/   authProbe (spec + login page detection), session (headful login → vault, cookie jar)
   discovery/ openapi (spec finder + ingest), crawler + recorder (Playwright network capture),
              normalize (filter, path templating, clustering, schema inference), authRecipe,
-             label (Claude structured output → business action, public matching), job (phases + SSE events)
+             label (model structured output → business action, public matching), job (phases + SSE events)
   catalog/   schema (zod), store (merge-safe JSON files), search (MiniSearch), redact (+ secret scan)
   exec/      executor (bindings → HTTP, error classification, redaction)
   agent/     tools, loop (manual Messages-API tool loop, approvals, replay recording), verify, prompt
@@ -146,7 +146,7 @@ Nothing under `server/` is Brevo-specific: the product id, spec location, login 
 and the encrypted vault. It has:
 
 - a scripted `run` command, with an optional verifying read;
-- a fresh Claude `agent` with the same three catalog tools;
+- a fresh `agent` (our loop + the model) with the same three catalog tools;
 - a `suite` command that is the replay suite's Python twin;
 - a `cleanup` command for test data.
 
@@ -201,4 +201,4 @@ cd python && uv run pytest -q   # 215 Python tests
   - A private 403 is always reported as an expired session.
   - Fields that were `null` in a capture get an unusable `null` type in the input schema.
   - Signing in through an SSO popup can record the wrong app origin.
-- **"Both" matching** relies on Claude comparing the endpoint with the top-5 candidates found by search. Endpoints it doesn't match stay "private" even when a public equivalent exists.
+- **"Both" matching** relies on the model comparing the endpoint with the top-5 candidates found by search. Endpoints it doesn't match stay "private" even when a public equivalent exists.

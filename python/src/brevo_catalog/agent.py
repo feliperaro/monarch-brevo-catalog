@@ -1,4 +1,4 @@
-"""A fresh Claude agent over the catalog: the same tools, rules and loop as server/agent/{tools,prompt,loop}.ts."""
+"""A fresh agent over the catalog (our loop, the model decides each step): the same tools, rules and loop as server/agent/{tools,prompt,loop}.ts."""
 from __future__ import annotations
 
 import json

@@ -13,7 +13,7 @@ export type LlmClient = {
 
 export type Provider = "anthropic" | "bedrock";
 
-/** CLAUDE_PROVIDER=bedrock runs Claude in Amazon Bedrock (AWS credentials and billing); anything else is the Claude API. */
+/** CLAUDE_PROVIDER=bedrock runs the model in Amazon Bedrock (AWS credentials and billing); anything else is the Anthropic API. */
 export function provider(env: NodeJS.ProcessEnv = process.env): Provider {
   return env.CLAUDE_PROVIDER?.trim().toLowerCase() === "bedrock" ? "bedrock" : "anthropic";
 }
@@ -25,7 +25,7 @@ export function modelId(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /**
- * Claude API: Anthropic SDK credentials (ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN or an `ant auth login` profile).
+ * Anthropic API: Anthropic SDK credentials (ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN or an `ant auth login` profile).
  * Bedrock: the AWS credential chain (env vars, profile, or the EC2 instance role) in AWS_REGION.
  */
 export function createClient(env: NodeJS.ProcessEnv = process.env): LlmClient {
@@ -35,7 +35,7 @@ export function createClient(env: NodeJS.ProcessEnv = process.env): LlmClient {
 
 export const model = (): string => modelId();
 
-/** Server-side refusal fallbacks on the Claude API. Bedrock has no server-side fallbacks: a refusal ends that request. */
+/** Server-side refusal fallbacks on the Anthropic API. Bedrock has no server-side fallbacks: a refusal ends that request. */
 export function fallbackParams(env: NodeJS.ProcessEnv = process.env): { betas?: string[]; fallbacks?: "default" } {
   if (provider(env) === "bedrock") return {};
   return { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" };

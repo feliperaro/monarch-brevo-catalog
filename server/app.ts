@@ -65,7 +65,7 @@ const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 class BadRequest extends Error {}
 const hostOf = (h: string) => h.replace(/:\d+$/, "").toLowerCase();
 
-const NO_LLM = "Claude is not configured: set ANTHROPIC_API_KEY in .env (or run `ant auth login`), then restart the server.";
+const NO_LLM = "The model is not configured: set ANTHROPIC_API_KEY in .env (or run `ant auth login`), then restart the server.";
 
 export function createApp(deps: AppDeps) {
   const app = new Hono();
@@ -211,7 +211,7 @@ export function createApp(deps: AppDeps) {
   app.post("/api/discovery", async (c) => {
     const { product, productUrl, mode, maxPages } = await c.req.json<{ product?: string; productUrl: string; mode?: "full" | "publicOnly" | "crawl"; maxPages?: number }>();
     const p = product ?? productIdFromUrl(productUrl);
-    // full (public spec + public JavaScript) and publicOnly need neither a session nor the model; the signed-in crawl labels with Claude.
+    // full (public spec + public JavaScript) and publicOnly need neither a session nor the model; the signed-in crawl labels with the model.
     if (mode === "crawl" && !deps.client) return c.json({ error: NO_LLM }, 400);
     const job = disc.start({ product: p, productUrl, mode: mode ?? "full", maxPages }, jobDeps(p));
     lastJobs.set(job.id, job);
@@ -230,7 +230,7 @@ export function createApp(deps: AppDeps) {
 
   /** Token cap per allowed step: 120 steps → 1.5M tokens, the default budget. */
   const TOKENS_PER_STEP = 12_500;
-  /** Claude explores the signed-in app. Consent is explicit: it acts in the user's real account (mc-test- data only). */
+  /** The model explores the signed-in app. Consent is explicit: it acts in the user's real account (mc-test- data only). */
   app.post("/api/explore", async (c) => {
     const { product, consent, maxSteps } = await c.req.json<{ product: string; consent?: boolean; maxSteps?: number }>();
     if (consent !== true) return c.json({ error: "Exploration acts in your signed-in account: confirm consent first." }, 400);

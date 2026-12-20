@@ -195,7 +195,7 @@ async function processExchanges(job: DiscoveryJob, exchanges: RawExchange[], ss:
     job.emit({ type: "action", id: action.id, name: action.name, visibility: action.visibility });
   });
   check(job);
-  if (failures && failures === clusters.length) throw new Error(`Labelling failed for every endpoint (${failures}): ${firstError}. Check the Claude credentials and model, then run discovery again.`);
+  if (failures && failures === clusters.length) throw new Error(`Labelling failed for every endpoint (${failures}): ${firstError}. Check the model's credentials and MODEL, then run discovery again.`);
   if (failures) job.emit({ type: "log", level: "warn", message: `${failures} of ${clusters.length} endpoints could not be labelled and were left out: ${firstError}` });
 
   job.emit({ type: "phase", phase: "save" });
@@ -302,7 +302,7 @@ export function loginHostsFor(appOrigin: string): string[] {
   return [`login.${domain}`, `auth.${domain}`, `accounts.${domain}`, `signin.${domain}`, `${u.host}/login`, `${u.host}/signin`, `${u.host}/sign-in`];
 }
 
-/** Claude explores the signed-in app under the guard's rules; what it triggered becomes catalog actions. */
+/** The model explores the signed-in app under the guard's rules; what it triggered becomes catalog actions. */
 export function startExploration(opts: { product: string; budget?: Partial<ExploreBudget>; headless?: boolean }, deps: Deps & { explore?: typeof runExplorer }): DiscoveryJob {
   const ss = loadStorageState(opts.product, deps.vault);
   const appOrigin = deps.vault.get(refs.appOrigin(opts.product));

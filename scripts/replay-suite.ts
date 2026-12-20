@@ -76,7 +76,7 @@ function totalsLine(rs: typeof rows): string {
   const secs = rs.reduce((t, r) => t + r.seconds, 0);
   const pct = rs.length ? Math.round((100 * ok) / rs.length) : 0;
   const per = rs.length ? (secs / rs.length).toFixed(1) : "0";
-  return `**Totals:** ${ok}/${rs.length} succeeded (${pct}%) · ${u.input + u.cacheRead} tokens in (${u.cacheRead} from cache) / ${u.output} out · est. $${estimateCostUsd(u).toFixed(2)} at Claude Opus 5.5 rates · ${secs.toFixed(0)} s (${per} s per action)`;
+  return `**Totals:** ${ok}/${rs.length} succeeded (${pct}%) · ${u.input + u.cacheRead} tokens in (${u.cacheRead} from cache) / ${u.output} out · est. $${estimateCostUsd(u).toFixed(2)} at the model's rates (Opus 5.5) · ${secs.toFixed(0)} s (${per} s per action)`;
 }
 
 const fresh = await store.load();

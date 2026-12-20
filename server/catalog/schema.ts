@@ -70,7 +70,7 @@ export const ActionSchema = z.object({
   tags: z.array(z.string()),
   visibility: VisibilitySchema,
   bindings: z.array(BindingSchema).min(1),
-  /** Who found the private binding: the read-only crawl, Claude exploring, or a person recording a flow. */
+  /** Who found the private binding: the read-only crawl, the model exploring, or a person recording a flow. */
   discoveredBy: z.enum(["crawl", "explorer", "recording"]).optional(),
   replay: z.object({
     status: ReplayStatusSchema,

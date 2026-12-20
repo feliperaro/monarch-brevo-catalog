@@ -120,7 +120,7 @@ test("Host check still refuses a foreign Host when bound to 0.0.0.0", async () =
   expect((await app.request("/api/status/brevo", { headers: { host: "evil.test" } })).status).toBe(403);
 });
 
-test("on Bedrock, Claude counts as configured when AWS_REGION is set", async () => {
+test("on Bedrock, the model counts as configured when AWS_REGION is set", async () => {
   const { anthropicConfigured } = await import("../server/app");
   expect(anthropicConfigured({ CLAUDE_PROVIDER: "bedrock", AWS_REGION: "us-east-1" })).toBe(true);
   expect(anthropicConfigured({ CLAUDE_PROVIDER: "bedrock", ANTHROPIC_API_KEY: "x" })).toBe(false);
@@ -209,7 +209,7 @@ test("status?recheck=1 tests the API key again at once (after approving the IP i
   expect((await (await app.request("/api/status/brevo?recheck=1", { headers: { cookie } })).json()).apiKeyCheck.ok).toBe(true);
 });
 
-test("discovery without a Claude key: full and publicOnly start; only the signed-in crawl needs the model", async () => {
+test("discovery without a model key: full and publicOnly start; only the signed-in crawl needs the model", async () => {
   const full = await post("/api/discovery", { product: "brevo", productUrl: "https://www.brevo.com", mode: "full" });
   expect(full.status).toBe(200);
   expect((await full.json()).jobId).toBeTruthy();

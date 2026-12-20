@@ -65,7 +65,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--verify-params", default="{}")
     run.add_argument("--reads-only", action="store_true", help="refuse anything but GET reads before it is sent")
     run.add_argument("--yes", action="store_true", help="approve a delete / send / other action")
-    ag = sub.add_parser("agent", help="a fresh Claude agent that sees only the catalog tools")
+    ag = sub.add_parser("agent", help="a fresh agent (our loop + the model) that sees only the catalog tools")
     ag.add_argument("request", help="what you want done, in plain words")
     ag.add_argument("--reads-only", action="store_true")
     ag.add_argument("--once", action="store_true", help="one turn only (no follow-up questions)")

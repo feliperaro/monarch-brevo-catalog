@@ -91,7 +91,7 @@ export async function runExplorer(
   deps: { client: LlmClient; launch?: typeof ExplorerBrowser.launch; onStep: (msg: string, steps: number, tokens: number) => void },
 ): Promise<ExploreResult> {
   const toolRunner = deps.client.beta.messages.toolRunner;
-  if (!toolRunner) throw new Error("This Claude client has no tool runner; the explorer needs the Anthropic SDK's toolRunner.");
+  if (!toolRunner) throw new Error("This model client has no tool runner; the explorer needs the Anthropic SDK's toolRunner.");
   const guard = newGuardState(opts.productDomain, opts.testEmail);
   const exchanges: RawExchange[] = [];
   const b = await (deps.launch ?? ExplorerBrowser.launch)({

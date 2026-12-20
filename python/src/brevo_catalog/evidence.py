@@ -80,7 +80,7 @@ def write_report(store: EvidenceStore, catalog: Catalog, path: Path) -> None:
         "",
         f"Generated {now_iso()} by the Python client (`python/`), which shares no code with the TS app: it reads only "
         "`catalog.json` and the encrypted vault. Modes: `scripted` (named action, no model), `agent` / `suite` / `cleanup` "
-        "(a fresh Claude conversation that sees only the catalog tools).",
+        "(a fresh agent conversation with the model that sees only the catalog tools).",
         "",
         f"Runs: {len(runs)} · actions run: {len({r['actionId'] for r in runs})} · ok: {sum(1 for r in runs if r['ok'])} · "
         f"verified writes: {sum(1 for r in runs if r.get('verifiedBy'))} · private-binding runs: {sum(1 for r in runs if r['binding'] == 'private')}",

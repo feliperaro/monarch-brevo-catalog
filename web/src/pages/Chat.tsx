@@ -43,7 +43,7 @@ export function Chat({ product, status, onTurnEnd }: { product: string; status: 
         <button onClick={fresh} disabled={busy} title="A new agent that knows nothing but the catalog">New chat (fresh agent)</button>
       </div>
       <p className="muted small">Each chat is a fresh agent: it sees only the catalog tools (search, describe, execute). Every call it makes is saved as replay evidence. Deletes and sends ask for your approval first.</p>
-      {!status?.anthropic && <p className="error">Claude is not configured on the server: set ANTHROPIC_API_KEY in .env (or run `ant auth login`) and restart.</p>}
+      {!status?.anthropic && <p className="error">The model is not configured on the server: set ANTHROPIC_API_KEY in .env (or run `ant auth login`) and restart.</p>}
       <div className="transcript">
         {items.length === 0 && <div className="samples">{SAMPLES.map((s) => <button key={s} className="sample" onClick={() => send(s)} disabled={busy}>{s}</button>)}</div>}
         {items.map((it, i) => {

@@ -56,7 +56,7 @@ export function newChat(product: string): ChatState {
 export function readsOnly(exec: AgentDeps["exec"]): AgentDeps["exec"] {
   return async (a, p, prefer) => {
     const b = pickBinding(a, prefer);
-    // GET only: a private action's verb comes from Claude's label, so a "read" that POSTs could still change data.
+    // GET only: a private action's verb comes from the model's label, so a "read" that POSTs could still change data.
     if (a.verb === "read" && b.method === "GET") return exec(a, p, prefer);
     return {
       ok: false, status: 0, binding: b.kind, request: { method: b.method, url: `${b.baseUrl}${b.pathTemplate}`, headers: {} }, body: null, truncated: false,
@@ -97,7 +97,7 @@ async function runTool(chat: ChatState, block: Anthropic.Beta.Messages.BetaToolU
   }
 
   const params = (input.params && typeof input.params === "object" ? input.params : {}) as Record<string, unknown>;
-  // The label can be wrong (private verbs come from Claude): a DELETE request, or an action whose verb is unclear, also asks first.
+  // The label can be wrong (private verbs come from the model): a DELETE request, or an action whose verb is unclear, also asks first.
   const willRun = pickBinding(action, input.binding);
   const refused = deps.allowed?.(action, willRun.method);
   if (refused) {

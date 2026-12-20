@@ -1,4 +1,4 @@
-/** System prompt for the explorer. The hard safety rules are enforced in code (guard.ts); the prompt explains them so Claude does not waste steps on refused actions. */
+/** System prompt for the explorer. The hard safety rules are enforced in code (guard.ts); the prompt explains them so the model does not waste steps on refused actions. */
 export const EXPLORER_PROMPT = `You are exploring a signed-in web app to map what a user can do in it: its business actions (create, read, update, delete, send). The network traffic of everything you do is recorded and turned into an action catalog, so what matters is triggering each real action once, not reading every page.
 
 How to work:
