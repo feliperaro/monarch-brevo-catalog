@@ -114,12 +114,14 @@ export function ConnectionList({ connections, onSelect, children }: { connection
 }
 
 /** Brevo blocks API calls from addresses not on the account's list: name this one and let the user retry once approved. */
-export function IpApprovalPanel({ ip, retryLabel, onRetry }: { ip: string; retryLabel: string; onRetry: () => void }) {
+export function IpApprovalPanel({ ip, retryLabel, onRetry, busy = false, disabled = false, again = false }:
+  { ip: string; retryLabel: string; onRetry: () => void; busy?: boolean; disabled?: boolean; again?: boolean }) {
   return (
     <div className="note">
       Approve this IP in Brevo: <code>{ip}</code>
       <div className="row"><a className="button primary" href="https://app.brevo.com/security/authorised_ips" target="_blank" rel="noreferrer">Open Authorised IPs ↗</a>
-        <button onClick={onRetry}>{retryLabel}</button></div>
+        <button onClick={onRetry} disabled={busy || disabled}>{busy ? "Checking…" : retryLabel}</button></div>
+      {again && <p className="error small">Still blocked. Brevo can take a minute to apply an approval; try again shortly.</p>}
       <p className="muted small">Brevo checks the IP of every API call. Home connections change IPv6 addresses often; you can also turn IP blocking off on that page.</p>
     </div>
   );
@@ -130,17 +132,27 @@ export function ApiKeyCard({ m, product, status, refresh }: { m: Extract<AuthMet
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [blocked, setBlocked] = useState<string | null>(null);
+  const [again, setAgain] = useState(false);
+  const [saving, setSaving] = useState(false);
   const save = async () => {
-    setErr(""); setMsg("");
+    if (saving || !key) return; // one save at a time; the server probes Brevo several times
+    setErr(""); setMsg(""); setSaving(true);
     try {
       const r = await api.saveApiKey(product, key);
-      setKey(""); setBlocked(null);
+      setKey(""); setBlocked(null); setAgain(false);
       setMsg(r.validatedWith ? `Saved and checked with “${r.validatedWith}”.${r.note ? " " + r.note : ""}` : r.note ?? "Saved.");
       await refresh();
     } catch (e) {
       const ip = blockedIpOf(e);
+      setAgain(!!ip && blocked !== null);
       if (ip) setBlocked(ip); else { setBlocked(null); setErr((e as Error).message); }
-    }
+    } finally { setSaving(false); }
+  };
+  const [checking, setChecking] = useState(false);
+  const recheck = async () => {
+    if (checking) return;
+    setChecking(true);
+    try { await api.status(product, true).catch(() => null); await refresh(); } finally { setChecking(false); }
   };
   return (
     <div className="card">
@@ -153,20 +165,19 @@ export function ApiKeyCard({ m, product, status, refresh }: { m: Extract<AuthMet
             : <span className="ok-text grow">✓ API key saved (encrypted){status.apiKeyCheck?.ok ? " and working" : ""}</span>}
             <button onClick={async () => { await api.forget(product, "apiKey"); refresh(); }}>Forget</button></div>
           {status.apiKeyCheck?.ok === false && status.apiKeyCheck.ip && (
-            <IpApprovalPanel ip={status.apiKeyCheck.ip} retryLabel="I approved it, check again"
-              onRetry={async () => { await api.status(product, true).catch(() => null); refresh(); }} />
+            <IpApprovalPanel ip={status.apiKeyCheck.ip} retryLabel="I approved it, check again" onRetry={recheck} busy={checking} />
           )}
           {status.apiKeyCheck?.ok === false && !status.apiKeyCheck.ip && <p className="error small">{status.apiKeyCheck.reason}</p>}
         </>
       ) : (
         <div className="row">
           <input className="grow" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="paste the API key" />
-          <button className="primary" onClick={save} disabled={!key}>Save</button>
+          <button className="primary" onClick={save} disabled={!key || saving}>{saving ? "Checking…" : "Save"}</button>
         </div>
       )}
       {blocked && !status?.apiKey && <>
         <p className="error">⚠ {displayName(product)} refused the key from this machine's address.</p>
-        <IpApprovalPanel ip={blocked} retryLabel="I approved it, save again" onRetry={save} />
+        <IpApprovalPanel ip={blocked} retryLabel="I approved it, save again" onRetry={save} busy={saving} disabled={!key} again={again} />
       </>}
       {msg && <p className="ok-text">{msg}</p>}
       {err && <p className="error">{err}</p>}

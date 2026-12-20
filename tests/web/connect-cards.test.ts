@@ -61,3 +61,14 @@ test("the sign-in card names the login host and the options Detect found, and no
   expect(docker).not.toContain("in its own window");
   expect(await render("SessionCard", { m: { ...web, options: [] }, product: "brevo", status: st() })).toContain("Opens login.brevo.com in its own window.");
 });
+
+test("while a retry runs the panel says so and cannot be clicked again; a repeat refusal says it is still blocked", async () => {
+  const { IpApprovalPanel } = await import("../../web/src/pages/Connect");
+  const panel = (o: object) => renderToStaticMarkup(createElement(IpApprovalPanel, { ip: "2001:db8::1", retryLabel: "I approved it, save again", onRetry: () => {}, ...o }));
+  const busy = panel({ busy: true });
+  expect(busy).toMatch(/<button[^>]*disabled=""[^>]*>Checking…<\/button>/);
+  expect(panel({ disabled: true })).toMatch(/<button[^>]*disabled=""[^>]*>I approved it, save again<\/button>/);
+  expect(panel({})).not.toContain("disabled");
+  expect(panel({ again: true })).toContain("Still blocked. Brevo can take a minute to apply an approval; try again shortly.");
+  expect(panel({})).not.toContain("Still blocked");
+});
