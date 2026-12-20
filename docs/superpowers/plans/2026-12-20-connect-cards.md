@@ -238,7 +238,7 @@ git commit -m "feat(connect): the selected connection opens and holds its API ke
 - Modify: `.superpowers/review/2026-12-20-reviewer-sim.md` (local notes, gitignored)
 
 - [ ] **Step 1: Build.** Run `npm run build`. Expected: exit 0.
-- [ ] **Step 2: Update the simulation clone.** Run `git -C /tmp/claude-1000/s/932579638606/scratchpad/sim/repo pull --ff-only`. Expected: it fast-forwards to the Task 3 commit, and Vite reloads the page at http://127.0.0.1:5183. Start it again with the notes' step 2b if it is not running.
+- [ ] **Step 2: Update the simulation clone.** Run `git -C <simulation clone> pull --ff-only`. Expected: it fast-forwards to the Task 3 commit, and Vite reloads the page at http://127.0.0.1:5183. Start it again with the notes' step 2b if it is not running.
 - [ ] **Step 3: Look.** Open step 1 and screenshot it at 1360×900 and at 800px wide. Expected:
   - The cards sit inside the Brevo row.
   - There is no "ways to connect" heading and no captions.
