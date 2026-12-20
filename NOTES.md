@@ -107,6 +107,10 @@ These are raw facts for writing the email yourself; the brief asks for that expl
 - `catalog/brevo/app-map.md`: internal calls per app page, mapped read-only in the user's signed-in Chrome (28 menu routes visited, no clicks on create/send/delete).
 - Saved session: refused within 9–10 s of "I'm signed in", by Node and by a fresh browser loading it, with and without Brevo open in other browsers (20:31 test, signed out of Chrome first).
 - Connect: connections list (`/api/connections`), API key tested on each visit with the blocked IP shown.
+- What kills the saved session (measured 21:5x, read-only GETs of `contacts-api-v2.brevo.com/lists/get-lists`, status codes only):
+  - Run 1: the login reached `app.brevo.com/2fa/login/new-device/<id>` (Brevo's new-device check: every app login window is a fresh browser). Before that check is passed, every read is 403, in the page too. The app's "I'm signed in" accepted that page, so it could save a half-finished session.
+  - Run 2, device check passed: in-page fetch 200; Playwright `context.request` 200 (no `Set-Cookie: auth` rotation); Node with the cookies **and the browser's user-agent and sec-fetch headers** 200, and the page still 200 after it; **bare Node with the same cookies 403, and from then on the page itself 403**. Brevo revokes the whole session when its cookie arrives with a non-browser identity.
+  - So the executor (Node user-agent) and the liveness probe killed every saved session on first use. Fix: wait for the device check before saving, and send the browser's user-agent on private calls.
 
 ## Live run (2026-12-19)
 
