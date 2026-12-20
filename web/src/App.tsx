@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type Dashboard, type Status } from "./api";
 import { STEPS, type StepId } from "./nav";
 import { firstOpenStep, stepState } from "./steps";
+import { ThemeToggle, useTheme } from "./theme";
 import { Connect } from "./pages/Connect";
 import { CatalogPage } from "./pages/Catalog";
 import { Chat } from "./pages/Chat";
@@ -42,6 +43,7 @@ export function App() {
   };
   useEffect(() => { if (workspaceLoaded) refresh(); }, [product, workspaceLoaded, tab]);
 
+  const [theme, toggleTheme] = useTheme();
   const steps = stepState(status, dash?.catalog ?? null, dash?.activity ?? null, dash?.discovered ?? false);
   // Open on the first step that is not done, once what the server knows has loaded.
   useEffect(() => { if (tab === null && workspaceLoaded && (dash || !product)) setTab(firstOpenStep(steps)); }, [workspaceLoaded, dash, product]);
@@ -51,6 +53,7 @@ export function App() {
   return (
     <div className="app">
       <header>
+        <ThemeToggle theme={theme} onToggle={toggleTheme} />
         <nav className="steps">
           {STEPS.map((s) => (
             <button key={s.id} className={`step ${current === s.id ? "active" : ""} ${steps[s.id].state}`} onClick={() => go(s.id)}>
