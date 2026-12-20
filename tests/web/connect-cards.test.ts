@@ -84,3 +84,23 @@ test("the intro names the three steps", async () => {
   const { Intro } = await import("../../web/src/pages/Connect");
   expect(renderToStaticMarkup(createElement(Intro))).toContain("Connect a product, explore what it can do, then ask the agent to do it.");
 });
+
+test("a connected API key card shows only its state and Forget", async () => {
+  const html = await render("ApiKeyCard", { m: key, product: "brevo", status: st({ apiKey: true, apiKeyCheck: { ok: true, checkedAt: "t", via: "account.getAccount" } }) });
+  expect(html).toContain("✓ API key working");
+  expect(html).toContain("Forget");
+  expect(html).not.toContain("Generate a new API key");
+  expect(html).not.toContain("Stored encrypted");
+  expect(html).not.toContain("saved (encrypted)");
+  expect(await render("ApiKeyCard", { m: key, product: "brevo", status: st({ apiKey: true }) })).toContain("✓ API key saved");
+});
+
+test("a signed-in card shows only its state and Forget", async () => {
+  const html = await render("SessionCard", { m: web, product: "brevo", status: st({ session: { connected: true, alive: true, appOrigin: "https://app.brevo.com" } }) });
+  expect(html).toContain("✓ Signed in");
+  expect(html).toContain("Forget");
+  expect(html).not.toContain("Opens login.brevo.com");
+  expect(html).not.toContain("app.brevo.com");
+  const expired = await render("SessionCard", { m: web, product: "brevo", status: st({ session: { connected: true, alive: false, appOrigin: "https://app.brevo.com" } }) });
+  expect(expired).toContain("Session expired");
+});

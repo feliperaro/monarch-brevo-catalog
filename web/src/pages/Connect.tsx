@@ -153,7 +153,7 @@ export function ApiKeyCard({ m, product, status, refresh }: { m: Extract<AuthMet
     try {
       const r = await api.saveApiKey(product, key);
       setKey(""); setBlocked(null); setAgain(false);
-      setMsg(r.validatedWith ? `Saved and checked with “${r.validatedWith}”.${r.note ? " " + r.note : ""}` : r.note ?? "Saved.");
+      setMsg(r.note ?? ""); // the card's ✓ line says it is saved and working; only a caveat needs words
       await refresh();
     } catch (e) {
       const ip = blockedIpOf(e);
@@ -170,12 +170,12 @@ export function ApiKeyCard({ m, product, status, refresh }: { m: Extract<AuthMet
   return (
     <div className="card">
       <h3>API key <span className="tag">public actions</span></h3>
-      <p className="muted">{product === "brevo" ? "Brevo: Settings → SMTP & API → API Keys → Generate a new API key." : "Create one in the product's API settings."} Stored encrypted on this machine, never shown again.</p>
+      {!status?.apiKey && <p className="muted">{product === "brevo" ? "Brevo: Settings → SMTP & API → API Keys → Generate a new API key." : "Create one in the product's API settings."} Stored encrypted on this machine, never shown again.</p>}
       {status?.apiKey ? (
         <>
           <div className="row">{status.apiKeyCheck?.ok === false
             ? <span className="error grow">⚠ Brevo refused the saved key{status.apiKeyCheck.ip ? " from this machine" : ""}.</span>
-            : <span className="ok-text grow">✓ API key saved (encrypted){status.apiKeyCheck?.ok ? " and working" : ""}</span>}
+            : <span className="ok-text grow">✓ API key {status.apiKeyCheck?.ok ? "working" : "saved"}</span>}
             <button onClick={async () => { await api.forget(product, "apiKey"); refresh(); }}>Forget</button></div>
           {status.apiKeyCheck?.ok === false && status.apiKeyCheck.ip && (
             <IpApprovalPanel ip={status.apiKeyCheck.ip} retryLabel="I approved it, check again" onRetry={recheck} busy={checking} />
@@ -209,17 +209,17 @@ export function SessionCard({ m, product, status, refresh }: { m: Extract<AuthMe
   return (
     <div className="card">
       <h3>Sign in <span className="tag private">to run private actions</span></h3>
-      <p className="muted">Opens {hostOf(m.loginUrl)}{m.options.length ? ` (${m.options.join(", ")})` : ""} {where}. You sign in; the session is stored encrypted.</p>
+      {!(status?.session.connected && !loginId) && <p className="muted">Opens {hostOf(m.loginUrl)}{m.options.length ? ` (${m.options.join(", ")})` : ""} {where}. You sign in; the session is stored encrypted.</p>}
       {status?.session.connected && !loginId ? (
         <div className="row">{(() => { const st = sessionState(status.session); return st.kind === "expired"
           ? <span className="error">⚠ {st.label}. {EXPIRED_SESSION_HELP}</span>
-          : <span className={st.kind === "alive" ? "ok-text" : "muted"}>{st.kind === "alive" ? "✓ " : ""}{st.label} ({status.session.appOrigin})</span>; })()}<button onClick={async () => { await api.forget(product, "session"); refresh(); }}>Forget</button></div>
+          : <span className={st.kind === "alive" ? "ok-text" : "muted"}>{st.kind === "alive" ? "✓ " : ""}{st.label}</span>; })()}<button onClick={async () => { await api.forget(product, "session"); refresh(); }}>Forget</button></div>
       ) : !loginId ? (
         <button className="primary" onClick={async () => { setErr(""); try { setLoginId((await api.loginStart(product, m.loginUrl)).loginId); } catch (e) { setErr((e as Error).message); } }}>Sign in</button>
       ) : (
         <div className="row">
           <span>Sign in in the {status?.viewerUrl ? "browser below" : "window that opened"}, wait for the dashboard, then:</span>
-          <button className="primary" onClick={async () => { setErr(""); try { const r = await api.loginFinish(loginId); setMsg(`Saved session for ${r.appOrigin} (${r.cookieCount} cookies, encrypted).`); setLoginId(null); refresh(); } catch (e) { const m = (e as Error).message; setErr(m); if (!keepsLoginWindow(m)) setLoginId(null); } }}>I'm signed in</button>
+          <button className="primary" onClick={async () => { setErr(""); try { const r = await api.loginFinish(loginId); setLoginId(null); refresh(); } catch (e) { const m = (e as Error).message; setErr(m); if (!keepsLoginWindow(m)) setLoginId(null); } }}>I'm signed in</button>
         </div>
       )}
       {loginId && <Viewer url={status?.viewerUrl} label="Login browser (sign in here)" />}
