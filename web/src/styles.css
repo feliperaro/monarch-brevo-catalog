@@ -121,3 +121,4 @@ a.button.primary:hover { background: var(--accent-deep); }
 .door { font-size: 13px; white-space: nowrap; } .door.done { color: var(--accent); } .door.attention { color: var(--bronze); } .door.todo { color: var(--muted); }
 .add-product { margin: 10px 0 16px; }
 @media (max-width: 1000px) { .connection { grid-template-columns: 1fr 1fr; } }
+.filter { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }

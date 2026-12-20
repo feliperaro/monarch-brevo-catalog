@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { paginate, type Page } from "../pagination";
 import { plainBlocks } from "../text";
+import { doneLine } from "../discoveryText";
 import { api, jobEvents, type Catalog, type Capture, type DiscoveryEvent, type ReplayRun, type Status } from "../api";
 
 type Action = Catalog["actions"][number];
@@ -89,7 +90,7 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
           {progress && !done && (
             <div className="bar"><div style={{ width: progress.total ? `${Math.min(100, (100 * progress.done) / progress.total)}%` : "100%" }} className={progress.total ? "" : "indeterminate"} /></div>
           )}
-          {done && <p className="ok-text">Done: {done.counts.public} public · {done.counts.private} private · {done.counts.both} both · {done.counts.captures} requests captured</p>}
+          {done && <p className="ok-text">{doneLine(done.counts)}</p>}
           {failed && <p className="error">Stopped: {failed.message}</p>}
           <details open={!!jobId}><summary>{stored ? <>Log of the last {stored.kind ?? "run"}{stored.startedAt ? ` (${new Date(stored.startedAt).toLocaleString()})` : ""}{stored.finished ? "" : ": did not finish (the server restarted)"}</> : "Live log"}</summary>
             <ul className="log">{log.map((e, i) => <li key={i} className={(e.type === "log" && e.level === "warn") || (e.type === "progress" && /^(blocked|refused):/.test(e.message)) ? "warn" : ""}>
@@ -102,8 +103,8 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
       <div className="row wrap filters">
         <span className="muted">{catalog?.actions.length ?? 0} actions: {counts.public} public · {counts.private} private · {counts.both} both · {counts.verified} verified by a fresh agent</span>
         <input className="grow" placeholder="search…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select value={vis} onChange={(e) => setVis(e.target.value as any)}>{["all", "public", "private", "both"].map((v) => <option key={v}>{v}</option>)}</select>
-        <select value={rep} onChange={(e) => setRep(e.target.value as any)}>{["all", "verified", "untested", "failed"].map((v) => <option key={v}>{v}</option>)}</select>
+        <label className="filter">Visibility <select value={vis} onChange={(e) => setVis(e.target.value as any)}>{["all", "public", "private", "both"].map((v) => <option key={v}>{v}</option>)}</select></label>
+        <label className="filter">Replay <select value={rep} onChange={(e) => setRep(e.target.value as any)}>{["all", "verified", "untested", "failed"].map((v) => <option key={v}>{v}</option>)}</select></label>
       </div>
       <div className="split">
         <table className="actions">
