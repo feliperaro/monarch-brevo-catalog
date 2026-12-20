@@ -1,0 +1,40 @@
+{
+  "runId": "3b78b4d8-fa03-4a55-a53f-52f80d40a0b7",
+  "chatId": "c834bd31-3107-4098-a8b9-3530cfcfd96b",
+  "at": "2026-12-20T04:07:49.407Z",
+  "actionId": "contactFolders.list",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {},
+  "request": {
+    "method": "GET",
+    "url": "https://contacts-api-v2.brevo.com/lists/get-folders",
+    "headers": {
+      "accept": "*/*",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "folders_data": [
+        {
+          "folder_id": "<integer>",
+          "folder_name": "<string>",
+          "list_count": "<integer>",
+          "is_default": "<boolean>"
+        }
+      ],
+      "total_list_count": "<integer>",
+      "total_dynamic_list_count": "<integer>"
+    }
+  },
+  "ok": true
+}

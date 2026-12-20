@@ -1,0 +1,42 @@
+{
+  "runId": "c0536e34-96fa-4b77-8ba2-d216c42d2176",
+  "chatId": "c834bd31-3107-4098-a8b9-3530cfcfd96b",
+  "at": "2026-12-20T04:07:55.106Z",
+  "actionId": "contacts.createList",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {
+    "folderId": 1,
+    "name": "mc-test-delete-list",
+    "folderName": "Client_Folder"
+  },
+  "request": {
+    "method": "POST",
+    "url": "https://contacts-api-v2.brevo.com/lists/create",
+    "headers": {
+      "accept": "*/*",
+      "content-type": "application/json",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    },
+    "body": {
+      "name": "mc-test-delete-list",
+      "is_folder": false,
+      "folder_id": 1,
+      "folder_name": "Client_Folder"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "<integer>"
+    }
+  },
+  "ok": true
+}

@@ -1,6 +1,6 @@
 {
   "product": "brevo",
-  "generatedAt": "2026-12-20T03:02:37.247Z",
+  "generatedAt": "2026-12-20T04:08:14.661Z",
   "actions": [
     {
       "id": "account.getAccount",
@@ -5066,6 +5066,14 @@
             "freshAgent": true,
             "verified": true,
             "binding": "private"
+          },
+          {
+            "runId": "3b78b4d8-fa03-4a55-a53f-52f80d40a0b7",
+            "at": "2026-12-20T04:07:49.407Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
           }
         ]
       }
@@ -5369,6 +5377,14 @@
             "freshAgent": true,
             "verified": false,
             "binding": "private"
+          },
+          {
+            "runId": "34a02672-0b48-427d-949c-6ed98b084bee",
+            "at": "2026-12-20T04:08:11.420Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": false,
+            "binding": "private"
           }
         ]
       }
@@ -5589,6 +5605,22 @@
           {
             "runId": "d5b08c54-c7c9-4e9a-824b-42b315d11327",
             "at": "2026-12-20T03:00:10.935Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          },
+          {
+            "runId": "ba35232f-07d3-4bce-ad7c-c018010e4d81",
+            "at": "2026-12-20T04:08:07.481Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          },
+          {
+            "runId": "e1f676fc-9cc6-4cf9-bb7d-c9a3adc17e5c",
+            "at": "2026-12-20T04:08:14.618Z",
             "ok": true,
             "freshAgent": true,
             "verified": true,
@@ -6540,6 +6572,22 @@
             "freshAgent": true,
             "verified": true,
             "binding": "public"
+          },
+          {
+            "runId": "fc55bf2e-3667-4af4-a223-b60792b669c7",
+            "at": "2026-12-20T04:07:51.881Z",
+            "ok": false,
+            "freshAgent": true,
+            "verified": false,
+            "binding": "public"
+          },
+          {
+            "runId": "c0536e34-96fa-4b77-8ba2-d216c42d2176",
+            "at": "2026-12-20T04:07:55.106Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": false,
+            "binding": "private"
           }
         ]
       }

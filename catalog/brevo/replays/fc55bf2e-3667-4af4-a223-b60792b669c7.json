@@ -1,0 +1,33 @@
+{
+  "runId": "fc55bf2e-3667-4af4-a223-b60792b669c7",
+  "chatId": "c834bd31-3107-4098-a8b9-3530cfcfd96b",
+  "at": "2026-12-20T04:07:51.881Z",
+  "actionId": "contacts.createList",
+  "binding": "public",
+  "freshAgent": true,
+  "params": {
+    "folderId": 1,
+    "name": "mc-test-delete-list"
+  },
+  "request": {
+    "method": "POST",
+    "url": "https://api.brevo.com/v3/contacts/lists",
+    "headers": {
+      "accept": "application/json",
+      "api-key": "[REDACTED]",
+      "content-type": "application/json"
+    },
+    "body": {
+      "folderId": 1,
+      "name": "mc-test-delete-list"
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "message": "<string>",
+      "code": "<string>"
+    }
+  },
+  "ok": false
+}
