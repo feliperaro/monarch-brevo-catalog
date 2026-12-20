@@ -9,7 +9,7 @@ import type { CatalogStore } from "./catalog/store";
 import { CatalogIndex } from "./catalog/search";
 import { provider, type LlmClient } from "./llm";
 import { probeAuth } from "./connect/authProbe";
-import { startLogin, finishLogin, cancelLogin, sessionStatus, refs } from "./connect/session";
+import { startLogin, finishLogin, cancelLogin, sessionStatus, loadStorageState, refs } from "./connect/session";
 import { apiKeyProbe, sessionProbe } from "./connect/liveness";
 import { openApiToActions } from "./discovery/openapi";
 import { getJob, startDiscovery, startExploration, startRecording, type DiscoveryJob } from "./discovery/job";
@@ -122,7 +122,7 @@ export function createApp(deps: AppDeps) {
   app.post("/api/connect/login/start", async (c) => {
     const { product, loginUrl } = await c.req.json<{ product: string; loginUrl: string }>();
     try { new URL(loginUrl); } catch { throw new BadRequest(`Not a valid login URL: "${loginUrl}". Use a full address such as https://login.example.com/`); }
-    return c.json(await startLogin(product, loginUrl));
+    return c.json(await startLogin(product, loginUrl, undefined, loadStorageState(product, deps.vault)));
   });
   app.post("/api/connect/login/finish", async (c) => {
     const { loginId } = await c.req.json<{ loginId: string }>();

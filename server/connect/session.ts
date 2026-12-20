@@ -3,7 +3,13 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Vault } from "../vault";
 import { registrableDomain } from "../config";
 
-export type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
+export type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>> & {
+  /** The signed-in browser's identity. Brevo revokes a session whose cookie arrives with another one (measured 2026-12-19). */
+  identity?: { userAgent: string; platform?: string };
+};
+
+/** A sign-in step that is not the signed-in app yet: 2FA, a new-device check, a verification page. */
+const NOT_SIGNED_IN_YET = /\/(2fa|mfa|new-device|verify|verification|two-factor)(\/|-|$)/i;
 
 const h12 = (s: string) => createHash("sha1").update(s).digest("hex").slice(0, 12);
 
@@ -55,7 +61,7 @@ type Pending = { product: string; browser: Browser; context: BrowserContext; pag
 const pending = new Map<string, Pending>();
 
 /** Opens a visible browser on the login page. The user signs in themselves (handles 2FA, captchas, SSO). */
-export async function startLogin(product: string, loginUrl: string, launch: () => Promise<Browser> = () => chromium.launch({ headless: false })): Promise<{ loginId: string }> {
+export async function startLogin(product: string, loginUrl: string, launch: () => Promise<Browser> = () => chromium.launch({ headless: false }), previous?: StorageState): Promise<{ loginId: string }> {
   // Check the URL before a window opens: a window opened for a bad URL would be left with nothing to close it.
   let url: URL;
   try { url = new URL(loginUrl); } catch { throw new Error(`Not a valid login URL: "${loginUrl}". Use a full address such as https://login.example.com/`); }
@@ -64,7 +70,9 @@ export async function startLogin(product: string, loginUrl: string, launch: () =
   for (const [id, p] of [...pending]) if (p.product === product) await cancelLogin(id);
   const browser = await launch();
   try {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+    // Starting from the last saved state keeps the product's device cookie, so it may skip its new-device check.
+    const { identity: _identity, ...prevState } = previous ?? ({} as StorageState);
+    const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, ...(previous ? { storageState: prevState as StorageState } : {}) });
     const page = await context.newPage();
     await page.goto(url.toString(), { waitUntil: "domcontentloaded", timeout: 60_000 }).catch(() => undefined);
     const loginId = randomUUID();
@@ -87,7 +95,7 @@ export function pickAppPage(urls: string[], loginUrl: string): string | undefine
   return [...urls].reverse().find((u) => {
     try {
       const x = new URL(u);
-      return /^https?:$/.test(x.protocol) && x.hostname !== login.hostname && registrableDomain(x.toString()) === domain;
+      return /^https?:$/.test(x.protocol) && x.hostname !== login.hostname && registrableDomain(x.toString()) === domain && !NOT_SIGNED_IN_YET.test(x.pathname);
     } catch { return false; }
   });
 }
@@ -98,9 +106,11 @@ export async function finishLogin(loginId: string, vault: Vault): Promise<{ appO
   if (!p) throw new Error("login window not found: it was closed or the server restarted. Start again.");
   // The product's own app page, not a blank tab or an SSO popup that is still open.
   const appUrl = pickAppPage(p.context.pages().map((x) => x.url()), p.loginUrl);
-  if (!appUrl) throw new Error(`No page of ${registrableDomain(p.loginUrl)} outside the login page is open in the login window. Finish signing in until the app shows, then click "I'm signed in" again.`);
+  if (!appUrl) throw new Error(`The login window is not on ${registrableDomain(p.loginUrl)}'s app yet. Finish signing in, including any 2FA or new-device check (a code by email), until the dashboard shows, then click "I'm signed in" again.`);
   const appOrigin = new URL(appUrl).origin;
-  const state = await p.context.storageState();
+  const appPage = p.context.pages().find((x) => x.url() === appUrl);
+  const identity = await appPage?.evaluate(() => ({ userAgent: navigator.userAgent, platform: (navigator as any).userAgentData?.platform as string | undefined })).catch(() => undefined);
+  const state: StorageState = { ...(await p.context.storageState()), ...(identity?.userAgent ? { identity } : {}) };
   await vault.set(refs.storageState(p.product), JSON.stringify(state));
   await vault.set(refs.appOrigin(p.product), appOrigin);
   pending.delete(loginId);

@@ -117,6 +117,15 @@ export function buildRequest(b: Binding, params: Record<string, unknown>, creds:
     }
     const cookie = creds.storageState ? cookieHeaderFor(creds.storageState, url) : "";
     if (cookie) headers.set("cookie", cookie);
+    // The signed-in browser's identity: a session cookie sent as "node" makes Brevo revoke the whole session.
+    const id = creds.storageState?.identity;
+    if (id?.userAgent) {
+      headers.set("user-agent", id.userAgent);
+      if (id.platform) headers.set("sec-ch-ua-platform", `"${id.platform}"`);
+      headers.set("sec-fetch-site", "same-site");
+      headers.set("sec-fetch-mode", "cors");
+      headers.set("sec-fetch-dest", "empty");
+    }
     // Secret body fields (CSRF tokens…) are rebuilt from the session, never stored in the catalog.
     for (const s of b.bodySecrets ?? []) {
       const v = resolve(s.source, creds, url);

@@ -148,6 +148,15 @@ def build_request(binding: dict, params: dict, *, api_key: str | None, storage_s
         cookie = cookie_header_for(storage_state, url) if storage_state else ""
         if cookie:
             headers["cookie"] = cookie
+        # The signed-in browser's identity: a session cookie sent as a script makes Brevo revoke the whole session.
+        ident = (storage_state or {}).get("identity") or {}
+        if ident.get("userAgent"):
+            headers["user-agent"] = ident["userAgent"]
+            if ident.get("platform"):
+                headers["sec-ch-ua-platform"] = f'"{ident["platform"]}"'
+            headers["sec-fetch-site"] = "same-site"
+            headers["sec-fetch-mode"] = "cors"
+            headers["sec-fetch-dest"] = "empty"
         # Secret body fields (CSRF tokens...) are rebuilt from the session, never stored in the catalog.
         for s in b.get("bodySecrets") or []:
             v = _resolve(s["source"], storage_state, vault, url)

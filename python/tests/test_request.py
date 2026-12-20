@@ -54,3 +54,15 @@ def test_search_params_set():
     from brevo_catalog.request import _search_params_set
     assert _search_params_set([("a", "1"), ("s", "x"), ("b", "2"), ("s", "y")], "s", "new") == [("a", "1"), ("s", "new"), ("b", "2")]
     assert _search_params_set([("a", "1")], "s", "v") == [("a", "1"), ("s", "v")]
+
+
+def test_private_call_sends_saved_browser_identity():
+    b = {"kind": "private", "method": "GET", "baseUrl": "https://contacts-api-v2.brevo.com", "pathTemplate": "/lists/get-lists",
+         "params": [], "inputSchema": {"type": "object"},
+         "auth": {"type": "session", "ref": "brevo:storageState", "headers": [{"name": "origin", "source": {"kind": "static", "value": "https://app.brevo.com"}}]}}
+    ss = {"cookies": [], "origins": [], "identity": {"userAgent": "Mozilla/5.0 test", "platform": "Linux"}}
+    h = build_request(b, {}, api_key=None, storage_state=ss, vault=Vault({})).headers
+    assert h["user-agent"] == "Mozilla/5.0 test"
+    assert h["sec-ch-ua-platform"] == '"Linux"'
+    assert (h["sec-fetch-site"], h["sec-fetch-mode"], h["sec-fetch-dest"]) == ("same-site", "cors", "empty")
+    assert "user-agent" not in build_request(b, {}, api_key=None, storage_state={"cookies": [], "origins": []}, vault=Vault({})).headers

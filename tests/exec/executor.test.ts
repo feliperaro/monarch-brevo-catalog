@@ -156,3 +156,15 @@ test("an unrecognised-IP refusal reads as one plain instruction; the IP travels 
 test("any other refusal says the key was rejected and where to replace it", () => {
   expect(authError(401, "Key not found")).toEqual({ code: "AUTH", message: "The API key was rejected (401): Key not found. Paste a new key on the Connect page." });
 });
+
+test("a private call sends the browser identity saved at sign-in, so Brevo does not revoke the session", () => {
+  const withId = { ...storageState, identity: { userAgent: "Mozilla/5.0 test", platform: "Linux" } };
+  const h = new Headers(buildRequest(segPrivate, { name: "VIP" }, { storageState: withId as any, vault }).init.headers);
+  expect(h.get("user-agent")).toBe("Mozilla/5.0 test");
+  expect(h.get("sec-ch-ua-platform")).toBe('"Linux"');
+  expect(h.get("sec-fetch-site")).toBe("same-site");
+  expect(h.get("sec-fetch-mode")).toBe("cors");
+  expect(h.get("sec-fetch-dest")).toBe("empty");
+  // a session saved before identities were recorded keeps today's headers
+  expect(new Headers(buildRequest(segPrivate, { name: "VIP" }, { storageState, vault }).init.headers).get("user-agent")).toBeNull();
+});

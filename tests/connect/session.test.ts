@@ -56,3 +56,30 @@ test("startLogin closes an earlier pending login window of the same product, not
   expect(second.closed).toBe(0);
   await cancelLogin(o.loginId); await cancelLogin(s.loginId);
 });
+
+test("pickAppPage does not take Brevo's new-device / 2FA step for a signed-in app page", async () => {
+  const { pickAppPage } = await import("../../server/connect/session");
+  const login = "https://login.brevo.com/";
+  expect(pickAppPage(["https://app.brevo.com/2fa/login/new-device/40e3612bae"], login)).toBeUndefined();
+  expect(pickAppPage(["https://app.brevo.com/verify-device"], login)).toBeUndefined();
+  expect(pickAppPage(["https://app.brevo.com/2fa/login/new-device/40e3", "https://app.brevo.com/"], login)).toBe("https://app.brevo.com/");
+});
+
+test("finishLogin saves the browser identity with the session, and the next login window starts from the saved state", async () => {
+  const { startLogin, finishLogin } = await import("../../server/connect/session");
+  const v = await Vault.open(join(mkdtempSync(join(tmpdir(), "s-")), "v.enc"), randomBytes(32));
+  const saved = { cookies: [c("did", "device-1", ".brevo.com", "/")], origins: [] };
+  await v.set("brevo:storageState", JSON.stringify(saved));
+  let ctxOpts: any;
+  const page = { url: () => "https://app.brevo.com/", goto: async () => undefined, evaluate: async () => ({ userAgent: "Mozilla/5.0 test", platform: "Linux" }) };
+  const browser = {
+    on: () => undefined, close: async () => undefined,
+    newContext: async (o: any) => { ctxOpts = o; return { newPage: async () => page, pages: () => [page], storageState: async () => ({ cookies: [c("auth", "new-auth-value-123", ".brevo.com", "/")], origins: [] }) }; },
+  };
+  const { loginId } = await startLogin("brevo", "https://login.brevo.com/", async () => browser as any, saved as any);
+  expect(ctxOpts.storageState).toEqual(saved);
+  await finishLogin(loginId, v);
+  const stored = JSON.parse(v.get("brevo:storageState")!);
+  expect(stored.identity).toEqual({ userAgent: "Mozilla/5.0 test", platform: "Linux" });
+  expect(stored.cookies[0].value).toBe("new-auth-value-123");
+});
