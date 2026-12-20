@@ -83,3 +83,11 @@ test("labelCluster returns null for non-business endpoints and refusals, and thr
   const broken = { beta: { messages: {} }, messages: { parse: async () => { throw new Error("529 overloaded"); } } } as unknown as LlmClient;
   await expect(labelCluster(segCluster, [], broken)).rejects.toThrow(/529/);
 });
+
+test("labelCluster sends each public candidate's resource and asks the model to reuse it", async () => {
+  const { client, calls } = fakeParse(segLabel);
+  await labelCluster(listCluster, [action({ id: "contacts.getLists", resource: "contacts" })], client);
+  const user = JSON.parse(calls[0].messages[0].content);
+  expect(user.publicCandidates[0]).toMatchObject({ id: "contacts.getLists", resource: "contacts" });
+  expect(calls[0].system).toMatch(/resource: when a public candidate is about the same kind of object, use its resource exactly/);
+});

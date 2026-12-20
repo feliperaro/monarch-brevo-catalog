@@ -5082,7 +5082,7 @@
       "id": "contactLists.checkAutomationDependencies",
       "name": "Check automation dependencies of a contact list",
       "description": "Checks which automation workflows depend on a given contact list, for example before deleting it. Returns the dependent workflows and a total count.",
-      "resource": "contactLists",
+      "resource": "contacts",
       "verb": "read",
       "tags": [
         "captured"
@@ -5180,7 +5180,7 @@
       "id": "contactLists.delete",
       "name": "Delete a contact list",
       "description": "Permanently deletes a contact list by its ID. Returns no content on success.",
-      "resource": "contactLists",
+      "resource": "contacts",
       "verb": "delete",
       "tags": [
         "captured"
@@ -5263,7 +5263,7 @@
       "id": "contactLists.duplicate",
       "name": "Duplicate a contact list",
       "description": "Creates a copy of an existing contact list under a new name in the specified folder. Returns the ID of the newly created list.",
-      "resource": "contactLists",
+      "resource": "contacts",
       "verb": "create",
       "tags": [
         "captured"
@@ -5393,7 +5393,7 @@
       "id": "contactLists.list",
       "name": "List contact lists",
       "description": "Retrieves a paginated, sortable list of contact lists, optionally filtered by folder. Returns each list's id, name, contact count, parent folder, creation date and dynamic flag, plus the total count.",
-      "resource": "contactLists",
+      "resource": "contacts",
       "verb": "read",
       "tags": [
         "captured"

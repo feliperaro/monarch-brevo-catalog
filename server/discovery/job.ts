@@ -163,6 +163,8 @@ async function processExchanges(job: DiscoveryJob, exchanges: RawExchange[], ss:
     if (existing) {
       // Same endpoint seen before: keep its action id (and its replay history) whatever the new label says.
       label.id = existing.id;
+      // ...and its resource: writes are verified only by reads of the same resource, so a relabel must not split them.
+      label.resource = existing.resource;
       publicMatch = existing.bindings.some((b) => b.kind === "public") ? existing : undefined;
     } else {
       // A public action whose private binding replays another endpoint keeps it; this endpoint becomes its own action.

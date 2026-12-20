@@ -123,3 +123,4 @@ These are raw facts for writing the email yourself; the brief asks for that expl
 ## Live run (2026-12-19)
 
 - Brief 03 proof action: `contactLists.duplicate` (private only). Found by recording on 2026-12-19 03:06. Brevo's public API has no duplicate-list operation: no public action in the catalog has "duplicate" in its id, name or path.
+- 2026-12-20: both live duplicates recorded verified: false. Cause: the write was labelled resource "contactLists", the reads "contacts" (verify.ts accepts same-resource reads only). Fixed by relabelling the 4 contactLists.* actions to "contacts" and making the labeller reuse the public candidate's resource. Past runs stay unverified (replays keep only answer shapes).

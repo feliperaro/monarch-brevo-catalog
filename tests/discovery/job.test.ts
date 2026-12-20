@@ -217,3 +217,22 @@ test("full discovery warns with the number of JS files it could not fetch", asyn
   expect(job.events.at(-1)!.type).toBe("done");
   expect(job.events.some((e: any) => e.type === "log" && e.level === "warn" && /1 of 2 JS files could not be fetched/.test(e.message))).toBe(true);
 });
+
+test("re-discovering an endpoint keeps its catalogued resource", async () => {
+  const first = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "crawl" }, deps);
+  await finished(first);
+  expect((await store.load()).actions.find((a) => a.id === "segments.create")!.resource).toBe("segments");
+  const relabel = {
+    ...fakeClient,
+    messages: { parse: async (p: any) => {
+      const r: any = await fakeClient.messages.parse(p);
+      if (r.parsed_output?.id === "segments.create") r.parsed_output = { ...r.parsed_output, id: "segmentsApp.create", resource: "segmentsApp" };
+      return r;
+    } },
+  } as unknown as LlmClient;
+  const again = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "crawl" }, { ...deps, client: relabel });
+  await finished(again);
+  const seg = (await store.load()).actions.find((a) => a.bindings.some((b) => b.pathTemplate === "/api/segments"))!;
+  expect(seg.id).toBe("segments.create");
+  expect(seg.resource).toBe("segments");
+});

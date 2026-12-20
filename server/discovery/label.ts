@@ -27,6 +27,7 @@ Decide:
 - isBusinessAction: false for telemetry, feature flags, polling, UI preferences, translations, health checks, or session plumbing. true when a user would recognise it as something they do or look up (create a segment, list campaigns, rename a template, get account usage).
 - id: "<resource>.<verbNoun>" in camelCase, e.g. "segments.create", "emailCampaigns.duplicate".
 - name: "Verb a noun" business wording, e.g. "Duplicate an email campaign". description: one or two sentences on what it does and what it returns.
+- resource: when a public candidate is about the same kind of object, use its resource exactly (contact lists are "contacts" in the public API); otherwise a short camelCase plural noun.
 - sameAsOperationId: the candidate's operationId ONLY if this endpoint has the same business effect on the same resource (same result for the user). A merely related or similar operation is null.
 - params: the inputs a user would choose. Path placeholders appear as {id} in the template, in order: give each a meaningful name with in "path" and pointer = that name. Body inputs use in "body" and a JSON pointer like "/name" or "/settings/subject". Query inputs use in "query" and pointer = the query key. Leave out constants the app always sends the same way.`;
 
@@ -47,7 +48,7 @@ export async function labelCluster(c: Cluster, candidates: Action[], client: Llm
   const pages = [...new Set(c.samples.map((s) => redactUrl(s.pageUrl, known)))].slice(0, 3);
   const cands = candidates.slice(0, 5).map((a) => {
     const b = a.bindings.find((x) => x.kind === "public");
-    return { id: a.id, operationId: b && b.source.type !== "capture" ? b.source.operationId : undefined, method: b?.method, path: b?.pathTemplate, summary: a.name };
+    return { id: a.id, resource: a.resource, operationId: b && b.source.type !== "capture" ? b.source.operationId : undefined, method: b?.method, path: b?.pathTemplate, summary: a.name };
   });
   const user = JSON.stringify({ endpoint: scrubStrings(`${c.method} ${c.origin}${c.pathTemplate}`, known), queryKeys: c.queryKeys, pages, samples, publicCandidates: cands }, null, 1);
   const res = await client.messages.parse({
