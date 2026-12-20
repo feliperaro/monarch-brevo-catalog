@@ -1,4 +1,4 @@
-import type { AuthMethod, Status } from "./api";
+import type { Status } from "./api";
 
 export type Door = { mark: "done" | "attention" | "todo"; text: string };
 
@@ -17,8 +17,3 @@ export function connectionSummary(s: Status | null): { public: Door; private: Do
 }
 
 export const displayName = (product: string) => product.charAt(0).toUpperCase() + product.slice(1);
-
-/** Where Detect found a method: shown so the reviewer sees the app identified it, not that it was hard-coded. */
-export function methodSource(m: AuthMethod): string {
-  return m.kind === "webSession" ? `found the login page ${m.loginUrl}` : "found in the product's public OpenAPI spec";
-}

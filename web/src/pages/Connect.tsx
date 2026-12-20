@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, blockedIpOf, type AuthMethod, type Connection, type Status } from "../api";
-import { connectionSummary, displayName, methodSource } from "../connections";
+import { connectionSummary, displayName } from "../connections";
 import { Viewer } from "../Viewer";
 import { sessionState } from "../sessionState";
 import { EXPIRED_SESSION_HELP, keepsLoginWindow } from "../signIn";
@@ -79,7 +79,7 @@ export function Connect({ productUrl, setProductUrl, product, setProduct, status
           <div className="cards">
             {shown.map((m, i) => (
               <div key={i} className="method">
-                <p className="eyebrow">{"①②③④"[i]} {m.kind === "apiKey" ? "Public actions" : "Private actions"} · {methodSource(m)}</p>
+                <p className="eyebrow">{"①②③④"[i]} {m.kind === "apiKey" ? "Public actions" : "Private actions"}</p>
                 {m.kind === "apiKey" ? <ApiKeyCard m={m} product={product} status={status} refresh={refresh} />
                   : m.kind === "webSession" ? <SessionCard m={m} product={product} status={status} refresh={refresh} /> : null}
               </div>
@@ -129,7 +129,7 @@ export function IpApprovalPanel({ ip, retryLabel, onRetry }: { ip: string; retry
   );
 }
 
-function ApiKeyCard({ m, product, status, refresh }: { m: Extract<AuthMethod, { kind: "apiKey" }>; product: string; status: Status | null; refresh: () => Promise<void> }) {
+export function ApiKeyCard({ m, product, status, refresh }: { m: Extract<AuthMethod, { kind: "apiKey" }>; product: string; status: Status | null; refresh: () => Promise<void> }) {
   const [key, setKey] = useState("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
@@ -149,8 +149,7 @@ function ApiKeyCard({ m, product, status, refresh }: { m: Extract<AuthMethod, { 
   return (
     <div className="card">
       <h3>API key <span className="tag">public actions</span></h3>
-      <p className="muted">Sent as the <code>{m.header}</code> header. {m.guidance}</p>
-      {product === "brevo" && <p className="muted">For Brevo: <b>Settings → SMTP &amp; API → API Keys → Generate a new API key</b>. Brevo may block calls from a new IP address: if a check fails with “unrecognised IP”, approve this IP under <b>Security → Authorised IPs</b>.</p>}
+      <p className="muted">{product === "brevo" ? "Brevo: Settings → SMTP & API → API Keys → Generate a new API key." : "Create one in the product's API settings."} Stored encrypted on this machine, never shown again.</p>
       {status?.apiKey ? (
         <>
           <div className="row">{status.apiKeyCheck?.ok === false
@@ -179,16 +178,18 @@ function ApiKeyCard({ m, product, status, refresh }: { m: Extract<AuthMethod, { 
   );
 }
 
-function SessionCard({ m, product, status, refresh }: { m: Extract<AuthMethod, { kind: "webSession" }>; product: string; status: Status | null; refresh: () => Promise<void> }) {
+/** The login page's host, or the URL as given when it does not parse. */
+const hostOf = (url: string) => { try { return new URL(url).host; } catch { return url; } };
+
+export function SessionCard({ m, product, status, refresh }: { m: Extract<AuthMethod, { kind: "webSession" }>; product: string; status: Status | null; refresh: () => Promise<void> }) {
   const [loginId, setLoginId] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
+  const where = status?.viewerUrl ? "in the browser below" : "in its own window";
   return (
     <div className="card">
       <h3>Sign in <span className="tag private">to run private actions</span></h3>
-      <p className="muted">The catalog already lists Brevo's private actions; Brevo's internal API accepts only a signed-in session (the API key is refused), so running one needs you to sign in once here.</p>
-      <p className="muted">Login page: <code>{m.loginUrl}</code>{m.options.length ? <> · options: {m.options.join(", ")}</> : null}</p>
-      <p className="muted">{m.guidance}</p>
+      <p className="muted">Opens {hostOf(m.loginUrl)}{m.options.length ? ` (${m.options.join(", ")})` : ""} {where}. You sign in; the session is stored encrypted.</p>
       {status?.session.connected && !loginId ? (
         <div className="row">{(() => { const st = sessionState(status.session); return st.kind === "expired"
           ? <span className="error">⚠ {st.label}. {EXPIRED_SESSION_HELP}</span>

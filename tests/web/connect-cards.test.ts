@@ -33,3 +33,31 @@ test("the approval panel names the address, links to Authorised IPs and offers t
   expect(html).toContain("Open Authorised IPs ↗");
   expect(html).toContain("I approved it, save again");
 });
+
+const st = (o: object = {}) => ({ apiKey: false, session: { connected: false }, anthropic: true, viewerUrl: null, ...o });
+const key = { kind: "apiKey", header: "api-key", guidance: "SPEC GUIDANCE TEXT" } as const;
+const web = { kind: "webSession", loginUrl: "https://login.brevo.com/", options: ["password", "google", "apple", "sso"], guidance: "SERVER GUIDANCE TEXT" } as const;
+const render = async (name: "ApiKeyCard" | "SessionCard", props: object) =>
+  renderToStaticMarkup(createElement((await import("../../web/src/pages/Connect"))[name] as any, { refresh: async () => {}, ...props }));
+
+test("the API key card says which key, where it goes and that it is encrypted, and nothing else", async () => {
+  const html = await render("ApiKeyCard", { m: key, product: "brevo", status: st() });
+  expect(html).toContain("Brevo: Settings → SMTP &amp; API → API Keys → Generate a new API key.");
+  expect(html).toContain("Stored encrypted on this machine, never shown again.");
+  expect(html).not.toContain("SPEC GUIDANCE TEXT");
+  expect(html).not.toContain("Sent as the");
+  const other = await render("ApiKeyCard", { m: key, product: "example", status: st() });
+  expect(other).toContain("Create one in the product");
+  expect(other).not.toContain("SMTP");
+});
+
+test("the sign-in card names the login host and the options Detect found, and nothing else", async () => {
+  const html = await render("SessionCard", { m: web, product: "brevo", status: st() });
+  expect(html).toContain("Opens login.brevo.com (password, google, apple, sso) in its own window. You sign in; the session is stored encrypted.");
+  expect(html).not.toContain("SERVER GUIDANCE TEXT");
+  expect(html).not.toContain("internal API");
+  const docker = await render("SessionCard", { m: web, product: "brevo", status: st({ viewerUrl: "http://127.0.0.1:6080/vnc.html" }) });
+  expect(docker).toContain("in the browser below");
+  expect(docker).not.toContain("in its own window");
+  expect(await render("SessionCard", { m: { ...web, options: [] }, product: "brevo", status: st() })).toContain("Opens login.brevo.com in its own window.");
+});
