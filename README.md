@@ -31,8 +31,9 @@ Open <http://127.0.0.1:5173> and follow the three steps:
      the window that opens. Brevo may ask you to confirm the new device by
      email. Wait for the dashboard, then click **I'm signed in**.
 2. **Explore catalog:** click **Run discovery** and follow its progress. Browse
-   the actions labelled public, private or both, with their inputs, captures
-   and replay status. The shipped catalog can be browsed straight away; the
+   the actions labelled public, private or both, with their inputs and
+   captures. The **Tested** column says whether an agent run verified each one
+   (✓ Verified, Not yet, Failed). The shipped catalog can be browsed straight away; the
    step turns ✓ once a discovery run finishes on your machine.
 3. **Ask the agent:** click **New chat** and ask in plain
    language, for example *"Duplicate one of my contact lists as mc-test-copy, then
