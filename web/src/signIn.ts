@@ -5,3 +5,6 @@
 export function keepsLoginWindow(message: string): boolean {
   return !/login window not found/i.test(message);
 }
+
+/** What an expired saved session asks for: only the buttons the card shows (Forget, then Sign in). */
+export const EXPIRED_SESSION_HELP = "Brevo rejected the saved session. Click Forget, then sign in here again.";

@@ -140,3 +140,8 @@ def test_expired_session_message_names_steps_the_ui_has():
     src = inspect.getsource(execute)
     assert "On the Connect page, click Forget, then Sign in again, then retry." in src
     assert "web session" not in src and "Catalog page" not in src
+
+
+def test_auth_message_unrecognised_ip_without_an_address_is_still_the_plain_instruction():
+    from brevo_catalog.execute import auth_message
+    assert auth_message(401, "Access refused: unrecognised IP.").startswith("Blocked: unrecognised IP address.")

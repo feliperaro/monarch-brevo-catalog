@@ -150,8 +150,7 @@ def needs_approval(action: dict, prefer: str | None = None) -> bool:
 def auth_message(status: int, server_msg: str) -> str:
     """Same wording as server/exec/executor.ts authMessage: an unrecognised-IP refusal becomes one plain instruction."""
     import re
-    m = re.search(r"unrecogni[sz]ed IP(?: address)?\s+([0-9a-f:.]+[0-9a-f])", server_msg, re.I)
-    if m:
+    if re.search(r"unrecogni[sz]ed IP", server_msg, re.I):
         link = re.search(r"https?://\S+", server_msg)
         where = f"at {link.group(0).rstrip('.,')}" if link else "in the product's security settings (authorised IPs)"
         return (f"Blocked: unrecognised IP address. This machine's IP isn't on the account's authorised list yet. "

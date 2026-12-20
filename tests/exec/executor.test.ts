@@ -146,7 +146,7 @@ test("the request in the result is redacted (no api-key, no cookie values)", asy
   expect(priv.request).toMatchObject({ method: "POST", url: "https://app.brevo.com/api/segments", body: { name: "VIP" } });
 });
 
-import { authError } from "../../server/exec/executor";
+import { authError, blockedIp } from "../../server/exec/executor";
 
 test("an unrecognised-IP refusal reads as one plain instruction; the IP travels apart for Connect", () => {
   const e = authError(401, "We have detected you are using an unrecognised IP address 2804:7f0:8446:5db2:d172:9912:b605:e027. If you performed this action make sure to add the new IP address in this link: https://app.brevo.com/security/authorised_ips");
@@ -175,4 +175,18 @@ test("an expired private session tells the user to sign in again on the Connect 
   const r = await executeAction(segAction, { name: "x" }, { ...deps, prefer: "private" });
   expect(r.error?.code).toBe("SESSION_EXPIRED");
   expect(r.error!.message).toBe("The signed-in session is no longer valid (the app answered with a login page or 401/403). On the Connect page, click Forget, then Sign in again, then retry.");
+});
+
+// Final review M6: an IP-block answer never shows a word as the address.
+test("words after 'unrecognised IP' are never read as an address", () => {
+  expect(blockedIp("unrecognised IP address. Add it at https://app.brevo.com/security/authorised_ips.")).toBeUndefined();
+  expect(blockedIp("unrecognized IP detected")).toBeUndefined();
+  const e = authError(401, "unrecognised IP address. Add it at https://app.brevo.com/security/authorised_ips.");
+  expect(e.details).toBeUndefined();
+  expect(e.message).toMatch(/^Blocked: unrecognised IP address\./);
+  expect(e.message).toContain("at https://app.brevo.com/security/authorised_ips (or turn IP blocking off there)");
+});
+
+test("an unrecognised-IP refusal with no address after it is still the plain instruction", () => {
+  expect(authError(401, "Access refused: unrecognised IP.").message).toMatch(/^Blocked: unrecognised IP address\./);
 });

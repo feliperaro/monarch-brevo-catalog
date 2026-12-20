@@ -3,7 +3,7 @@ import { api, type AuthMethod, type Connection, type Status } from "../api";
 import { connectionSummary, displayName, methodSource } from "../connections";
 import { Viewer } from "../Viewer";
 import { sessionState } from "../sessionState";
-import { keepsLoginWindow } from "../signIn";
+import { EXPIRED_SESSION_HELP, keepsLoginWindow } from "../signIn";
 import { shownMethods } from "../connectMethods";
 
 type Props = { productUrl: string; setProductUrl: (u: string) => void; product: string; setProduct: (p: string) => void; status: Status | null; refresh: () => Promise<void> };
@@ -175,7 +175,7 @@ function SessionCard({ m, product, status, refresh }: { m: Extract<AuthMethod, {
       <p className="muted">{m.guidance}</p>
       {status?.session.connected && !loginId ? (
         <div className="row">{(() => { const st = sessionState(status.session); return st.kind === "expired"
-          ? <span className="error">⚠ {st.label}. Brevo rejected the saved session. Close Brevo in your other browser tabs, click Forget, then sign in here again.</span>
+          ? <span className="error">⚠ {st.label}. {EXPIRED_SESSION_HELP}</span>
           : <span className={st.kind === "alive" ? "ok-text" : "muted"}>{st.kind === "alive" ? "✓ " : ""}{st.label} ({status.session.appOrigin})</span>; })()}<button onClick={async () => { await api.forget(product, "session"); refresh(); }}>Forget</button></div>
       ) : !loginId ? (
         <button className="primary" onClick={async () => { setErr(""); try { setLoginId((await api.loginStart(product, m.loginUrl)).loginId); } catch (e) { setErr((e as Error).message); } }}>Sign in</button>

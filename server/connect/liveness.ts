@@ -1,5 +1,6 @@
 import type { Action } from "../catalog/schema";
 import type { ExecResult } from "../exec/executor";
+import { blockedIp } from "../exec/executor";
 
 /** alive: true = the app accepted the session; false = it answered with a login page or 401/403; null = could not tell. */
 export type Liveness = { alive: boolean | null; checkedAt: string; via?: string; reason?: string };
@@ -48,12 +49,8 @@ export function sessionProbe(opts: { exec: (a: Action, product: string) => Promi
   };
 }
 
-/** The address in an "unrecognised IP address <ip>" refusal (Brevo's Authorised IPs check), IPv6 or IPv4. */
-export function blockedIp(message: string): string | undefined {
-  if (!/unrecogni[sz]ed IP/i.test(message)) return undefined;
-  const m = message.match(/IP(?: address)?\s+([0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}|\d{1,3}(?:\.\d{1,3}){3})/i);
-  return m?.[1];
-}
+/** Re-exported from the executor so Connect and the API key check read the address with one pattern. */
+export { blockedIp };
 
 export type KeyCheck = { ok: boolean | null; checkedAt: string; via?: string; ip?: string; reason?: string };
 

@@ -214,15 +214,21 @@ export async function executeAction(
   return { ...out, ok: true };
 }
 
+/** The address in an unrecognised-IP refusal: a full IPv6 or IPv4 address only, so a following word is never read as one. */
+export function blockedIp(message: string): string | undefined {
+  if (!/unrecogni[sz]ed IP/i.test(message)) return undefined;
+  return message.match(/IP(?: address)?\s+([0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}|\d{1,3}(?:\.\d{1,3}){3})/i)?.[1];
+}
+
 /**
  * What a refused API key call tells the person (and the agent, which repeats it). An unrecognised-IP refusal becomes one
  * plain instruction; the IP itself travels in details.ip, where Connect reads it to show "Approve this IP".
  */
 export function authError(status: number, serverMsg: string): ExecError {
-  const ip = serverMsg.match(/unrecogni[sz]ed IP(?: address)?\s+([0-9a-f:.]+[0-9a-f])/i)?.[1];
-  if (ip) {
+  if (/unrecogni[sz]ed IP/i.test(serverMsg)) {
+    const ip = blockedIp(serverMsg);
     const link = serverMsg.match(/https?:\/\/\S+/)?.[0]?.replace(/[.,]$/, "");
-    return { code: "AUTH", details: { ip }, message: "Blocked: unrecognised IP address. This machine's IP isn't on the account's authorised list yet. " +
+    return { code: "AUTH", ...(ip ? { details: { ip } } : {}), message: "Blocked: unrecognised IP address. This machine's IP isn't on the account's authorised list yet. " +
       `Approve it ${link ? `at ${link}` : "in the product's security settings (authorised IPs)"} (or turn IP blocking off there), then try again.` };
   }
   return { code: "AUTH", message: `The API key was rejected (${status}): ${serverMsg.replace(/\.$/, "")}. Paste a new key on the Connect page.` };
