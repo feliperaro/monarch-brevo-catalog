@@ -11,6 +11,7 @@ export type ExploreBudget = { maxSteps: number; maxTokens: number };
 export const DEFAULT_BUDGET: ExploreBudget = { maxSteps: 120, maxTokens: 1_500_000 };
 export type ExploreResult = {
   exchanges: RawExchange[]; storageState: StorageState; leftovers: string[]; steps: number;
+  /** input counts uncached, cache-write and cache-read input tokens: all of it is history the model was sent. */
   usage: { input: number; output: number };
   stopped: "finished" | "steps" | "tokens" | "cancelled" | "session_expired" | "refused";
 };
@@ -160,22 +161,29 @@ export async function runExplorer(
         output_config: { effort: "medium" }, cache_control: { type: "ephemeral" },
         ...fallbackParams(),
       });
-      usage.input += res.usage?.input_tokens ?? 0;
+      usage.input += (res.usage?.input_tokens ?? 0) + (res.usage?.cache_creation_input_tokens ?? 0) + (res.usage?.cache_read_input_tokens ?? 0);
       usage.output += res.usage?.output_tokens ?? 0;
       checkBudget();
       if (res.stop_reason === "refusal") { stopped = "refused"; break; }
+      // Cancelled while the model was answering: run none of that reply's clicks and fills.
+      if (opts.signal.aborted) { stopped = "cancelled"; break; }
       messages.push({ role: "assistant", content: res.content as any });
       if (res.stop_reason === "pause_turn") continue;
       const uses = res.content.filter((x): x is ToolUse => x.type === "tool_use");
-      // No tool call (or a reply cut off by max_tokens): the model is done.
+      if (res.stop_reason === "max_tokens") { deps.onStep("The model's reply hit the token limit; exploration ended.", st.steps, tokens()); break; }
+      // No tool call: the model is done.
       if (res.stop_reason !== "tool_use" || uses.length === 0) break;
       const results: ToolResult[] = [];
-      for (const u of uses) results.push(await runToolUse(byName, u));
+      for (const u of uses) {
+        // A cancel between two calls of one reply: the rest are answered, not run, so the history stays valid.
+        if (opts.signal.aborted) { stopped = "cancelled"; results.push({ type: "tool_result", tool_use_id: u.id, content: "Not run: the exploration was cancelled.", is_error: true }); continue; }
+        results.push(await runToolUse(byName, u));
+      }
       messages.push({ role: "user", content: results });
       checkBudget();
       if (st.expired) { stopped = "session_expired"; break; }
       if (st.finished !== undefined) break;
-      if (opts.signal.aborted) { stopped = "cancelled"; break; }
+      if (stopped === "cancelled" || opts.signal.aborted) { stopped = "cancelled"; break; }
       if (tokens() >= opts.budget.maxTokens * TOKEN_HARD_FACTOR) break;
     }
     if (stopped === "finished" && budgetHit) stopped = budgetHit;

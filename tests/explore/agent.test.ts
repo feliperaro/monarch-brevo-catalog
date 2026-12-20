@@ -181,3 +181,32 @@ test("blocked: and refused: lines in a tool answer reach the step log, not only 
     "refused: delete of an object this run did not create",
   ]);
 });
+
+test("cache reads and cache writes count toward the token budget", async () => {
+  const { client } = fakeClient([
+    msg({ usage: { input_tokens: 10, cache_read_input_tokens: 800_000, cache_creation_input_tokens: 100_000, output_tokens: 1000 }, content: [use("t1", "snapshot")] }),
+    msg({ usage: { input_tokens: 10, cache_read_input_tokens: 800_000, cache_creation_input_tokens: 0, output_tokens: 1000 }, content: [use("t2", "snapshot")] }),
+    msg(),
+  ]);
+  const r = await runExplorer({ ...opts, budget: { maxSteps: 120, maxTokens: 1_500_000 } }, { client, launch: fakeLaunch, onStep: () => {} });
+  expect(r.stopped).toBe("tokens");
+  expect(r.usage).toEqual({ input: 1_700_020, output: 2000 });
+});
+
+test("cancel during the model call runs none of that reply's tools", async () => {
+  const ac = new AbortController();
+  let clicks = 0;
+  const launch = (async () => ({ ...fakeBrowser(), click: async () => { clicks++; return "now at x"; } })) as any;
+  const client = { beta: { messages: { create: async () => { ac.abort(); return msg({ content: [use("t1", "click", { n: 1 }), use("t2", "click", { n: 2 })] }); } } }, messages: { parse: async () => { throw new Error("unused"); } } } as unknown as LlmClient;
+  const r = await runExplorer({ ...opts, signal: ac.signal, budget }, { client, launch, onStep: () => {} });
+  expect(r.stopped).toBe("cancelled");
+  expect(clicks).toBe(0);
+});
+
+test("a reply cut off at the token limit ends the run and says so in the step log", async () => {
+  const { client } = fakeClient([msg({ stop: "max_tokens", content: [{ type: "text", text: "partial" }] })]);
+  const steps: string[] = [];
+  const r = await runExplorer({ ...opts, budget }, { client, launch: fakeLaunch, onStep: (m) => steps.push(m) });
+  expect(r.stopped).toBe("finished");
+  expect(steps).toContain("The model's reply hit the token limit; exploration ended.");
+});
