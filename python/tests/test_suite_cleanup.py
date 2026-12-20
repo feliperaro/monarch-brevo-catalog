@@ -121,3 +121,16 @@ def test_test_data_pattern():
         assert _TEST_DATA.search(yes), yes
     for no in ["user-1@example.com", "user-12@example.com", '{"email": "user-3@example.com"}', "someone@corp.io", "eduardo@example.com.br", "x@example.org"]:
         assert not _TEST_DATA.search(no), no
+
+
+def test_cleanup_prompt_names_the_created_object_not_its_resource(tmp_path):
+    # A duplicated list has resource "contacts": "Delete the contacts created by…" could make the model delete contacts.
+    GONE.clear()
+    root = make_root(tmp_path)
+    _seed(root)
+    client = FakeClient([reply("end_turn", text("nothing")), reply("end_turn", text("nothing"))])
+    main(["cleanup"], deps(root, brevo, anthropic=lambda: client, input=lambda p: "n"))
+    for t in first_messages(client):
+        assert f'Undo "{CREATE_CONTACT["name"]}"' in t
+        assert "delete exactly the one object that run created, nothing else" in t
+        assert "Delete the contacts" not in t

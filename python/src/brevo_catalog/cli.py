@@ -309,7 +309,9 @@ def _cleanup(args: argparse.Namespace, deps: CliDeps) -> int:
     verified = unverified = 0
     for r, a in targets:
         chat = new_chat(s.catalog.product)
-        prompt = (f"Delete the {a['resource']} created by run {r['runId']} (action {a['id']}, params: {json.dumps(r['params'], ensure_ascii=False)}). "
+        # Name the action, not its resource: a duplicated list's resource is "contacts", and "delete the contacts" reads as contacts.
+        prompt = (f"Undo \"{a['name']}\" from run {r['runId']} (action {a['id']}, params: {json.dumps(r['params'], ensure_ascii=False)}): "
+                  "delete exactly the one object that run created, nothing else. "
                   "Look it up first, delete it, then verify the delete with a read that looks it up. If it is already gone, say so.")
         run_turn(chat, prompt, _agent_deps(s, deps, emit=_printer, approve=approve, mode="cleanup"))
         deletes = [x for x in chat.runs if x["ok"] and (s.catalog.get(x["actionId"]) or {}).get("verb") == "delete"]
