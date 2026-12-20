@@ -1,9 +1,9 @@
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { Vault } from "./vault";
 import type { CatalogStore } from "./catalog/store";
 import { CatalogIndex } from "./catalog/search";
@@ -73,9 +73,19 @@ export function createApp(deps: AppDeps) {
   const recordings = new Map<string, () => Promise<void>>();
   /** Jobs started through this app (injected starters in tests don't use the module registry). */
   const jobs = new Map<string, DiscoveryJob>();
+  /** Products whose discovery (of any kind) ended done here: kept in memory, and as a marker beside the job log so it survives a restart and a later cancelled job. */
+  const discoveredHere = new Set<string>();
+  const doneMarker = (product: string) => deps.jobLogFile ? deps.jobLogFile(product).replace(/\.json$/, "") + ".done" : null;
+  const markDone = (product: string) => {
+    discoveredHere.add(product);
+    const m = doneMarker(product);
+    if (m) try { mkdirSync(dirname(m), { recursive: true }); writeFileSync(m, new Date().toISOString() + "\n"); } catch { /* the in-memory mark still holds */ }
+  };
   const lastJobs = { get: (id: string) => jobs.get(id), set: (id: string, job: DiscoveryJob) => {
     jobs.set(id, job);
     if (deps.jobLogFile) persistJobLog(job, deps.jobLogFile(job.product));
+    if (job.events.some((e) => e.type === "done")) markDone(job.product);
+    else job.subscribe((e) => { if (e.type === "done") markDone(job.product); });
   } };
   const disc = deps.discovery ?? { start: startDiscovery, record: startRecording };
   const storeFor = (product: string) => {
@@ -189,8 +199,9 @@ export function createApp(deps: AppDeps) {
     }
     const mine = deps.activity?.list() ?? [];
     // Step 2 is done by a discovery run on this machine, not by the catalog that ships in the repo.
-    const last = ws && deps.jobLogFile ? readJobLog(deps.jobLogFile(ws.product)) : null;
-    const discovered = last?.events.at(-1)?.type === "done";
+    const marker = ws ? doneMarker(ws.product) : null;
+    const discovered = Boolean(ws && (discoveredHere.has(ws.product) || (marker && existsSync(marker))
+      || (deps.jobLogFile && readJobLog(deps.jobLogFile(ws.product))?.events.at(-1)?.type === "done")));
     return c.json({
       status: ws ? await statusOf(ws.product) : null, catalog, discovered,
       activity: { total: mine.length, verified: mine.filter((e) => e.verified).length, failed: mine.filter((e) => !e.ok && !e.blocked).length, blocked: mine.filter((e) => e.blocked).length, recent: mine.slice(0, 10) },

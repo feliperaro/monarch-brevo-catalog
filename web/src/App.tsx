@@ -82,7 +82,7 @@ export function Pages({ tab, go, product, productUrl, setProductUrl, setProduct,
       </div>
       <div hidden={tab !== "discover"}>
         {product ? <>
-          <CatalogPage key={product} product={product} productUrl={productUrl} status={status} active={tab === "discover"} />
+          <CatalogPage key={product} product={product} productUrl={productUrl} status={status} active={tab === "discover"} refresh={refresh} />
           <div className="next"><button className="primary" onClick={() => go("run")}>Next: Ask the agent →</button></div>
         </> : needProduct}
       </div>

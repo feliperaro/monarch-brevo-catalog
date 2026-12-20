@@ -9,6 +9,7 @@ import { CatalogStore } from "../server/catalog/store";
 import { ActivityLog } from "../server/activity";
 import { getWorkspace } from "../server/workspace";
 import { refs } from "../server/connect/session";
+import { DiscoveryJob } from "../server/discovery/job";
 import { action, fixtureActions } from "./fixtures/actions";
 
 const mini = JSON.parse(readFileSync("tests/fixtures/openapi-mini.json", "utf8"));
@@ -155,4 +156,32 @@ test("dashboard says discovered only after a run that ended done", async () => {
   expect(await discovered()).toBe(false);
   log({ type: "done", counts: { public: 1, private: 1, both: 0, captures: 0 } });
   expect(await discovered()).toBe(true);
+});
+
+const fakeDiscovery = (queue: DiscoveryJob[]) => ({ start: () => queue.shift()!, record: async () => queue.shift()! }) as unknown as AppDeps["discovery"];
+const done = { type: "done", counts: { public: 1, private: 1, both: 0, captures: 0 } } as const;
+
+test("dashboard is discovered as soon as the run says done, before any log reaches disk", async () => {
+  const job = new DiscoveryJob("brevo", "discovery");
+  // A log path that cannot be written: only what the server holds in memory can answer.
+  app = createApp({ ...deps, discovery: fakeDiscovery([job]), jobLogFile: () => join(dir, "workspace.json", "no.json") });
+  await call("POST", "/api/probe", "", { url: "https://www.brevo.com" });
+  await call("POST", "/api/discovery", "", { product: "brevo", productUrl: "https://www.brevo.com", mode: "full" });
+  job.emit(done);
+  expect(((await (await call("GET", "/api/dashboard", "")).json()) as any).discovered).toBe(true);
+});
+
+test("a later cancelled job does not uncheck a discovery that ended done, also after a restart", async () => {
+  const first = new DiscoveryJob("brevo", "discovery"), second = new DiscoveryJob("brevo", "discovery");
+  const d = { ...deps, discovery: fakeDiscovery([first, second]), jobLogFile: () => join(dir, "discovery-last-brevo.json") };
+  app = createApp(d);
+  await call("POST", "/api/probe", "", { url: "https://www.brevo.com" });
+  await call("POST", "/api/discovery", "", { product: "brevo", productUrl: "https://www.brevo.com", mode: "full" });
+  first.emit(done);
+  await call("POST", "/api/discovery", "", { product: "brevo", productUrl: "https://www.brevo.com", mode: "full" });
+  second.emit({ type: "error", message: "cancelled" });
+  await new Promise((r) => setTimeout(r, 50));
+  expect(((await (await call("GET", "/api/dashboard", "")).json()) as any).discovered).toBe(true);
+  app = createApp({ ...d, discovery: fakeDiscovery([]) });
+  expect(((await (await call("GET", "/api/dashboard", "")).json()) as any).discovered).toBe(true);
 });

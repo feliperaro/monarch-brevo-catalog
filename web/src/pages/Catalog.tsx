@@ -9,7 +9,13 @@ const PHASES = ["public", "javascript", "crawl", "record", "explore", "normalize
 /** Phases shown only when the job ran them. */
 const OPTIONAL_PHASES = new Set(["javascript", "crawl", "record", "explore", "normalize", "label"]);
 
-export function CatalogPage({ product, productUrl, status, active = true }: { product: string; productUrl: string; status: Status | null; active?: boolean }) {
+/** What the page does on each job event: new actions reload the table; the end stops following, reloads once and refreshes the steps (step 2's mark). */
+export function afterJobEvent(e: DiscoveryEvent, h: { load: () => unknown; stop: () => unknown; refresh: () => unknown }): void {
+  if (e.type === "action") h.load();
+  if (e.type === "done" || e.type === "error") { h.stop(); h.load(); h.refresh(); }
+}
+
+export function CatalogPage({ product, productUrl, status, active = true, refresh = () => {} }: { product: string; productUrl: string; status: Status | null; active?: boolean; refresh?: () => unknown }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [events, setEvents] = useState<DiscoveryEvent[]>([]);
   const [jobId, setJobId] = useState<string | null>(null);
@@ -39,8 +45,7 @@ export function CatalogPage({ product, productUrl, status, active = true }: { pr
     setEvents([]); setStored(null); setJobId(id);
     stopRef.current = jobEvents(id, (e) => {
       setEvents((xs) => [...xs, e]);
-      if (e.type === "action" || e.type === "done") load();
-      if (e.type === "done" || e.type === "error") { setJobId(null); load(); }
+      afterJobEvent(e, { load, stop: () => setJobId(null), refresh });
     });
   };
   const run = async (mode: "full" | "publicOnly") => {

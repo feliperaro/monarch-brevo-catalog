@@ -36,3 +36,19 @@ test("the catalog filters say what they filter", async () => {
   expect(html).toMatch(/<label[^>]*>Visibility\s*<select/);
   expect(html).toMatch(/<label[^>]*>Replay\s*<select/);
 });
+
+test("a job's end reloads the catalog once and refreshes the steps", async () => {
+  const { afterJobEvent } = await import("../../web/src/pages/Catalog");
+  const calls: string[] = [];
+  const h = { load: () => { calls.push("load"); }, stop: () => { calls.push("stop"); }, refresh: () => { calls.push("refresh"); } };
+  afterJobEvent({ type: "progress", phase: "public", done: 1, message: "m" }, h);
+  expect(calls).toEqual([]);
+  afterJobEvent({ type: "action", id: "a", name: "A", visibility: "private" }, h);
+  expect(calls).toEqual(["load"]);
+  calls.length = 0;
+  afterJobEvent({ type: "done", counts: { public: 1, private: 1, both: 0, captures: 0 } }, h);
+  expect(calls).toEqual(["stop", "load", "refresh"]);
+  calls.length = 0;
+  afterJobEvent({ type: "error", message: "cancelled" }, h);
+  expect(calls).toEqual(["stop", "load", "refresh"]);
+});
