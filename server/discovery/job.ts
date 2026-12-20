@@ -17,6 +17,7 @@ import { DEFAULT_BUDGET, runExplorer, type ExploreBudget } from "../explore/agen
 import { registrableDomain } from "../config";
 import { appShellUrl, crosscheck, readPublicJs } from "./jsRead";
 import { writeAtomic } from "../fsutil";
+import { modelErrorText } from "../agent/modelError";
 
 export type DiscoveryEvent =
   | { type: "phase"; phase: "public" | "javascript" | "crawl" | "record" | "explore" | "normalize" | "label" | "save" }
@@ -149,8 +150,9 @@ async function processExchanges(job: DiscoveryJob, exchanges: RawExchange[], ss:
       label = await labelCluster(c, candidates, deps.client, sessionKnown);
     } catch (e) {
       failures++;
-      firstError ||= (e as Error).message;
-      job.emit({ type: "progress", phase: "label", done: ++done, total: clusters.length, message: `${c.method} ${c.pathTemplate} → labelling failed: ${(e as Error).message}` });
+      const why = modelErrorText(e);
+      firstError ||= why;
+      job.emit({ type: "progress", phase: "label", done: ++done, total: clusters.length, message: `${c.method} ${c.pathTemplate} → labelling failed: ${why}` });
       return;
     }
     done++;
@@ -197,7 +199,7 @@ async function processExchanges(job: DiscoveryJob, exchanges: RawExchange[], ss:
     job.emit({ type: "action", id: action.id, name: action.name, visibility: action.visibility });
   });
   check(job);
-  if (failures && failures === clusters.length) throw new Error(`Labelling failed for every endpoint (${failures}): ${firstError}. Check the model's credentials and MODEL, then run discovery again.`);
+  if (failures && failures === clusters.length) throw new Error(`Labelling failed for every endpoint (${failures}): ${firstError.replace(/\.$/, "")}. Check the model's credentials and MODEL, then run discovery again.`);
   if (failures) job.emit({ type: "log", level: "warn", message: `${failures} of ${clusters.length} endpoints could not be labelled and were left out: ${firstError}` });
 
   job.emit({ type: "phase", phase: "save" });
@@ -213,7 +215,7 @@ async function finish(job: DiscoveryJob, store: CatalogStore, captures: number) 
 }
 
 function fail(job: DiscoveryJob, e: unknown) {
-  job.emit({ type: "error", message: e instanceof Cancelled || job.signal.aborted ? "cancelled" : (e as Error).message });
+  job.emit({ type: "error", message: e instanceof Cancelled || job.signal.aborted ? "cancelled" : modelErrorText(e) });
 }
 
 export function startDiscovery(opts: { product: string; productUrl: string; mode: "full" | "publicOnly" | "crawl"; maxPages?: number }, deps: Deps): DiscoveryJob {

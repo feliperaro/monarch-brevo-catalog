@@ -236,3 +236,25 @@ test("re-discovering an endpoint keeps its catalogued resource", async () => {
   expect(seg.id).toBe("segments.create");
   expect(seg.resource).toBe("segments");
 });
+
+/** The shape the Anthropic SDK throws when the account has no credit. */
+const noCredit = () => Object.assign(new Error("400 Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."),
+  { status: 400, error: { type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low" } } });
+const NO_CREDIT_TEXT = "The model's account is out of credit. Add credit to the Anthropic account whose key is in .env (Plans & Billing), then try again.";
+
+test("an exploration refused for credit ends with the plain next step, not the raw API text", async () => {
+  const { startExploration } = await import("../../server/discovery/job");
+  const job = startExploration({ product: "brevo" }, { ...deps, explore: async () => { throw noCredit(); } });
+  await finished(job);
+  expect(job.events.at(-1)).toEqual({ type: "error", message: NO_CREDIT_TEXT });
+});
+
+test("labelling refused for credit says what to do in the step log and in the final error", async () => {
+  const job = startDiscovery({ product: "brevo", productUrl: "https://www.brevo.com", mode: "crawl" }, { ...deps, client: { ...fakeClient, messages: { parse: async () => { throw noCredit(); } } } });
+  await finished(job);
+  const text = job.events.map((e: any) => e.message ?? "").join("\n");
+  expect(text).not.toMatch(/credit balance is too low/);
+  expect(text).toContain(`labelling failed: ${NO_CREDIT_TEXT}`);
+  expect(job.events.at(-1)).toMatchObject({ type: "error", message: expect.stringContaining(NO_CREDIT_TEXT) });
+  expect((job.events.at(-1) as any).message).not.toContain("..");
+});
