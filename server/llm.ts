@@ -1,13 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { AnthropicBedrockMantle } from "@anthropic-ai/bedrock-sdk";
 
-/** The slice of the Anthropic client this app uses: lets tests pass a scripted fake. */
+/** The slice of the model client this app uses (both agent loops are ours, so only create and parse): lets tests pass a scripted fake. */
 export type LlmClient = {
-  beta: { messages: {
-    create: (params: any) => Promise<Anthropic.Beta.Messages.BetaMessage>;
-    /** The SDK's tool runner (agent loop over runnable tools), used by the explorer. */
-    toolRunner?: (params: any) => AsyncIterable<Anthropic.Beta.Messages.BetaMessage> & { pushMessages: (...m: any[]) => void };
-  } };
+  beta: { messages: { create: (params: any) => Promise<Anthropic.Beta.Messages.BetaMessage> } };
   messages: { parse: (params: any) => Promise<{ parsed_output: unknown; stop_reason: string | null }> };
 };
 

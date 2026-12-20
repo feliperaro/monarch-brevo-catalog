@@ -40,7 +40,7 @@ These are raw facts for writing the email yourself; the brief asks for that expl
   - `npm run py -- cleanup`.
 - [ ] `npm run check:secrets` clean before pushing.
 - [ ] Docker: `docker compose up --build` (needs `sudo apt install docker-compose-v2` and access to the Docker socket; this session had neither, so the image was never built here).
-- [ ] Bedrock: not tested live (no AWS account used). Only checked that `AnthropicBedrockMantle` has `beta.messages.create`, `beta.messages.toolRunner` and `messages.parse` (`tests/llm-types.test.ts`), and that requests drop `fallbacks` there (`tests/llm.test.ts`).
+- [ ] Bedrock: not tested live (no AWS account used). Only checked that `AnthropicBedrockMantle` has `beta.messages.create` and `messages.parse`, the only two calls the app makes (both agent loops are ours) (`tests/llm-types.test.ts`), and that requests drop `fallbacks` there (`tests/llm.test.ts`).
 
 ## Problems hit and fixes
 - Windows tooling left mixed CRLF/LF line endings. Normalised to LF, with `.gitattributes`.

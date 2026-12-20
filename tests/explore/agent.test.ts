@@ -35,35 +35,120 @@ test("snapshot lists numbered elements; screenshot returns an image block; finis
   expect(st.finished).toBe("covered lists");
 });
 
-const msg = (usage: object = {}) => ({ id: "m", type: "message", role: "assistant", model: "m", stop_reason: "end_turn", usage: { input_tokens: 0, output_tokens: 0, ...usage }, content: [{ type: "text", text: "ok" }] });
-function fakeRunnerClient(messages: unknown[]) {
-  const runnerCalls: any[] = [];
+type Block = Record<string, unknown>;
+const msg = (o: { usage?: object; content?: Block[]; stop?: string } = {}) => ({
+  id: "m", type: "message", role: "assistant", model: "m", stop_reason: o.stop ?? (o.content?.some((b) => b.type === "tool_use") ? "tool_use" : "end_turn"),
+  usage: { input_tokens: 0, output_tokens: 0, ...o.usage }, content: o.content ?? [{ type: "text", text: "ok" }],
+});
+const use = (id: string, name: string, input: object = {}) => ({ type: "tool_use", id, name, input });
+/** The model, scripted: each create() call returns the next message; every request is recorded (a copy of its messages). */
+function fakeClient(script: unknown[]) {
+  const calls: any[] = [];
   const client = {
-    beta: { messages: {
-      create: async () => { throw new Error("unused"); },
-      toolRunner: (p: any) => { runnerCalls.push(p); return { async *[Symbol.asyncIterator]() { for (const m of messages) yield m; }, pushMessages() {} }; },
-    } },
+    beta: { messages: { create: async (p: any) => { calls.push({ ...p, messages: structuredClone(p.messages) }); const m = script[calls.length - 1]; if (!m) throw new Error("script ended"); return m; } } },
     messages: { parse: async () => { throw new Error("unused"); } },
   } as unknown as LlmClient;
-  return { client, runnerCalls };
+  return { client, calls };
 }
 const opts = { appOrigin: "https://app.x.com", storageState: { cookies: [], origins: [] }, productDomain: "x.com", loginHosts: ["login.x.com"], headless: true, signal: new AbortController().signal };
 const fakeLaunch = (async () => fakeBrowser()) as any;
+const budget = { maxSteps: 10, maxTokens: 1_000_000 };
 
-test("runExplorer stops at the token cap and reports it", async () => {
-  const { client } = fakeRunnerClient([msg({ input_tokens: 900_000, output_tokens: 1000 }), msg({ input_tokens: 900_000, output_tokens: 1000 }), msg()]);
+test("our loop stops at the token cap and reports it", async () => {
+  const { client } = fakeClient([
+    msg({ usage: { input_tokens: 900_000, output_tokens: 1000 }, content: [use("t1", "snapshot")] }),
+    msg({ usage: { input_tokens: 900_000, output_tokens: 1000 }, content: [use("t2", "snapshot")] }),
+    msg(),
+  ]);
   const r = await runExplorer({ ...opts, budget: { maxSteps: 120, maxTokens: 1_500_000 } }, { client, launch: fakeLaunch, onStep: () => {} });
   expect(r.stopped).toBe("tokens");
   expect(r.usage).toEqual({ input: 1_800_000, output: 2000 });
 });
 
-test("runner request carries model, effort and fallbacks, no forced tool_choice", async () => {
-  const { client, runnerCalls } = fakeRunnerClient([msg()]);
-  const r = await runExplorer({ ...opts, budget: { maxSteps: 10, maxTokens: 1_000_000 } }, { client, launch: fakeLaunch, onStep: () => {} });
+test("each request carries model, effort, fallbacks, caching and the six tool definitions, no forced tool_choice", async () => {
+  const { client, calls } = fakeClient([msg()]);
+  const r = await runExplorer({ ...opts, budget }, { client, launch: fakeLaunch, onStep: () => {} });
   expect(r.stopped).toBe("finished");
-  expect(runnerCalls[0]).toMatchObject({ model: "claude-opus-5-5", output_config: { effort: "medium" }, fallbacks: "default", betas: ["server-side-fallback-2026-07-01"] });
-  expect(runnerCalls[0].tool_choice).toBeUndefined();
-  expect(runnerCalls[0].tools.map((t: any) => t.name).sort()).toEqual(["click", "fill", "finish", "goto", "screenshot", "snapshot"]);
+  expect(calls[0]).toMatchObject({ model: "claude-opus-5-5", max_tokens: 16000, output_config: { effort: "medium" }, cache_control: { type: "ephemeral" }, fallbacks: "default", betas: ["server-side-fallback-2026-07-01"] });
+  expect(calls[0].system).toMatch(/exploring a signed-in web app/);
+  expect(calls[0].tool_choice).toBeUndefined();
+  expect(calls[0].tools.map((t: any) => t.name).sort()).toEqual(["click", "fill", "finish", "goto", "screenshot", "snapshot"]);
+  const click = calls[0].tools.find((t: any) => t.name === "click");
+  expect(click.input_schema).toMatchObject({ type: "object", properties: { n: { type: "integer" } }, required: ["n"] });
+  expect(click.run).toBeUndefined();
+  expect(click.input_schema.$schema).toBeUndefined();
+});
+
+test("our loop runs the tool the model asked for and sends its answer back under the same tool_use id", async () => {
+  const { client, calls } = fakeClient([msg({ content: [{ type: "text", text: "looking" }, use("t1", "click", { n: 7 })] }), msg()]);
+  const r = await runExplorer({ ...opts, budget }, { client, launch: fakeLaunch, onStep: () => {} });
+  expect(r.steps).toBe(1);
+  const sent = calls[1].messages;
+  expect(sent[0]).toEqual({ role: "user", content: expect.stringMatching(/Explore the signed-in app at https:\/\/app\.x\.com/) });
+  expect(sent[1]).toMatchObject({ role: "assistant", content: [{ type: "text" }, { type: "tool_use", id: "t1" }] });
+  expect(sent[2]).toEqual({ role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "now at https://app.x.com/7" }] });
+});
+
+test("finish ends the run without another model call", async () => {
+  const { client, calls } = fakeClient([msg({ content: [use("t1", "finish", { summary: "lists covered" })] })]);
+  const steps: string[] = [];
+  const r = await runExplorer({ ...opts, budget }, { client, launch: fakeLaunch, onStep: (m) => steps.push(m) });
+  expect(r.stopped).toBe("finished");
+  expect(calls).toHaveLength(1);
+  expect(steps).toContain("finish: lists covered");
+});
+
+test("bad tool input goes back to the model as an error and costs no step", async () => {
+  const { client, calls } = fakeClient([msg({ content: [use("t1", "click", { n: "seven" })] }), msg()]);
+  const r = await runExplorer({ ...opts, budget }, { client, launch: fakeLaunch, onStep: () => {} });
+  expect(r.steps).toBe(0);
+  expect(calls[1].messages[2].content[0]).toMatchObject({ type: "tool_result", tool_use_id: "t1", is_error: true, content: expect.stringMatching(/invalid input for click/i) });
+});
+
+test("a tool that throws goes back to the model as an error; the run goes on", async () => {
+  const launch = (async () => ({ ...fakeBrowser(), click: async () => { throw new Error("element 9 is gone"); } })) as any;
+  const { client, calls } = fakeClient([msg({ content: [use("t1", "click", { n: 9 })] }), msg()]);
+  const r = await runExplorer({ ...opts, budget }, { client, launch, onStep: () => {} });
+  expect(r.stopped).toBe("finished");
+  expect(calls[1].messages[2].content[0]).toMatchObject({ tool_use_id: "t1", is_error: true, content: expect.stringMatching(/element 9 is gone/) });
+});
+
+test("an unknown tool name goes back to the model as an error", async () => {
+  const { client, calls } = fakeClient([msg({ content: [use("t1", "type_text", {})] }), msg()]);
+  await runExplorer({ ...opts, budget }, { client, launch: fakeLaunch, onStep: () => {} });
+  expect(calls[1].messages[2].content[0]).toMatchObject({ is_error: true, content: expect.stringMatching(/unknown tool type_text/i) });
+});
+
+test("a refusal stops the run as refused", async () => {
+  const { client } = fakeClient([msg({ stop: "refusal", content: [] })]);
+  const r = await runExplorer({ ...opts, budget }, { client, launch: fakeLaunch, onStep: () => {} });
+  expect(r.stopped).toBe("refused");
+});
+
+test("cancel stops before the next model call", async () => {
+  const ac = new AbortController();
+  const launch = (async () => ({ ...fakeBrowser(), click: async () => { ac.abort(); return "now at x"; } })) as any;
+  const { client, calls } = fakeClient([msg({ content: [use("t1", "click", { n: 1 })] }), msg()]);
+  const r = await runExplorer({ ...opts, signal: ac.signal, budget }, { client, launch, onStep: () => {} });
+  expect(r.stopped).toBe("cancelled");
+  expect(calls).toHaveLength(1);
+});
+
+test("pause_turn sends the paused reply back as is and keeps going", async () => {
+  const { client, calls } = fakeClient([msg({ stop: "pause_turn", content: [{ type: "text", text: "thinking" }] }), msg()]);
+  const r = await runExplorer({ ...opts, budget }, { client, launch: fakeLaunch, onStep: () => {} });
+  expect(r.stopped).toBe("finished");
+  expect(calls).toHaveLength(2);
+  expect(calls[1].messages.at(-1)).toMatchObject({ role: "assistant", content: [{ type: "text", text: "thinking" }] });
+});
+
+test("the step budget turns on wrap-up, and the cleanup steps above it are the hard stop", async () => {
+  const many = Array.from({ length: 60 }, (_, i) => msg({ content: [use(`t${i}`, "snapshot")] }));
+  const { client, calls } = fakeClient(many);
+  const r = await runExplorer({ ...opts, budget: { maxSteps: 2, maxTokens: 1_000_000 } }, { client, launch: fakeLaunch, onStep: () => {} });
+  expect(r.stopped).toBe("steps");
+  expect(calls).toHaveLength(2 + 30);
+  expect(JSON.stringify(calls[3].messages.at(-1))).toMatch(/BUDGET REACHED/);
 });
 
 test("after the budget, a screenshot is still a valid image, with the note as text beside it; the log stays short (review 2)", async () => {
@@ -76,18 +161,12 @@ test("after the budget, a screenshot is still a valid image, with the note as te
   expect(logged).toEqual(["screenshot"]);
 });
 
-test("a session that expires on the run's last tool call is reported as session_expired (review 2)", async () => {
-  const runnerCalls: any[] = [];
-  const client = {
-    beta: { messages: {
-      create: async () => { throw new Error("unused"); },
-      toolRunner: (p: any) => { runnerCalls.push(p); return { async *[Symbol.asyncIterator]() { yield msg(); await p.tools.find((x: any) => x.name === "click").run({ n: 1 }); }, pushMessages() {} }; },
-    } },
-    messages: { parse: async () => { throw new Error("unused"); } },
-  } as unknown as LlmClient;
+test("a session that expires on a tool call ends the run as session_expired, with no more model calls (review 2)", async () => {
   const launch = (async () => fakeBrowser({ expiredAfter: 0 })) as any;
-  const r = await runExplorer({ ...opts, budget: { maxSteps: 10, maxTokens: 1_000_000 } }, { client, launch, onStep: () => {} });
+  const { client, calls } = fakeClient([msg({ content: [use("t1", "click", { n: 1 })] }), msg()]);
+  const r = await runExplorer({ ...opts, budget }, { client, launch, onStep: () => {} });
   expect(r.stopped).toBe("session_expired");
+  expect(calls).toHaveLength(1);
 });
 
 test("blocked: and refused: lines in a tool answer reach the step log, not only the model", async () => {
