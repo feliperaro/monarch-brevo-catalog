@@ -1,6 +1,6 @@
 {
   "product": "brevo",
-  "generatedAt": "2026-12-20T04:08:14.661Z",
+  "generatedAt": "2026-12-20T07:54:12.477Z",
   "actions": [
     {
       "id": "account.getAccount",
@@ -5365,9 +5365,9 @@
       ],
       "discoveredBy": "recording",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
         "runs": [
           {
@@ -5384,6 +5384,14 @@
             "ok": true,
             "freshAgent": true,
             "verified": false,
+            "binding": "private"
+          },
+          {
+            "runId": "94e61086-3b6b-4974-85b2-48f32c570559",
+            "at": "2026-12-20T07:52:01.354Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
             "binding": "private"
           }
         ]
@@ -5621,6 +5629,22 @@
           {
             "runId": "e1f676fc-9cc6-4cf9-bb7d-c9a3adc17e5c",
             "at": "2026-12-20T04:08:14.618Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          },
+          {
+            "runId": "2dee3deb-0379-4038-be5c-5d63823b1bdb",
+            "at": "2026-12-20T07:51:58.637Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          },
+          {
+            "runId": "ce4a246e-65ba-49bb-8ded-3ec0cfa2b241",
+            "at": "2026-12-20T07:52:03.468Z",
             "ok": true,
             "freshAgent": true,
             "verified": true,
@@ -6859,6 +6883,14 @@
           {
             "runId": "4b3f7238-0986-45a4-9644-f00ca4b9c4fe",
             "at": "2026-12-20T02:56:51.154Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": false,
+            "binding": "public"
+          },
+          {
+            "runId": "fcecea62-2673-444d-ba20-87003fa19f77",
+            "at": "2026-12-20T07:54:10.742Z",
             "ok": true,
             "freshAgent": true,
             "verified": false,
@@ -8146,6 +8178,22 @@
           {
             "runId": "4a2f23d4-b381-4116-a0c8-c9fbb8c375b2",
             "at": "2026-12-20T03:02:37.206Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "public"
+          },
+          {
+            "runId": "e78dd7ae-e3c2-4cbd-8fce-7d286bbbb5aa",
+            "at": "2026-12-20T07:54:04.291Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "public"
+          },
+          {
+            "runId": "7f223a2f-6084-4143-882b-69a645d99b51",
+            "at": "2026-12-20T07:54:12.359Z",
             "ok": true,
             "freshAgent": true,
             "verified": true,

@@ -1,0 +1,46 @@
+{
+  "runId": "94e61086-3b6b-4974-85b2-48f32c570559",
+  "chatId": "540df49e-4a6d-40ba-a7f4-231b59bd881c",
+  "at": "2026-12-20T07:52:01.354Z",
+  "actionId": "contactLists.duplicate",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {
+    "sourceListId": 6,
+    "listName": "mc-test-duplicate-list",
+    "folderId": 1
+  },
+  "request": {
+    "method": "POST",
+    "url": "https://contacts-api-v2.brevo.com/lists/duplicate",
+    "headers": {
+      "accept": "*/*",
+      "content-type": "application/json",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    },
+    "body": {
+      "source_list": 6,
+      "list_name": "mc-test-duplicate-list",
+      "folder_id": 1
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "<integer>"
+    }
+  },
+  "ok": true,
+  "verifiedBy": {
+    "runId": "ce4a246e-65ba-49bb-8ded-3ec0cfa2b241",
+    "actionId": "contactLists.listListsAndSegments"
+  },
+  "evidence": "mc-test-duplicate-list"
+}
