@@ -88,6 +88,11 @@ captures and replay evidence in `catalog/brevo/`.
     checked in Brevo's own Lists page.
   - Replay:
     [`40ada0c7…`](catalog/brevo/replays/40ada0c7-8b0e-445a-a21b-87f9aea45ce6.json).
+  - Repeated after the resource fix, so the catalog records the proof: a fresh
+    agent duplicated a list through `contactLists.duplicate` (run
+    [`94e61086…`](catalog/brevo/replays/94e61086-3b6b-4974-85b2-48f32c570559.json),
+    201), and its later private read of the lists returned the new one. The
+    action is now marked verified.
 - **Replays (brief 04).**
   - [`REPLAY_REPORT.md`](catalog/brevo/REPLAY_REPORT.md): a fresh agent
     repeated 25 of the 28 private and both read actions, one new chat each.
@@ -95,6 +100,11 @@ captures and replay evidence in `catalog/brevo/`.
     private duplicate was repeated. Its row says ok, but the report's total
     counts it as not succeeded, because no read of the same resource verified
     it.
+  - [`REPLAY_REPORT-proof.md`](catalog/brevo/REPLAY_REPORT-proof.md): after the
+    resource fix, a fresh agent duplicated a list through the private-only
+    `contactLists.duplicate` (run
+    [`94e61086…`](catalog/brevo/replays/94e61086-3b6b-4974-85b2-48f32c570559.json)),
+    and a later private read of the lists returned it: 1/1 verified (brief 03).
 - **Captures and replays.**
   - Every private action links its captures (`catalog/brevo/captures/`) and
     replays (`catalog/brevo/replays/`).
@@ -191,9 +201,10 @@ Inside the container, the model needs `ANTHROPIC_API_KEY` in `.env`. An
   after one expires. Any 403 from a private host reads as an expired session.
 - **OAuth** is detected, but public actions cannot run with it.
 - **The "verified" mark:** a write counts as verified only when a later read
-  of the same resource returns it. The two live duplicate runs (before the
-  resource fix) stay unverified in the catalog; a new fresh-agent run is
-  needed to record the proof (needs Anthropic credit).
+  of the same resource returns it. The two earlier live duplicate runs (before
+  the resource fix) stay unverified; the proof run after the fix is verified
+  (see `REPLAY_REPORT-proof.md`). A delete counts only from a read that looks up
+  its id, so the cleanup delete of the test list stays unverified.
 - **Not replayed by a fresh agent:**
   - `contacts.countMatching`, `contacts.query` and `segments.count`: private
     reads sent as POST.
