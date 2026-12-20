@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api, blockedIpOf, type AuthMethod, type Connection, type Status } from "../api";
 import { connectionSummary, displayName } from "../connections";
 import { Viewer } from "../Viewer";
@@ -59,7 +59,17 @@ export function Connect({ productUrl, setProductUrl, product, setProduct, status
         <h3 className="grow">Connections</h3>
         {!none && !adding && <button onClick={() => setAdding(true)}>+ Add a product</button>}
       </div>
-      {connections && connections.length > 0 && <ConnectionList connections={connections} onSelect={select} />}
+      {connections && connections.length > 0 && (
+        <ConnectionList connections={connections} onSelect={select}>
+          {info && <p className="note">{info}</p>}
+          {product && shown.length > 0 && (
+            <div className="cards">
+              {shown.map((m) => m.kind === "apiKey" ? <ApiKeyCard key={m.kind} m={m} product={product} status={status} refresh={refresh} />
+                : m.kind === "webSession" ? <SessionCard key={m.kind} m={m} product={product} status={status} refresh={refresh} /> : null)}
+            </div>
+          )}
+        </ConnectionList>
+      )}
       {(none || adding) && (
         <div className="card add-product">
           <p className="muted">Enter a product's URL. The app looks for its public API spec and its login page, then shows you each way to connect your own account.</p>
@@ -72,37 +82,22 @@ export function Connect({ productUrl, setProductUrl, product, setProduct, status
         </div>
       )}
       {err && <p className="error">{err}</p>}
-      {info && <p className="note">{info}</p>}
-      {product && shown.length > 0 && (
-        <>
-          <h3 className="methods-head">{displayName(product)} · {shown.length} way{shown.length > 1 ? "s" : ""} to connect</h3>
-          <div className="cards">
-            {shown.map((m, i) => (
-              <div key={i} className="method">
-                <p className="eyebrow">{"①②③④"[i]} {m.kind === "apiKey" ? "Public actions" : "Private actions"}</p>
-                {m.kind === "apiKey" ? <ApiKeyCard m={m} product={product} status={status} refresh={refresh} />
-                  : m.kind === "webSession" ? <SessionCard m={m} product={product} status={status} refresh={refresh} /> : null}
-              </div>
-            ))}
-          </div>
-        </>
-      )}
     </section>
   );
 }
 
 const MARK = { done: "✓", attention: "⚠", todo: "·" } as const;
 
-/** One row per product Detect has seen; the current one is the product steps 2 and 3 work on. */
-export function ConnectionList({ connections, onSelect }: { connections: Connection[]; onSelect: (c: Connection) => void }) {
+/** One row per product Detect has seen; the current one is the product steps 2 and 3 work on, and holds its ways to connect. */
+export function ConnectionList({ connections, onSelect, children }: { connections: Connection[]; onSelect: (c: Connection) => void; children?: ReactNode }) {
   return (
     <ul className="connections">
       {connections.map((c) => {
         const d = connectionSummary(c.status);
         const n = c.catalog.public + c.catalog.private + c.catalog.both;
         return (
-          <li key={c.product}>
-            <button className={`connection ${c.current ? "current" : ""}`} aria-current={c.current ? "true" : undefined} onClick={() => !c.current && onSelect(c)}>
+          <li key={c.product} className={`connection-item ${c.current ? "current" : ""}`}>
+            <button className={`connection ${c.current ? "current" : ""}`} aria-current={c.current ? "true" : undefined} aria-expanded={c.current} onClick={() => !c.current && onSelect(c)}>
               <span className="conn-name">{displayName(c.product)}</span>
               <span className="muted small mono">{c.productUrl.replace(/^https?:\/\//, "")}</span>
               <span className={`door ${d.public.mark}`}><span className="tag">public</span> {MARK[d.public.mark]} {d.public.text}</span>
@@ -110,6 +105,7 @@ export function ConnectionList({ connections, onSelect }: { connections: Connect
               <span className="muted small">{n} actions</span>
               <span className="conn-state small">{c.current ? "selected" : "select →"}</span>
             </button>
+            {c.current && <div className="connection-body">{children}</div>}
           </li>
         );
       })}
