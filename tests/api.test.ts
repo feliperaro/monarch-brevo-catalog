@@ -160,6 +160,19 @@ test("a 401 rejects the key at once, and 403 on every read rejects it too", asyn
   expect(vault.get("brevo:apiKey")).toBeUndefined();
 });
 
+// Final review (submission) I1: the first save on an IP-blocked account names the address to approve.
+test("saving a key from a blocked IP rejects it and names this machine's address to approve", async () => {
+  await withPlanGatedRead();
+  await useApp(depsWith(() => Response.json({ code: "unauthorized", message: "We have detected you are using an unrecognised IP address 2804:7f0::1. If you performed this action make sure to add the new IP address in this link: https://app.brevo.com/security/authorised_ips" }, { status: 401 })));
+  const r = await post("/api/connect/apikey", { product: "brevo", apiKey: KEY });
+  expect(r.status).toBe(400);
+  const body = await r.json();
+  expect(body.error).toMatch(/^Blocked: unrecognised IP address\./);
+  expect(body.error).toContain("This machine's IP: 2804:7f0::1.");
+  expect(body.ip).toBe("2804:7f0::1");
+  expect(vault.get("brevo:apiKey")).toBeUndefined();
+});
+
 test("status tests the saved web session against the app: a 403 shows it as not alive", async () => {
   const { action } = await import("./fixtures/actions");
   const { privBinding } = await import("./fixtures/actions");

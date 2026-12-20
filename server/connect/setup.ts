@@ -16,7 +16,7 @@ export async function detectProduct(deps: SetupDeps, url: string) {
   return { product: r.product, methods: r.methods, specUrls: r.specUrls, publicActions: actions.length };
 }
 
-export type SaveKeyResult = { ok: true; validatedWith: string | null; note?: string } | { ok: false; error: string };
+export type SaveKeyResult = { ok: true; validatedWith: string | null; note?: string } | { ok: false; error: string; ip?: string };
 
 /**
  * Store an API key after checking it with the simplest documented reads: no required params, no path variables. A 403
@@ -44,5 +44,7 @@ export async function saveApiKey(deps: SetupDeps, product: string, apiKey: strin
     return { ok: true, validatedWith: probe.a.id, ...(r.ok ? {} : { note: `Saved, but the check call returned ${r.error?.code}: ${r.error?.message}` }) };
   }
   if (previous) await deps.vault.set(ref, previous); else await deps.vault.delete(ref);
-  return { ok: false, error: last!.error!.message };
+  // An IP block names the address to approve: on a first save no key is kept, so Connect's "Approve this IP" panel can't show it.
+  const ip = (last!.error!.details as { ip?: string } | undefined)?.ip;
+  return ip ? { ok: false, error: `${last!.error!.message} This machine's IP: ${ip}.`, ip } : { ok: false, error: last!.error!.message };
 }

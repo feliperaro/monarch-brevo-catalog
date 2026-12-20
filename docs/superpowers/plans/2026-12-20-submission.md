@@ -148,7 +148,7 @@ git add README.md && git commit -m "docs: README for reviewers (launch, model, t
 **Files:**
 - Modify: `README.md`, and code only if a step is broken (TDD then applies)
 
-- [ ] **Step 1: Clone and run with nothing local.** Run `git clone -b live-evidence /home/raroque/dev/monarch-brevo-catalog $W/cold && cd $W/cold`. Then run, word for word, every command under README `Requirements` → `Install and run`. There is no `.env`, no `data/` and no Anthropic credentials in the environment (`env -u ANTHROPIC_API_KEY`).
+- [ ] **Step 1: Clone and run with nothing local.** Run `git clone -b live-evidence <repo> $W/cold && cd $W/cold`. Then run, word for word, every command under README `Requirements` → `Install and run`. There is no `.env`, no `data/` and no Anthropic credentials in the environment (`env -u ANTHROPIC_API_KEY`).
   Expected: install and setup exit 0; `.env` is created with `APP_SECRET`.
 - [ ] **Step 2: Development checks.** Run each command under `Development checks`.
   Expected: they pass with the same counts the README states.

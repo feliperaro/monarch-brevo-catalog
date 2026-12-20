@@ -54,7 +54,8 @@ def test_eduardo_flow(tmp_path):
     chat = new_chat("brevo")
     run_turn(chat, "Create a contact for Eduardo (eduardo@example.com) and add him to the Newsletter list.", d)
     runs = store.list()
-    assert [r["actionId"] for r in runs] == ["contacts.getLists", "contacts.createContact", "contacts.getContactInfo"]
+    # Runs saved in the same millisecond tie on "at" and then sort by a random runId, so compare the set, not the order.
+    assert sorted(r["actionId"] for r in runs) == ["contacts.createContact", "contacts.getContactInfo", "contacts.getLists"]
     create = next(r for r in runs if r["actionId"] == "contacts.createContact")
     assert create["verifiedBy"]["actionId"] == "contacts.getContactInfo" and create["mode"] == "agent" and create["runtime"] == "python"
     assert any(e["type"] == "verified" for e in events) and events[-1]["type"] == "done"
