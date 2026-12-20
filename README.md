@@ -135,7 +135,7 @@ The agent runs on the Claude API through `@anthropic-ai/sdk`.
 ## Development checks
 
 ```bash
-npm test                          # 378 tests
+npm test                          # 387 tests
 npm run typecheck
 npm run check:secrets             # scans catalog/ for keys and the vault's real values
 cd python && uv run pytest -q     # 241 tests (needs uv and Python 3.12+)
