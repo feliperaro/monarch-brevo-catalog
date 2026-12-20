@@ -12,6 +12,7 @@ import { systemPrompt } from "./prompt";
 import { verificationEvidence } from "./verify";
 import type { Usage } from "./cost";
 import { shapeOf } from "../catalog/shape";
+import { modelErrorText } from "./modelError";
 
 type BetaMessageParam = Anthropic.Beta.Messages.BetaMessageParam;
 type ToolResult = Anthropic.Beta.Messages.BetaToolResultBlockParam;
@@ -199,6 +200,6 @@ export async function runAgentTurn(chat: ChatState, userText: string, deps: Agen
     }
     deps.emit({ type: "error", message: `Stopped after ${MAX_ITERATIONS} steps.` });
   } catch (e) {
-    deps.emit({ type: "error", message: (e as Error).message });
+    deps.emit({ type: "error", message: modelErrorText(e) });
   }
 }

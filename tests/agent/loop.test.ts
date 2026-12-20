@@ -168,3 +168,10 @@ test("allowed() refuses before approval", async () => {
   expect(JSON.stringify(tr.content)).toContain("this action needs an admin");
   expect(events.some((e) => e.type === "tool_result" && e.blocked === true)).toBe(true);
 });
+
+test("a model call refused for no credit ends the turn with the plain explanation", async () => {
+  const client = { beta: { messages: { create: async () => { throw Object.assign(new Error("400 Your credit balance is too low to access the Anthropic API."), { status: 400, error: { type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low to access the Anthropic API." } } }); } } } } as unknown as LlmClient;
+  await runAgentTurn(newChat("brevo"), "hi", { ...deps, client });
+  const err = events.find((e) => e.type === "error") as { message: string };
+  expect(err.message).toMatch(/^The model's account is out of credit\./);
+});
