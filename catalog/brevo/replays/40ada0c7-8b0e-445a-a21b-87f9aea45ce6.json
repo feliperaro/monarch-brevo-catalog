@@ -1,0 +1,41 @@
+{
+  "runId": "40ada0c7-8b0e-445a-a21b-87f9aea45ce6",
+  "chatId": "ae0cb8e1-10ff-4736-acb0-7ed2e5c65655",
+  "at": "2026-12-20T02:19:04.701Z",
+  "actionId": "contactLists.duplicate",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {
+    "sourceListId": 3,
+    "listName": "mc-test-private-proof",
+    "folderId": 1
+  },
+  "request": {
+    "method": "POST",
+    "url": "https://contacts-api-v2.brevo.com/lists/duplicate",
+    "headers": {
+      "accept": "*/*",
+      "content-type": "application/json",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    },
+    "body": {
+      "source_list": 3,
+      "list_name": "mc-test-private-proof",
+      "folder_id": 1
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "<integer>"
+    }
+  },
+  "ok": true
+}

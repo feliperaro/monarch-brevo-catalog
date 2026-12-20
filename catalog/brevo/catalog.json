@@ -1,6 +1,6 @@
 {
   "product": "brevo",
-  "generatedAt": "2026-12-19T06:16:09.476Z",
+  "generatedAt": "2026-12-20T02:19:06.166Z",
   "actions": [
     {
       "id": "account.getAccount",
@@ -5272,7 +5272,16 @@
         "byBinding": {
           "private": "untested"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "40ada0c7-8b0e-445a-a21b-87f9aea45ce6",
+            "at": "2026-12-20T02:19:04.701Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": false,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -6368,6 +6377,7 @@
           }
         }
       ],
+      "discoveredBy": "recording",
       "replay": {
         "status": "verified",
         "byBinding": {
@@ -6392,8 +6402,7 @@
             "binding": "public"
           }
         ]
-      },
-      "discoveredBy": "recording"
+      }
     },
     {
       "id": "contacts.deleteAttribute",
@@ -6818,6 +6827,7 @@
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
@@ -6825,8 +6835,7 @@
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "contacts.getContactInfo",
@@ -7862,6 +7871,7 @@
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "verified",
         "byBinding": {
@@ -7892,10 +7902,25 @@
             "freshAgent": true,
             "verified": true,
             "binding": "public"
+          },
+          {
+            "runId": "3f8d77c0-3bbe-414b-b3eb-d4c3bbd045dd",
+            "at": "2026-12-20T02:19:02.260Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "public"
+          },
+          {
+            "runId": "d562f331-4dd2-47c1-93b8-6402453b0c4d",
+            "at": "2026-12-20T02:19:06.132Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "public"
           }
         ]
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "contacts.getSegments",
@@ -9078,6 +9103,7 @@
           }
         }
       ],
+      "discoveredBy": "recording",
       "replay": {
         "status": "untested",
         "byBinding": {
@@ -9085,8 +9111,7 @@
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "recording"
+      }
     },
     {
       "id": "contacts.updateMultipleContacts",
@@ -28465,6 +28490,7 @@
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
@@ -28472,8 +28498,7 @@
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "tasks.getATask",
@@ -30426,6 +30451,7 @@
           }
         }
       ],
+      "discoveredBy": "explorer",
       "replay": {
         "status": "untested",
         "byBinding": {
@@ -30433,8 +30459,7 @@
           "private": "untested"
         },
         "runs": []
-      },
-      "discoveredBy": "explorer"
+      }
     },
     {
       "id": "transactionalEmails.getBlockedDomains",
