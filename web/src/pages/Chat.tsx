@@ -42,9 +42,8 @@ export function Chat({ product, status, onTurnEnd }: { product: string; status: 
     <section className="chat">
       <div className="row">
         <h2 className="grow">Run actions through chat</h2>
-        <button onClick={fresh} disabled={busy} title="A new agent that knows nothing but the catalog">New chat (fresh agent)</button>
+        <button onClick={fresh} disabled={busy} title="A new agent that knows nothing but the catalog">New chat</button>
       </div>
-      <p className="muted small">Each chat is a fresh agent: it sees only the catalog tools (search, describe, execute). Every call it makes is saved as replay evidence. Deletes and sends ask for your approval first.</p>
       <div className="transcript">
         {items.length === 0 && <div className="samples">{SAMPLES.map((s) => <button key={s} className="sample" onClick={() => send(s)} disabled={busy || noModel}>{s}</button>)}</div>}
         {items.map((it, i) => {

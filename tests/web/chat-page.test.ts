@@ -39,3 +39,10 @@ test("changing step opens it and scrolls the window to the top", async () => {
   goToStep("run", (t) => calls.push(`tab ${t}`), () => calls.push("top"));
   expect(calls).toEqual(["tab run", "top"]);
 });
+
+test("the chat header is the title and one New chat button, with no explainer under it", async () => {
+  const html = await chat(status(true));
+  expect(html).toMatch(/>New chat<\/button>/);
+  expect(html).not.toContain("fresh agent)");
+  expect(html).not.toContain("Each chat is a fresh agent");
+});
