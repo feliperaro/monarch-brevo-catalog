@@ -11,6 +11,8 @@ export type Status = { apiKey: boolean; apiKeyCheck?: KeyCheck; session: Session
 
 export type Dashboard = {
   status: Status | null; catalog: { public: number; private: number; both: number } | null;
+  /** A discovery run on this machine ended done (the catalog in the repo does not count). */
+  discovered?: boolean;
   activity: { total: number; verified: number; failed: number; blocked?: number; recent: ActivityEntry[] };
 };
 

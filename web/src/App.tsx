@@ -42,7 +42,7 @@ export function App() {
   };
   useEffect(() => { if (workspaceLoaded) refresh(); }, [product, workspaceLoaded, tab]);
 
-  const steps = stepState(status, dash?.catalog ?? null, dash?.activity ?? null);
+  const steps = stepState(status, dash?.catalog ?? null, dash?.activity ?? null, dash?.discovered ?? false);
   // Open on the first step that is not done, once what the server knows has loaded.
   useEffect(() => { if (tab === null && workspaceLoaded && (dash || !product)) setTab(firstOpenStep(steps)); }, [workspaceLoaded, dash, product]);
   const current = tab ?? "connect";

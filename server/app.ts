@@ -188,8 +188,11 @@ export function createApp(deps: AppDeps) {
       for (const a of (await storeFor(ws.product).load()).actions) catalog[a.visibility]++;
     }
     const mine = deps.activity?.list() ?? [];
+    // Step 2 is done by a discovery run on this machine, not by the catalog that ships in the repo.
+    const last = ws && deps.jobLogFile ? readJobLog(deps.jobLogFile(ws.product)) : null;
+    const discovered = last?.events.at(-1)?.type === "done";
     return c.json({
-      status: ws ? await statusOf(ws.product) : null, catalog,
+      status: ws ? await statusOf(ws.product) : null, catalog, discovered,
       activity: { total: mine.length, verified: mine.filter((e) => e.verified).length, failed: mine.filter((e) => !e.ok && !e.blocked).length, blocked: mine.filter((e) => e.blocked).length, recent: mine.slice(0, 10) },
     });
   });

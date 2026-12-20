@@ -142,3 +142,17 @@ test("when the chat stream ends, the dashboard already has the turn's actions an
   const d = await (await call("GET", "/api/dashboard", "")).json() as any;
   expect(d.activity.recent.find((e: any) => e.actionId === "contacts.createContact")).toMatchObject({ verified: true });
 });
+
+test("dashboard says discovered only after a run that ended done", async () => {
+  const logFile = join(dir, "discovery-last-brevo.json");
+  app = createApp({ ...deps, jobLogFile: () => logFile });
+  await call("POST", "/api/probe", "", { url: "https://www.brevo.com" });
+  const discovered = async () => ((await (await call("GET", "/api/dashboard", "")).json()) as any).discovered;
+  expect(await discovered()).toBe(false);
+  const log = (last: unknown) => writeFileSync(logFile, JSON.stringify({ jobId: "j", kind: "discovery", product: "brevo", startedAt: "t", finished: true,
+    events: [{ type: "progress", phase: "public", done: 1, message: "m" }, last] }));
+  log({ type: "error", message: "cancelled" });
+  expect(await discovered()).toBe(false);
+  log({ type: "done", counts: { public: 1, private: 1, both: 0, captures: 0 } });
+  expect(await discovered()).toBe(true);
+});

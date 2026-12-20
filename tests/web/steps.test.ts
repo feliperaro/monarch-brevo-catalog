@@ -29,8 +29,8 @@ test("discover: done once the catalog has private or both actions", () => {
   const pubOnly = stepState(null, cat(339, 0, 0), null).discover;
   expect(pubOnly.state).toBe("todo");
   expect(pubOnly.hint).toMatch(/private/i);
-  expect(stepState(null, cat(339, 26, 0), null).discover.state).toBe("done");
-  expect(stepState(null, cat(339, 0, 6), null).discover.state).toBe("done");
+  expect(stepState(null, cat(339, 26, 0), null, true).discover.state).toBe("done");
+  expect(stepState(null, cat(339, 0, 6), null, true).discover.state).toBe("done");
 });
 
 test("run: done after one verified action", () => {
@@ -39,7 +39,7 @@ test("run: done after one verified action", () => {
 });
 
 test("the app opens on the first step that is not done", () => {
-  const all = stepState(st({ apiKey: true, connected: true, alive: true }), cat(1, 1, 0), { verified: 1 });
+  const all = stepState(st({ apiKey: true, connected: true, alive: true }), cat(1, 1, 0), { verified: 1 }, true);
   expect(firstOpenStep(all)).toBe("run");
   expect(firstOpenStep(stepState(st({ apiKey: true, connected: true, alive: true }), cat(1, 0, 0), null))).toBe("discover");
 });
@@ -53,3 +53,21 @@ test("connect needs attention when Brevo refuses the key from this machine's IP,
   expect(stepState(rejected, null, null).connect.hint).toMatch(/API key was rejected/i);
 });
 
+
+test("a shipped catalog is not a discovery", () => {
+  const d = stepState(st({ apiKey: true, connected: true, alive: true }), cat(339, 26, 6), null, false).discover;
+  expect(d.state).toBe("todo");
+  expect(d.hint).toBe("Shipped catalog: 371 actions. Run discovery to see how they were found.");
+  expect(firstOpenStep(stepState(st({ apiKey: true, connected: true, alive: true }), cat(339, 26, 6), { verified: 3 }))).toBe("discover");
+});
+
+test("a discovery that ended done checks step 2", () => {
+  const d = stepState(st({ apiKey: true, connected: true, alive: true }), cat(339, 26, 6), null, true).discover;
+  expect(d.state).toBe("done");
+  expect(d.hint).toBe("371 actions: 339 public · 26 private · 6 both.");
+});
+
+test("public only keeps its hint", () => {
+  expect(stepState(st({ apiKey: true, connected: true, alive: true }), cat(324, 0, 0), null, true).discover.hint)
+    .toBe("Only public actions so far: run discovery to find the private ones.");
+});

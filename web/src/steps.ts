@@ -5,7 +5,7 @@ export type StepMark = { state: "done" | "attention" | "todo"; hint: string };
 type Counts = { public: number; private: number; both: number };
 
 /** What each step still needs, from what the server reports. Null inputs (not loaded yet) read as "to do". */
-export function stepState(status: Status | null, catalog: Counts | null, activity: { verified: number } | null): Record<StepId, StepMark> {
+export function stepState(status: Status | null, catalog: Counts | null, activity: { verified: number } | null, discovered = false): Record<StepId, StepMark> {
   const s = status?.session;
   const connect: StepMark =
     !status || (!status.apiKey && !s?.connected) ? { state: "todo", hint: "Connect your Brevo account: API key and web session." }
@@ -18,7 +18,9 @@ export function stepState(status: Status | null, catalog: Counts | null, activit
     : s.alive === false ? { state: "attention", hint: "Sign-in expired: sign in again to run private actions." }
     : { state: "attention", hint: "Signed in, not tested yet: sign in again if private actions fail." };
   const discover: StepMark =
-    catalog && catalog.private + catalog.both > 0 ? { state: "done", hint: `${catalog.public + catalog.private + catalog.both} actions: ${catalog.public} public · ${catalog.private} private · ${catalog.both} both.` }
+    catalog && catalog.private + catalog.both > 0
+      ? discovered ? { state: "done", hint: `${catalog.public + catalog.private + catalog.both} actions: ${catalog.public} public · ${catalog.private} private · ${catalog.both} both.` }
+        : { state: "todo", hint: `Shipped catalog: ${catalog.public + catalog.private + catalog.both} actions. Run discovery to see how they were found.` }
     : { state: "todo", hint: catalog?.public ? "Only public actions so far: run discovery to find the private ones." : "Run discovery to build the catalog." };
   const run: StepMark = activity && activity.verified > 0
     ? { state: "done", hint: `${activity.verified} action(s) verified.` }
