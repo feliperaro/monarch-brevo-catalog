@@ -9,6 +9,24 @@ const PHASES = ["public", "javascript", "crawl", "record", "explore", "normalize
 /** Phases shown only when the job ran them. */
 const OPTIONAL_PHASES = new Set(["javascript", "crawl", "record", "explore", "normalize", "label"]);
 
+/** While a run goes on, its latest step in one line; nothing once it ends. */
+export function currentStep(events: DiscoveryEvent[]): string | null {
+  if (events.some((e) => e.type === "done" || e.type === "error")) return null;
+  const p = [...events].reverse().find((e) => e.type === "progress") as Extract<DiscoveryEvent, { type: "progress" }> | undefined;
+  return p?.message ?? null;
+}
+
+/** The step-by-step log, closed by default: the phases, the bar and the current step already say where the run is. */
+export function LogDetails({ entries, stored }: { entries: DiscoveryEvent[]; stored: { kind?: string; startedAt?: string; finished?: boolean } | null }) {
+  return (
+    <details><summary>{stored ? <>Log of the last {stored.kind ?? "run"}{stored.startedAt ? ` (${new Date(stored.startedAt).toLocaleString()})` : ""}{stored.finished ? "" : ": did not finish (the server restarted)"}</> : "Show log"}</summary>
+      <ul className="log">{entries.map((e, i) => <li key={i} className={(e.type === "log" && e.level === "warn") || (e.type === "progress" && /^(blocked|refused):/.test(e.message)) ? "warn" : ""}>
+        {e.type === "action" ? <>➕ <b>{e.name}</b> <Badge v={e.visibility} /></> : e.type === "progress" ? <><span className="muted">[{e.phase}]</span> {e.message}</> : e.type === "log" ? e.message : null}
+      </li>)}</ul>
+    </details>
+  );
+}
+
 /** What the page does on each job event: new actions reload the table; the end stops following, reloads once and refreshes the steps (step 2's mark). */
 export function afterJobEvent(e: DiscoveryEvent, h: { load: () => unknown; stop: () => unknown; refresh: () => unknown }): void {
   if (e.type === "action") h.load();
@@ -95,13 +113,10 @@ export function CatalogPage({ product, productUrl, status, active = true, refres
           {progress && !done && (
             <div className="bar"><div style={{ width: progress.total ? `${Math.min(100, (100 * progress.done) / progress.total)}%` : "100%" }} className={progress.total ? "" : "indeterminate"} /></div>
           )}
+          {currentStep(events) && <p className="muted small">{currentStep(events)}</p>}
           {done && <p className="ok-text">{doneLine(done.counts)}</p>}
           {failed && <p className="error">Stopped: {failed.message}</p>}
-          <details open={!!jobId}><summary>{stored ? <>Log of the last {stored.kind ?? "run"}{stored.startedAt ? ` (${new Date(stored.startedAt).toLocaleString()})` : ""}{stored.finished ? "" : ": did not finish (the server restarted)"}</> : "Live log"}</summary>
-            <ul className="log">{log.map((e, i) => <li key={i} className={(e.type === "log" && e.level === "warn") || (e.type === "progress" && /^(blocked|refused):/.test(e.message)) ? "warn" : ""}>
-              {e.type === "action" ? <>➕ <b>{e.name}</b> <Badge v={e.visibility} /></> : e.type === "progress" ? <><span className="muted">[{e.phase}]</span> {e.message}</> : e.type === "log" ? e.message : null}
-            </li>)}</ul>
-          </details>
+          <LogDetails entries={log} stored={stored} />
         </div>
       )}
 

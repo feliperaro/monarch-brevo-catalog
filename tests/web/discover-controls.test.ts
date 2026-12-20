@@ -52,3 +52,23 @@ test("a job's end reloads the catalog once and refreshes the steps", async () =>
   afterJobEvent({ type: "error", message: "cancelled" }, h);
   expect(calls).toEqual(["stop", "load", "refresh"]);
 });
+
+test("while discovery runs, one line says the current step; it goes once the run ends", async () => {
+  const { currentStep } = await import("../../web/src/pages/Catalog");
+  const p = (message: string) => ({ type: "progress", phase: "public", done: 1, message }) as const;
+  expect(currentStep([])).toBeNull();
+  expect(currentStep([p("fetching specs"), p("15 OpenAPI spec(s) → 324 documented operations")])).toBe("15 OpenAPI spec(s) → 324 documented operations");
+  expect(currentStep([p("x"), { type: "done", counts: { public: 1, private: 0, both: 0, captures: 0 } }])).toBeNull();
+  expect(currentStep([p("x"), { type: "error", message: "cancelled" }])).toBeNull();
+});
+
+test("the log starts closed, live or stored, behind Show log", async () => {
+  const { LogDetails } = await import("../../web/src/pages/Catalog");
+  const live = renderToStaticMarkup(createElement(LogDetails, { entries: [{ type: "log", level: "info", message: "hello" }], stored: null }));
+  expect(live).toMatch(/^<details>/);
+  expect(live).toContain("<summary>Show log</summary>");
+  expect(live).toContain("hello");
+  const stored = renderToStaticMarkup(createElement(LogDetails, { entries: [], stored: { kind: "discovery", finished: true } }));
+  expect(stored).toMatch(/^<details>/);
+  expect(stored).toContain("Log of the last discovery");
+});
