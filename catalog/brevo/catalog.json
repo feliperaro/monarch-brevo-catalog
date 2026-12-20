@@ -1,6 +1,6 @@
 {
   "product": "brevo",
-  "generatedAt": "2026-12-20T02:56:53.614Z",
+  "generatedAt": "2026-12-20T03:02:37.247Z",
   "actions": [
     {
       "id": "account.getAccount",
@@ -215,11 +215,20 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "d916e037-9fae-4d7e-be31-83d1877edf08",
+            "at": "2026-12-20T02:58:54.283Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -289,11 +298,20 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "bd13e632-fab1-44a1-b4c5-cecb74f7bc6b",
+            "at": "2026-12-20T02:59:02.501Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -355,11 +373,20 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "02c3b5f2-876b-42aa-8094-c463e1abb6de",
+            "at": "2026-12-20T02:59:10.968Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -428,11 +455,20 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "a66845fb-22f8-43e0-9159-1623d8b97661",
+            "at": "2026-12-20T02:59:17.962Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -494,11 +530,20 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "b42d758a-02e8-4aab-bd02-52af4cecd4bc",
+            "at": "2026-12-20T02:59:24.774Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -842,11 +887,20 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "00d9917e-0539-4c6d-bb27-85fa9fbe0490",
+            "at": "2026-12-20T02:59:33.804Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -3636,11 +3690,20 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "f67f2c6a-20fc-4ebc-bd78-be81e793d617",
+            "at": "2026-12-20T02:59:41.348Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -4906,11 +4969,20 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "78b5d4bc-f0d7-477e-beb5-42743c874f90",
+            "at": "2026-12-20T02:59:48.743Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -4974,9 +5046,9 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "failed",
+        "status": "verified",
         "byBinding": {
-          "private": "failed"
+          "private": "verified"
         },
         "runs": [
           {
@@ -4985,6 +5057,14 @@
             "ok": false,
             "freshAgent": true,
             "verified": false,
+            "binding": "private"
+          },
+          {
+            "runId": "b48d5b10-9af3-40fa-b6be-0a27b93d334e",
+            "at": "2026-12-20T03:02:21.737Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
             "binding": "private"
           }
         ]
@@ -5072,11 +5152,20 @@
       ],
       "discoveredBy": "recording",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "dbfe4570-0493-476b-998c-78c1e04c3d9e",
+            "at": "2026-12-20T03:00:03.646Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -5412,6 +5501,22 @@
             "freshAgent": true,
             "verified": true,
             "binding": "private"
+          },
+          {
+            "runId": "e3271ff4-e9f9-419c-9d59-95d1b97d2de9",
+            "at": "2026-12-20T02:59:59.279Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          },
+          {
+            "runId": "ad865e97-74c8-479b-bb18-26d2c99480b0",
+            "at": "2026-12-20T03:02:29.564Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
           }
         ]
       }
@@ -5476,11 +5581,20 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "d5b08c54-c7c9-4e9a-824b-42b315d11327",
+            "at": "2026-12-20T03:00:10.935Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -5542,11 +5656,20 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "a3a92176-4f13-481c-a29b-35839c0f24b6",
+            "at": "2026-12-20T03:00:19.113Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -6855,12 +6978,21 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "public": "untested",
+          "public": "verified",
           "private": "untested"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "20af36f5-1660-4250-af0b-508796410cd0",
+            "at": "2026-12-20T03:00:35.272Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "public"
+          }
+        ]
       }
     },
     {
@@ -7369,11 +7501,20 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "7d401a68-4614-4a18-91ab-0c5967f669fa",
+            "at": "2026-12-20T03:00:43.241Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -7688,11 +7829,20 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "2a8f2815-f3e8-4f8f-a0da-095c8b5529dc",
+            "at": "2026-12-20T03:00:49.757Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -7940,6 +8090,14 @@
           {
             "runId": "d562f331-4dd2-47c1-93b8-6402453b0c4d",
             "at": "2026-12-20T02:19:06.132Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "public"
+          },
+          {
+            "runId": "4a2f23d4-b381-4116-a0c8-c9fbb8c375b2",
+            "at": "2026-12-20T03:02:37.206Z",
             "ok": true,
             "freshAgent": true,
             "verified": true,
@@ -11625,11 +11783,20 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "685aa248-a759-4d3d-850e-ff2953f1dee3",
+            "at": "2026-12-20T03:01:06.082Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -15958,11 +16125,20 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "c491472b-b48f-4803-be55-439b70e8ad52",
+            "at": "2026-12-20T03:01:13.236Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -19152,11 +19328,20 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "4398da3d-32e3-4d07-8972-888a38334b52",
+            "at": "2026-12-20T03:01:21.721Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -22131,11 +22316,20 @@
       ],
       "discoveredBy": "recording",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "64357ecc-226f-48cf-84fe-ffe24b70a692",
+            "at": "2026-12-20T03:01:30.537Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -25869,11 +26063,20 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "1b4da02e-3f40-48cd-82a5-774dfb3c65e5",
+            "at": "2026-12-20T03:01:39.869Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -26230,11 +26433,20 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "private": "untested"
+          "private": "verified"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "6bfd261d-2c5a-483d-bc8e-f9e757127d66",
+            "at": "2026-12-20T03:01:59.847Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "private"
+          }
+        ]
       }
     },
     {
@@ -28518,12 +28730,21 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "public": "untested",
+          "public": "verified",
           "private": "untested"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "ffd533ee-473e-4bba-bdd8-b5533339e8d2",
+            "at": "2026-12-20T03:02:06.730Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "public"
+          }
+        ]
       }
     },
     {
@@ -30479,12 +30700,21 @@
       ],
       "discoveredBy": "explorer",
       "replay": {
-        "status": "untested",
+        "status": "verified",
         "byBinding": {
-          "public": "untested",
+          "public": "verified",
           "private": "untested"
         },
-        "runs": []
+        "runs": [
+          {
+            "runId": "8244ef75-8430-4451-910a-6ed10db72c8f",
+            "at": "2026-12-20T03:02:14.652Z",
+            "ok": true,
+            "freshAgent": true,
+            "verified": true,
+            "binding": "public"
+          }
+        ]
       }
     },
     {

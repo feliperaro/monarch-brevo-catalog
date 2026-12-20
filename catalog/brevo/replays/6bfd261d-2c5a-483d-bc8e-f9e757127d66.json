@@ -1,0 +1,44 @@
+{
+  "runId": "6bfd261d-2c5a-483d-bc8e-f9e757127d66",
+  "chatId": "0d99d710-2e1b-45db-a322-b789da3c04d8",
+  "at": "2026-12-20T03:01:59.847Z",
+  "actionId": "segments.listFilterProperties",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {},
+  "request": {
+    "method": "GET",
+    "url": "https://contacts-api.brevo.com/contact/backend/segment/properties",
+    "headers": {
+      "accept": "*/*",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "attributes": [
+          {
+            "field": "<string>",
+            "field_key": "<string>",
+            "dataType": "<string>",
+            "isDefault": "<boolean>",
+            "show": "<boolean>"
+          }
+        ],
+        "active_channels": [
+          "<string>"
+        ]
+      }
+    }
+  },
+  "ok": true
+}

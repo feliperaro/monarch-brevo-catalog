@@ -1,0 +1,38 @@
+{
+  "runId": "685aa248-a759-4d3d-850e-ff2953f1dee3",
+  "chatId": "4809ec96-4760-4959-b0e8-52c72860d260",
+  "at": "2026-12-20T03:01:06.082Z",
+  "actionId": "dedicatedIpDomains.list",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {
+    "limit": "10",
+    "page": "1"
+  },
+  "request": {
+    "method": "GET",
+    "url": "https://ip-management-api.brevo.com/api/domain/list?limit=10&page=1",
+    "headers": {
+      "accept": "*/*",
+      "content-type": "application/json",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "domains": [],
+      "count": "<integer>",
+      "current_page": "<integer>",
+      "total_pages": "<integer>"
+    }
+  },
+  "ok": true
+}

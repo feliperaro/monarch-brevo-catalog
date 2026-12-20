@@ -1,0 +1,72 @@
+{
+  "runId": "d5b08c54-c7c9-4e9a-824b-42b315d11327",
+  "chatId": "01d20b05-4b32-41e7-8a2f-5c405491b8b0",
+  "at": "2026-12-20T03:00:10.935Z",
+  "actionId": "contactLists.listListsAndSegments",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {},
+  "request": {
+    "method": "GET",
+    "url": "https://contacts-api.brevo.com/contact/backend/contacts/lists_and_segments",
+    "headers": {
+      "accept": "*/*",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "folder": [
+        {
+          "_id": {
+            "timestamp": "<integer>"
+          },
+          "id": "<integer>",
+          "name": "<string>",
+          "entered": "<string>",
+          "listorder": "<integer>",
+          "list_parent": "<integer>",
+          "clientid": "<integer>",
+          "is_folder": "<integer>",
+          "blacklisted": "<integer>",
+          "count": "<integer>",
+          "is_default_folder": "<boolean>"
+        }
+      ],
+      "list": [
+        {
+          "_id": {
+            "timestamp": "<integer>"
+          },
+          "id": "<integer>",
+          "name": "<string>",
+          "entered": "<string>",
+          "listorder": "<integer>",
+          "list_parent": "<integer>",
+          "parent_name": "<string>",
+          "clientid": "<integer>",
+          "is_folder": "<integer>",
+          "blacklisted": "<integer>",
+          "count": "<integer>"
+        }
+      ],
+      "segment": [],
+      "category": [
+        {
+          "id": "<string>",
+          "name": "<string>",
+          "default": "<boolean>"
+        }
+      ]
+    }
+  },
+  "ok": true
+}

@@ -119,6 +119,7 @@ These are raw facts for writing the email yourself; the brief asks for that expl
   - The app's saved session still answered 200 at 23:20 with Brevo also open in the user's Chrome, so "one session per account" was not the cause.
 - Cleanup through the web chat (Claude in Chrome driving `http://127.0.0.1:5173`, the user clicking Approve): fresh agents ran the private read `contactLists.list` four times (200, shown with the PRIVATE tag in the chat), then `contacts.deleteList` for list 7 after approval (204), and a private read showed 4 lists, id 7 gone. Replays: `4b3f7238…` (delete), `a59e430a…`, `aa14400b…`, `c8a0f2ad…`, `e8fc025d…`.
   - Found on the way: the first two approvals were clicked after the old 5-minute limit; the app declined them while the card still showed its buttons. Fixed in `6783ae8` (15 minutes, the card says approved / declined / expired).
+- **Brief 04 replays (2026-12-20 00:02):** `npm run replay:suite -- --product brevo --actions <the 28 read actions that are private or both>` (reads only, enforced): **25/28 repeated by a fresh agent**, one new chat each, 91k input tokens (91k from cache) / 12k output, about $0.25, 231 s. The 3 not run are private "reads" that send POST (`contacts.countMatching`, `contacts.query`, `segments.count`): the reads-only guard refuses any non-GET before it reaches Brevo. The 4 private/both writes were not run. Report: `catalog/brevo/REPLAY_REPORT.md`.
 
 ## Live run (2026-12-19)
 

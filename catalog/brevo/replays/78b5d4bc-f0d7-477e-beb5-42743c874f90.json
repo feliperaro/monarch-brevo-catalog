@@ -1,0 +1,59 @@
+{
+  "runId": "78b5d4bc-f0d7-477e-beb5-42743c874f90",
+  "chatId": "a21db6f5-df9f-4cbe-972a-99f297c50a6f",
+  "at": "2026-12-20T02:59:48.743Z",
+  "actionId": "contactAttributes.list",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {
+    "includeCalculated": "true",
+    "includeSpecial": "true"
+  },
+  "request": {
+    "method": "GET",
+    "url": "https://contacts-api-v2.brevo.com/v3/app/objects/contact/attributes?includeCalculated=true&includeSpecial=true",
+    "headers": {
+      "accept": "*/*",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "attributes": [
+        {
+          "key": "<string>",
+          "label": "<string>",
+          "type": "<string>",
+          "owner": "<string>",
+          "modification_metadata": {
+            "is_read_only": "<boolean>",
+            "is_options_read_only": "<boolean>",
+            "is_value_read_only": "<boolean>"
+          },
+          "additional_metadata": {
+            "field_key": "<string>"
+          },
+          "created_at": "<string>",
+          "updated_at": "<string>",
+          "is_system": "<boolean>"
+        }
+      ],
+      "special_attributes": [
+        {
+          "key": "<string>",
+          "label": "<string>",
+          "type": "<string>"
+        }
+      ]
+    }
+  },
+  "ok": true
+}

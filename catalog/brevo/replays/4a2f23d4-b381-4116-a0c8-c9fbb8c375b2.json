@@ -1,0 +1,37 @@
+{
+  "runId": "4a2f23d4-b381-4116-a0c8-c9fbb8c375b2",
+  "chatId": "f0c30d73-439c-448c-9c6e-168aa7cbb479",
+  "at": "2026-12-20T03:02:37.206Z",
+  "actionId": "contacts.getLists",
+  "binding": "public",
+  "freshAgent": true,
+  "params": {
+    "limit": 10,
+    "offset": 0
+  },
+  "request": {
+    "method": "GET",
+    "url": "https://api.brevo.com/v3/contacts/lists?limit=10&offset=0",
+    "headers": {
+      "accept": "application/json",
+      "api-key": "[REDACTED]"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "lists": [
+        {
+          "id": "<integer>",
+          "name": "<string>",
+          "folderId": "<integer>",
+          "uniqueSubscribers": "<integer>",
+          "totalBlacklisted": "<integer>",
+          "totalSubscribers": "<integer>"
+        }
+      ],
+      "count": "<integer>"
+    }
+  },
+  "ok": true
+}

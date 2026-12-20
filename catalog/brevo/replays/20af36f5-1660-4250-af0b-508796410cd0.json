@@ -1,0 +1,31 @@
+{
+  "runId": "20af36f5-1660-4250-af0b-508796410cd0",
+  "chatId": "866ae83c-f2bc-4ab5-803e-6175af861a56",
+  "at": "2026-12-20T03:00:35.272Z",
+  "actionId": "contacts.getAttributes",
+  "binding": "public",
+  "freshAgent": true,
+  "params": {},
+  "request": {
+    "method": "GET",
+    "url": "https://api.brevo.com/v3/contacts/attributes",
+    "headers": {
+      "accept": "application/json",
+      "api-key": "[REDACTED]"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "attributes": [
+        {
+          "name": "<string>",
+          "category": "<string>",
+          "type": "<string>",
+          "calculatedValue": "<string>"
+        }
+      ]
+    }
+  },
+  "ok": true
+}

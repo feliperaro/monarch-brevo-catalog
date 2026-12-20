@@ -1,0 +1,54 @@
+{
+  "runId": "64357ecc-226f-48cf-84fe-ffe24b70a692",
+  "chatId": "05add15d-5097-4ff2-84ce-71d16db11ab9",
+  "at": "2026-12-20T03:01:30.537Z",
+  "actionId": "notifications.list",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {
+    "number": "10",
+    "page": "1"
+  },
+  "request": {
+    "method": "GET",
+    "url": "https://marketing-notification.brevo.com/marketing/notification-list?number=10&page=1",
+    "headers": {
+      "accept": "*/*",
+      "content-type": "application/json",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "mailinIp": "<boolean>",
+      "userTimeZone": "<string>",
+      "timezoneOffset": "<integer>",
+      "result": [
+        {
+          "_id": "<string>",
+          "at": "<string>",
+          "cs": "<string>",
+          "db": "<string>",
+          "description": {
+            "list_details": "<string>"
+          },
+          "origin": "<string>",
+          "roles": [
+            "<string>"
+          ],
+          "vn": "<integer>",
+          "wa": "<string>"
+        }
+      ]
+    }
+  },
+  "ok": true
+}

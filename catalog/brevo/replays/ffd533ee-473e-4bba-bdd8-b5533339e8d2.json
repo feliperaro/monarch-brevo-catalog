@@ -1,0 +1,27 @@
+{
+  "runId": "ffd533ee-473e-4bba-bdd8-b5533339e8d2",
+  "chatId": "37375aec-429f-4865-8566-2b45d3ee4d5f",
+  "at": "2026-12-20T03:02:06.730Z",
+  "actionId": "tasks.getAllTaskTypes",
+  "binding": "public",
+  "freshAgent": true,
+  "params": {},
+  "request": {
+    "method": "GET",
+    "url": "https://api.brevo.com/v3/crm/tasktypes",
+    "headers": {
+      "accept": "application/json",
+      "api-key": "[REDACTED]"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "id": "<string>",
+        "title": "<string>"
+      }
+    ]
+  },
+  "ok": true
+}

@@ -1,0 +1,31 @@
+{
+  "runId": "02c3b5f2-876b-42aa-8094-c463e1abb6de",
+  "chatId": "fd7e588a-48cd-4caa-b2b4-749b6a3e543e",
+  "at": "2026-12-20T02:59:10.968Z",
+  "actionId": "aiAgentChats.list",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {},
+  "request": {
+    "method": "GET",
+    "url": "https://agent-insight.brevo.com/api/agent/chats",
+    "headers": {
+      "accept": "application/json",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "chats": []
+    }
+  },
+  "ok": true
+}

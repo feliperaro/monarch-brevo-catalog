@@ -1,0 +1,36 @@
+{
+  "runId": "c491472b-b48f-4803-be55-439b70e8ad52",
+  "chatId": "9ae05ea5-8635-465c-9059-7b894d265960",
+  "at": "2026-12-20T03:01:13.236Z",
+  "actionId": "emailCampaigns.list",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {
+    "pageNumber": "1",
+    "pagingLimit": "10"
+  },
+  "request": {
+    "method": "GET",
+    "url": "https://email-campaigns-backend.brevo.com/email-campaign/api/campaigns?showTotal=true&pageNumber=1&pagingLimit=10",
+    "headers": {
+      "accept": "*/*",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "campaigns": [],
+      "total_records": "<integer>",
+      "total_pages": "<integer>"
+    }
+  },
+  "ok": true
+}

@@ -1,0 +1,41 @@
+{
+  "runId": "8244ef75-8430-4451-910a-6ed10db72c8f",
+  "chatId": "e5c945eb-e295-446c-a70d-6a485db189fe",
+  "at": "2026-12-20T03:02:14.652Z",
+  "actionId": "transactionalEmails.getAggregatedSmtpReport",
+  "binding": "public",
+  "freshAgent": true,
+  "params": {
+    "days": 30
+  },
+  "request": {
+    "method": "GET",
+    "url": "https://api.brevo.com/v3/smtp/statistics/aggregatedReport?days=30",
+    "headers": {
+      "accept": "application/json",
+      "api-key": "[REDACTED]"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "range": "<string>",
+      "requests": "<integer>",
+      "delivered": "<integer>",
+      "hardBounces": "<integer>",
+      "softBounces": "<integer>",
+      "clicks": "<integer>",
+      "uniqueClicks": "<integer>",
+      "opens": "<integer>",
+      "uniqueOpens": "<integer>",
+      "spamReports": "<integer>",
+      "blocked": "<integer>",
+      "invalid": "<integer>",
+      "unsubscribed": "<integer>",
+      "loadedByProxy": "<integer>",
+      "deferred": "<integer>",
+      "error": "<integer>"
+    }
+  },
+  "ok": true
+}

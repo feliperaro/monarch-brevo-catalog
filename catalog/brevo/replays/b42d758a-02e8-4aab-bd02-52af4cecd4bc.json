@@ -1,0 +1,38 @@
+{
+  "runId": "b42d758a-02e8-4aab-bd02-52af4cecd4bc",
+  "chatId": "b5d61efd-8caa-47b3-911b-5cd33913dac0",
+  "at": "2026-12-20T02:59:24.774Z",
+  "actionId": "automation.getProcessingStatus",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {},
+  "request": {
+    "method": "GET",
+    "url": "https://workflow-apis.brevo.com/v1/sidebar/deferredCount",
+    "headers": {
+      "accept": "*/*",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "processingStatus": "<string>",
+      "deferredEmailCount": "<integer>",
+      "rateLimit": "<integer>",
+      "maxDelay": "<integer>",
+      "delay": {
+        "hours": "<integer>",
+        "minutes": "<integer>"
+      }
+    }
+  },
+  "ok": true
+}

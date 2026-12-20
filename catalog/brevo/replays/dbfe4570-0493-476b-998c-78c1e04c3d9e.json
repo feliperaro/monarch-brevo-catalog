@@ -1,0 +1,35 @@
+{
+  "runId": "dbfe4570-0493-476b-998c-78c1e04c3d9e",
+  "chatId": "3dd9f400-e735-49b3-8cca-a33ad95d5a64",
+  "at": "2026-12-20T03:00:03.646Z",
+  "actionId": "contactLists.checkAutomationDependencies",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {
+    "listId": "3",
+    "limit": "10"
+  },
+  "request": {
+    "method": "GET",
+    "url": "https://automation-engine-http-public.brevo.com/dependency/check/list?entity_id=3&limit=10",
+    "headers": {
+      "accept": "*/*",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": null,
+      "totalCount": "<integer>"
+    }
+  },
+  "ok": true
+}

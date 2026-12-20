@@ -1,0 +1,48 @@
+{
+  "runId": "2a8f2815-f3e8-4f8f-a0da-095c8b5529dc",
+  "chatId": "f4db0b52-b98d-4950-9697-a1373de8df08",
+  "at": "2026-12-20T03:00:49.757Z",
+  "actionId": "contacts.getGlobalStats",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {},
+  "request": {
+    "method": "GET",
+    "url": "https://campaign-common-api.brevo.com/getTotalUsersConfig?language=en",
+    "headers": {
+      "accept": "*/*",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "result": {
+        "global_attrib": [
+          {
+            "cal": "<string>",
+            "field": "<string>",
+            "isUser": "<boolean>",
+            "perc": "<string>",
+            "value": "<string>",
+            "valueFormated": "<string>",
+            "valuePlan": "<integer>"
+          }
+        ],
+        "last_updated": "<string>",
+        "totalPlan": "<integer>",
+        "is_global_stats_refreshed": "<boolean>",
+        "stats_refreshed_at": "<string>",
+        "source": "<string>"
+      }
+    }
+  },
+  "ok": true
+}

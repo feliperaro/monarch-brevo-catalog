@@ -1,0 +1,39 @@
+{
+  "runId": "4398da3d-32e3-4d07-8972-888a38334b52",
+  "chatId": "f84355e7-b8f5-4427-9bed-cc786f79a0db",
+  "at": "2026-12-20T03:01:21.721Z",
+  "actionId": "marketingActivities.list",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {
+    "startAt": "1704067200",
+    "endAt": "1830297600",
+    "eventType": "all",
+    "status": "sent",
+    "limit": "10",
+    "sort": "desc"
+  },
+  "request": {
+    "method": "GET",
+    "url": "https://onboarding-backend-api.brevo.com/events/list?startAt=1704067200&endAt=1830297600&eventType=all&status=sent&limit=10&sort=desc",
+    "headers": {
+      "accept": "*/*",
+      "content-type": "application/json",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": null
+    }
+  },
+  "ok": true
+}

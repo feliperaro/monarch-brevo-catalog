@@ -1,0 +1,37 @@
+{
+  "runId": "00d9917e-0539-4c6d-bb27-85fa9fbe0490",
+  "chatId": "272e3876-7eb6-45fa-9a5b-79267f418e82",
+  "at": "2026-12-20T02:59:33.804Z",
+  "actionId": "automationProcessing.get",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {},
+  "request": {
+    "method": "GET",
+    "url": "https://automation-engine-http-public.brevo.com/processing-details",
+    "headers": {
+      "accept": "*/*",
+      "content-type": "application/json",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "processingStatus": "<string>",
+      "pendingActionsCount": "<integer>",
+      "pendingEventsCount": "<integer>",
+      "pendingTriggersCount": "<integer>",
+      "actionsRateLimit": "<integer>",
+      "eventsRateLimit": "<integer>"
+    }
+  },
+  "ok": true
+}

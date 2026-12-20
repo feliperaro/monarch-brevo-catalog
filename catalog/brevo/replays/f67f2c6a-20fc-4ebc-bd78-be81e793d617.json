@@ -1,0 +1,29 @@
+{
+  "runId": "f67f2c6a-20fc-4ebc-bd78-be81e793d617",
+  "chatId": "c796fd7a-eee9-4da4-977e-9dadc46b613e",
+  "at": "2026-12-20T02:59:41.348Z",
+  "actionId": "campaignTags.list",
+  "binding": "private",
+  "freshAgent": true,
+  "params": {},
+  "request": {
+    "method": "GET",
+    "url": "https://tag-engine.brevo.com/tags",
+    "headers": {
+      "accept": "*/*",
+      "cookie": "[REDACTED]",
+      "origin": "https://app.brevo.com",
+      "referer": "https://app.brevo.com/",
+      "sec-ch-ua-platform": "\"Linux\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-site",
+      "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": []
+  },
+  "ok": true
+}
